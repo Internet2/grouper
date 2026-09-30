@@ -423,8 +423,10 @@ public class GrouperWorkflowInstanceService {
     
     List<GrouperWorkflowInstance> workflowInstances = getWorkflowInstances(group);
     
+    List<String> terminalStates = Arrays.asList(COMPLETE_STATE, REJECTED_STATE, EXCEPTION_STATE);
+    
     for (GrouperWorkflowInstance instance: workflowInstances) {
-      if (!instance.getWorkflowInstanceState().equals(COMPLETE_STATE)) {
+      if (!terminalStates.contains(instance.getWorkflowInstanceState())) {
         GrouperWorkflowInstanceLogEntries logEntries = instance.getGrouperWorkflowInstanceLogEntries();
         for (GrouperWorkflowInstanceLogEntry entry: logEntries.getLogEntries()) {
           // 101: match on source id and subject id, not subject id alone
