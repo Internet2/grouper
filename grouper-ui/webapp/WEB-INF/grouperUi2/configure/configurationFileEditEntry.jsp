@@ -6,7 +6,7 @@
               <div id="configuration-select-container">
                <form id="configurationEditForm" class="form-horizontal" method="post" action="UiV2Configure.configure" >
                  <input type="hidden" name="configFile" value="${grouperRequestContainer.configurationContainer.configFileName}" />
-                 <input type="hidden" name="propertyNameName" value="${grouperRequestContainer.configurationContainer.currentConfigPropertyName}" />
+                 <input type="hidden" name="propertyNameName" value="${fn:escapeXml(grouperRequestContainer.configurationContainer.currentConfigPropertyName)}" />
 
                  <div class="control-group">
                    <label class="control-label">${textContainer.text['configurationFilesAddEntryExpressionLanguage'] }</label>
