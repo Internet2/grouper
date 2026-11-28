@@ -11,6 +11,7 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTCreator;
 import com.auth0.jwt.algorithms.Algorithm;
 
+import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperDbConfig;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
@@ -71,6 +72,8 @@ public class GrouperTrustedJwtIssuerAudienceTest extends GrouperTest {
   @Override
   protected void setUp() {
     super.setUp();
+    // v4 GrouperTest.setUp does not leave a root session open (v6 does), and the database config store needs one
+    GrouperSession.startRootSession();
     try {
       KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA");
       keyPairGenerator.initialize(2048);

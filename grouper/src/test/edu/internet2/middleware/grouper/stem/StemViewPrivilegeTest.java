@@ -7,6 +7,7 @@ import edu.internet2.middleware.grouper.GroupSave;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.Member;
 import edu.internet2.middleware.grouper.MemberFinder;
+import edu.internet2.middleware.grouper.Membership;
 import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.Stem.Scope;
 import edu.internet2.middleware.grouper.StemFinder;
@@ -21,6 +22,7 @@ import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.helper.LoadData;
 import edu.internet2.middleware.grouper.helper.SubjectTestHelper;
+import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.privs.AccessPrivilege;
 import edu.internet2.middleware.grouper.privs.AttributeDefPrivilege;
 import edu.internet2.middleware.grouper.privs.NamingPrivilege;
@@ -141,6 +143,15 @@ public class StemViewPrivilegeTest extends GrouperTest {
 
   public void testPrivilegeAddedByGroupFull() {
     
+    // clear grouper all privileges since this test expects that there aren't any
+    // (v4 GrouperTest.setUp does not leave a root session open, so start one for this)
+    GrouperSession rootSession = GrouperSession.startRootSession();
+    Member grouperAllMember = MemberFinder.findBySubject(rootSession, SubjectFinder.findAllSubject(), false);
+    Set<Membership> grouperAllMemberships = GrouperDAOFactory.getFactory().getMembership().findAllImmediateByMember(grouperAllMember.getId(), false);
+    for (Membership membership : grouperAllMemberships) {
+      membership.delete();
+    }
+        
     GrouperSession grouperSession = GrouperSession.start(SubjectTestHelper.SUBJ0);
 
     long now = System.currentTimeMillis();
@@ -169,7 +180,7 @@ public class StemViewPrivilegeTest extends GrouperTest {
     GrouperLoader.runOnceByJobName(grouperSession, "OTHER_JOB_stemViewPrivilegesFull");
 
     assertEquals(0, new GcDbAccess().sql("select count(1) from grouper_stem_view_privilege").select(int.class).intValue());
-    assertEquals(1, new GcDbAccess().sql("select count(1) from grouper_last_login").select(int.class).intValue());
+    assertEquals(2, new GcDbAccess().sql("select count(1) from grouper_last_login").select(int.class).intValue());
 
     stemB.grantPriv(groupAb.toSubject(), NamingPrivilege.CREATE, false);
 
@@ -184,7 +195,7 @@ public class StemViewPrivilegeTest extends GrouperTest {
     Set<MultiKey> grouperStemViewPrivilegesExpected = GrouperUtil.toSet(new MultiKey(member0.getId(), stemB.getId(), "S"));
     assertEqualsMultiKey(grouperStemViewPrivilegesExpected, grouperStemViewPrivileges);
     
-    assertEquals(1, new GcDbAccess().sql("select count(1) from grouper_last_login").select(int.class).intValue());
+    assertEquals(2, new GcDbAccess().sql("select count(1) from grouper_last_login").select(int.class).intValue());
     
     stems = new StemFinder().assignSubject(SubjectTestHelper.SUBJ0).findStems();
     
