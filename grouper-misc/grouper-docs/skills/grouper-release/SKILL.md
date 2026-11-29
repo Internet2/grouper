@@ -37,11 +37,11 @@ CVE-2026-66274) that the scan would have caught before the tag.
 Keep this checklist in the task list for the whole release. Mark each line done,
 or skipped with the user's yes:
 
+- [ ] 3a. Third-party jar vulnerability scan AND the jar bumps it calls for (FIRST, before any tests, see 3a)
+- [ ] 3. Container prep (Dockerfile, Tomcat, OS, Java) -- also before any tests
 - [ ] 0-pre. Review open GitHub PRs
 - [ ] 0-review. Review every commit since the last release
 - [ ] 0. Jira and wiki edits before the mirror
-- [ ] 3. Container prep (Dockerfile, Tomcat, OS, Java)
-- [ ] 3a. Third-party jar vulnerability scan (MANDATORY on every release, see 3a)
 - [ ] 4. DDL / upgrade tasks (including each new task's text key and versionIntroduced)
 - [ ] 5. Resolve the GRP issues that shipped
 - [ ] 6. Create the version and tag fixVersion
@@ -60,6 +60,25 @@ skipped (with when they said yes). If any pre-tag line is neither, stop and do i
 or ask. Never give the tag commands with an open pre-tag line. The steps are
 numbered in the order they were written, not the order they run; the checklist
 order is the one to follow.
+
+## Rule: jar bumps first, before any tests run
+
+Do the jar vulnerability scan (3a) and commit every bump it calls for, plus any
+Tomcat / OS / Java bump (3), BEFORE any test runs for this release. That covers
+every kind of test: the throwaway `Trash*` suites from a backport (cherry-pick
+skill step 9), named unit suites, the javac compile check, and the smoke test
+(7). Tests are only evidence for the jars they ran against. A bump made after
+testing ships a jar set nobody tested, and the suites have to be run again.
+
+So when a release starts (or the release follows a backport), the first thing
+is: scan, bump, commit the bumps. Only then hand the user test suites to run.
+If tests were already run before the bumps, say so and have the affected suites
+run again after the bumps.
+
+Why: on 4.27.0 the backport's Trash suites were written and run in Eclipse
+first, then the scan found five jars to bump (org.json, jose4j, guava,
+nimbus-jose-jwt, protobuf-java, GRP-7626 to GRP-7630), so the tested build was
+not the build that shipped.
 
 ## Inputs to collect first
 
@@ -322,7 +341,10 @@ bump:
   Confirm `apache-tomcat-<version>.tar.gz` is present there (use a ranged GET --
   the mirror may 404 on HEAD but serve 206 on GET).
 
-## 3a. Third-party jar vulnerability scan (before the tag, MANDATORY every release)
+## 3a. Third-party jar vulnerability scan (FIRST step of the release, before any tests and before the tag, MANDATORY every release)
+
+Run it, and commit the bumps, before any test runs -- see "Rule: jar bumps first,
+before any tests run".
 
 Run this on EVERY release -- minor, patch, security-only, or one where no pom
 changed. New CVEs are published against jars that did not change, so "the poms are
