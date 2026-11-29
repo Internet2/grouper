@@ -197,6 +197,8 @@
         <guava.version>33.7.2-jre</guava.version>
         <!-- GRP-7629: nimbus-jose-jwt is transitive from oauth2-oidc-sdk (9.37), CVE-2023-52428 and CVE-2025-53864.  Keep in sync with the grouper-container poms -->
         <nimbus-jose-jwt.version>9.37.4</nimbus-jose-jwt.version>
+        <!-- GRP-7630: protobuf-java is transitive from mysql-connector-j (4.26.1), CVE-2024-7254.  Keep in sync with the grouper-container poms -->
+        <protobuf-java.version>4.27.5</protobuf-java.version>
         <amqp-client.version>5.37.0</amqp-client.version>
         
         <!-- GRP-7432: all jackson modules get this version from the jackson-bom import below (keep in sync with the grouper-container poms) -->
@@ -1050,6 +1052,13 @@
               <groupId>com.nimbusds</groupId>
               <artifactId>nimbus-jose-jwt</artifactId>
               <version>${nimbus-jose-jwt.version}</version>
+            </dependency>
+
+            <!-- GRP-7630: protobuf-java pinned for security -->
+            <dependency>
+              <groupId>com.google.protobuf</groupId>
+              <artifactId>protobuf-java</artifactId>
+              <version>${protobuf-java.version}</version>
             </dependency>
 
             <dependency>

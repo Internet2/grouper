@@ -30,6 +30,8 @@
     <guava.version>33.7.2-jre</guava.version>
     <!-- keep in sync with nimbus-jose-jwt.version in grouper-parent/pom.xml (GRP-7629) -->
     <nimbus-jose-jwt.version>9.37.4</nimbus-jose-jwt.version>
+    <!-- keep in sync with protobuf-java.version in grouper-parent/pom.xml (GRP-7630) -->
+    <protobuf-java.version>4.27.5</protobuf-java.version>
   </properties>
 
   <!-- GRP-7504: this pom does not inherit grouper-parent, and Maven does not apply the dependency management of a
@@ -76,6 +78,12 @@
         <groupId>com.nimbusds</groupId>
         <artifactId>nimbus-jose-jwt</artifactId>
         <version>${nimbus-jose-jwt.version}</version>
+      </dependency>
+      <!-- GRP-7630: protobuf-java is transitive from mysql-connector-j (4.26.1), CVE-2024-7254, pinned for security -->
+      <dependency>
+        <groupId>com.google.protobuf</groupId>
+        <artifactId>protobuf-java</artifactId>
+        <version>${protobuf-java.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
