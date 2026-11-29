@@ -50,8 +50,6 @@ import junit.textui.TestRunner;
 
 /**
  * unit tests for GrouperMcpAttributeDefNameSave (attribute_def_name_save MCP tool, GRP-7604)
- *
- * @author mchyzer
  */
 public class GrouperMcpAttributeDefNameSaveTest extends GrouperTest {
 

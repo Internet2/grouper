@@ -16,6 +16,7 @@
 package edu.internet2.middleware.grouper.ws.mcp;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.logging.Log;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -59,8 +60,6 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
  * attribute definition.  Both the folder of the name (and any parent folder the call would
  * create) and the folder of the attribute definition must not be protected from MCP and must be
  * in the OAuth readwrite scope.</p>
- *
- * @author mchyzer
  */
 public class GrouperMcpAttributeDefNameSave {
 
@@ -185,16 +184,16 @@ public class GrouperMcpAttributeDefNameSave {
     }
     attributeDefNameName = attributeDefNameName.trim();
 
-    if (!StringUtils.equals("createAttributeDefName", action)
-        && !StringUtils.equals("createOrUpdateAttributeDefName", action)
-        && !StringUtils.equals("updateAttributeDefNamePart", action)) {
+    if (!Strings.CS.equals("createAttributeDefName", action)
+        && !Strings.CS.equals("createOrUpdateAttributeDefName", action)
+        && !Strings.CS.equals("updateAttributeDefNamePart", action)) {
       return buildErrorResult("Unknown action: " + action + ". Valid actions: createAttributeDefName, "
           + "createOrUpdateAttributeDefName, updateAttributeDefNamePart.");
     }
 
     String parentStemName = GrouperUtil.parentStemNameFromName(attributeDefNameName, false);
-    if (!StringUtils.contains(attributeDefNameName, ":") || StringUtils.isBlank(parentStemName)
-        || StringUtils.equals(parentStemName, ":")) {
+    if (!Strings.CS.contains(attributeDefNameName, ":") || StringUtils.isBlank(parentStemName)
+        || Strings.CS.equals(parentStemName, ":")) {
       return buildErrorResult("attributeDefNameName must be in a folder, e.g. 'app:myApp:attributes:myAttribute'.");
     }
 
@@ -219,12 +218,12 @@ public class GrouperMcpAttributeDefNameSave {
           return buildErrorResult(error);
         }
 
-        if (StringUtils.equals("createAttributeDefName", action)) {
+        if (Strings.CS.equals("createAttributeDefName", action)) {
           return buildErrorResult("Attribute def name already exists: " + attributeDefNameName
               + ". Use createOrUpdateAttributeDefName or updateAttributeDefNamePart to change it.");
         }
 
-        if (attributeDefName != null && !StringUtils.equals(attributeDefName, existingAttributeDef.getName())) {
+        if (attributeDefName != null && !Strings.CS.equals(attributeDefName, existingAttributeDef.getName())) {
           return buildErrorResult("Attribute def name " + attributeDefNameName + " does not belong to "
               + "attribute definition " + attributeDefName + ", and cannot be moved to another attribute definition.");
         }
@@ -232,7 +231,7 @@ public class GrouperMcpAttributeDefNameSave {
         return executeUpdate(action, arguments, attributeDefNameName, existingAttributeDef);
       }
 
-      if (StringUtils.equals("updateAttributeDefNamePart", action)) {
+      if (Strings.CS.equals("updateAttributeDefNamePart", action)) {
         return buildErrorResult("Attribute def name not found: " + attributeDefNameName);
       }
 
@@ -309,7 +308,7 @@ public class GrouperMcpAttributeDefNameSave {
   private static ObjectNode executeUpdate(String action, JsonNode arguments, String attributeDefNameName,
       AttributeDef attributeDef) throws Exception {
 
-    if (StringUtils.equals("updateAttributeDefNamePart", action)
+    if (Strings.CS.equals("updateAttributeDefNamePart", action)
         && !arguments.hasNonNull("displayExtension") && !arguments.hasNonNull("description")) {
       return buildErrorResult("updateAttributeDefNamePart needs displayExtension and/or description.");
     }
@@ -346,7 +345,7 @@ public class GrouperMcpAttributeDefNameSave {
    * @param name the name
    * @return the attribute def name or null
    */
-  private static AttributeDefName findAttributeDefNameByNameAsRoot(final String name) {
+  static AttributeDefName findAttributeDefNameByNameAsRoot(final String name) {
     return (AttributeDefName) GrouperSession.internal_callbackRootGrouperSession(new GrouperSessionHandler() {
 
       @Override
@@ -361,7 +360,7 @@ public class GrouperMcpAttributeDefNameSave {
    * @param id the id
    * @return the attribute definition or null
    */
-  private static AttributeDef findAttributeDefByIdAsRoot(final String id) {
+  static AttributeDef findAttributeDefByIdAsRoot(final String id) {
     return (AttributeDef) GrouperSession.internal_callbackRootGrouperSession(new GrouperSessionHandler() {
 
       @Override

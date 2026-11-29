@@ -20,6 +20,8 @@ import edu.internet2.middleware.grouper.GroupFinder;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.abac.GrouperAbacScriptedGroup;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefDelete;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameDelete;
 
 /**
  * what a user is shown before a write tool runs.  built by code from the arguments, never by the
@@ -117,17 +119,63 @@ public class GrouperToolConfirmationSummaries {
     String attributeDef = quote(argumentText(arguments, "attributeDefName"));
 
     String headline = null;
-    if (StringUtils.equals("createAttributeDef", action)) {
+    if (Strings.CS.equals("createAttributeDef", action)) {
       headline = "Create attribute definition " + attributeDef;
-    } else if (StringUtils.equals("createOrUpdateAttributeDef", action)) {
+    } else if (Strings.CS.equals("createOrUpdateAttributeDef", action)) {
       headline = "Create or update attribute definition " + attributeDef;
-    } else if (StringUtils.equals("updateAttributeDefPart", action)) {
+    } else if (Strings.CS.equals("updateAttributeDefPart", action)) {
       headline = "Update attribute definition " + attributeDef;
     } else {
       headline = "Change attribute definition " + attributeDef + " with action " + quote(action);
     }
 
     return withOtherArguments(headline, arguments, "action", "attributeDefName");
+  }
+
+  /**
+   * @param arguments attribute_def_delete arguments
+   * @return the summary
+   */
+  public static String attributeDefDelete(JsonNode arguments) {
+    String attributeDefName = argumentText(arguments, "attributeDefName");
+    String headline = attributeDelete("attribute definition", attributeDefName,
+        argumentBoolean(arguments, GrouperMcpAttributeDefDelete.ALSO_DELETE_ARGUMENT),
+        "its attribute names and their assignments",
+        GrouperMcpAttributeDefDelete.alsoDeletedForConfirmation(attributeDefName));
+    return withOtherArguments(headline, arguments, "attributeDefName",
+        GrouperMcpAttributeDefDelete.ALSO_DELETE_ARGUMENT);
+  }
+
+  /**
+   * @param arguments attribute_def_name_delete arguments
+   * @return the summary
+   */
+  public static String attributeDefNameDelete(JsonNode arguments) {
+    String attributeDefNameName = argumentText(arguments, "attributeDefNameName");
+    String headline = attributeDelete("attribute name", attributeDefNameName,
+        argumentBoolean(arguments, GrouperMcpAttributeDefNameDelete.ALSO_DELETE_ARGUMENT),
+        "its assignments",
+        GrouperMcpAttributeDefNameDelete.alsoDeletedForConfirmation(attributeDefNameName));
+    return withOtherArguments(headline, arguments, "attributeDefNameName",
+        GrouperMcpAttributeDefNameDelete.ALSO_DELETE_ARGUMENT);
+  }
+
+  /**
+   * @param what "attribute definition" or "attribute name"
+   * @param name its name from the arguments
+   * @param alsoDelete whether the call may delete what depends on it
+   * @param dependents what depends on it, in words
+   * @param alsoDeleted what would go with it now, or null if not known to this caller
+   * @return the headline
+   */
+  private static String attributeDelete(String what, String name, boolean alsoDelete,
+      String dependents, String alsoDeleted) {
+    StringBuilder headline = new StringBuilder("Permanently delete " + what + " " + quote(name));
+    headline.append(alsoDelete ? ", together with " + dependents : ", only if nothing depends on it");
+    if (alsoDeleted != null) {
+      headline.append(" (now: ").append(alsoDeleted).append(")");
+    }
+    return headline.toString();
   }
 
   /**
@@ -140,11 +188,11 @@ public class GrouperToolConfirmationSummaries {
     String attributeDefName = quote(argumentText(arguments, "attributeDefNameName"));
 
     String headline = null;
-    if (StringUtils.equals("createAttributeDefName", action)) {
+    if (Strings.CS.equals("createAttributeDefName", action)) {
       headline = "Create attribute name " + attributeDefName;
-    } else if (StringUtils.equals("createOrUpdateAttributeDefName", action)) {
+    } else if (Strings.CS.equals("createOrUpdateAttributeDefName", action)) {
       headline = "Create or update attribute name " + attributeDefName;
-    } else if (StringUtils.equals("updateAttributeDefNamePart", action)) {
+    } else if (Strings.CS.equals("updateAttributeDefNamePart", action)) {
       headline = "Update attribute name " + attributeDefName;
     } else {
       headline = "Change attribute name " + attributeDefName + " with action " + quote(action);

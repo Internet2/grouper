@@ -122,6 +122,14 @@ public class GrouperAiAgentToolSummaries {
     summary("attribute_def_name_save", "Create an attribute name under an attribute definition, "
         + "or change its display name and description.  Only the fields given change.");
 
+    summary("attribute_def_delete", "Permanently delete an attribute definition.  If it has "
+        + "attribute names or assignments, nothing is deleted unless alsoDeleteNamesAndAssignments "
+        + "is true, and the error says what would go.");
+
+    summary("attribute_def_name_delete", "Permanently delete an attribute name.  If it is "
+        + "assigned anywhere, nothing is deleted unless alsoDeleteAssignments is true, and the "
+        + "error says what would go.");
+
     // sql
 
     summary("sql_get_schema", "List the databases available to SQL (action "

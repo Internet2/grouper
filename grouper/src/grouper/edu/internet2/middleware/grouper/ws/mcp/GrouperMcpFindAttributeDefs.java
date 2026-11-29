@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.logging.Log;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -49,8 +50,6 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
  *
  * <p>Security: runs as the calling user and only returns attribute definitions the caller can
  * see (ATTR_VIEW or better), as the WS operation does.</p>
- *
- * @author mchyzer
  */
 public class GrouperMcpFindAttributeDefs {
 
@@ -205,9 +204,9 @@ public class GrouperMcpFindAttributeDefs {
 
       if (StringUtils.isNotBlank(parentStemName)) {
         Scope stemScope = null;
-        if (StringUtils.isBlank(parentStemNameScope) || StringUtils.equals("ALL_IN_SUBTREE", parentStemNameScope)) {
+        if (StringUtils.isBlank(parentStemNameScope) || Strings.CS.equals("ALL_IN_SUBTREE", parentStemNameScope)) {
           stemScope = Scope.SUB;
-        } else if (StringUtils.equals("ONE_LEVEL", parentStemNameScope)) {
+        } else if (Strings.CS.equals("ONE_LEVEL", parentStemNameScope)) {
           stemScope = Scope.ONE;
         } else {
           return buildErrorResult("parentStemNameScope must be ONE_LEVEL or ALL_IN_SUBTREE.");

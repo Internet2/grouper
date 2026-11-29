@@ -278,6 +278,21 @@ To configure features like attestation that use name/value pair attributes on a 
 
 **Scope enforcement for assignment-on-assignment.** When using an `_asgn` assign type with `ownerAttributeAssignId`, the server resolves the underlying owner of that assignment (the group, stem, or subject the marker is assigned to) and validates both protected-resource rules and OAuth scope restrictions against it. For example, if your OAuth scope is limited to folder `school:departments`, you cannot assign metadata on a marker attribute that belongs to a group in a different folder. The scope validation covers all owner types: group, stem, member, effective membership (any_mem), immediate membership (imm_mem), and attribute definition (checked against the attribute def's parent folder).
 
+### attribute_def_delete
+
+Permanently delete an attribute definition. Deleting an attribute definition also deletes its attribute def names, every assignment of those names with their values, the attributes assigned on those assignments, and the attributes assigned on the definition itself. If any of that exists, nothing is deleted unless `alsoDeleteNamesAndAssignments` is true, and the error says what would be deleted, so the AI client can check with you first. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the attribute definition, the folders of its attribute names, and every group, folder or subject one of its names is assigned to. The same objects must not be in system stems, the Grouper built-in objects stem (default `etc`), or any folder an administrator lists in `grouper.mcp.protectedFolders`.
+
+**Security:** Requires ATTR_ADMIN on the attribute definition. A caller who cannot see the attribute definition is told only that access is denied, and is not told what depends on it. An attribute definition with more than 1000 attribute names or assignments cannot be deleted through MCP; delete it in the Grouper UI. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs, with what would be deleted along with it.
+
+#### Parameters
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `attributeDefName` | string | Yes | The fully qualified attribute definition name to delete. |
+| `alsoDeleteNamesAndAssignments` | boolean | No | Set to true to also delete its attribute names, their assignments and values, and the attributes assigned on it. Default is false, which only deletes an attribute definition nothing else depends on. |
+
+**Response:** Returns a JSON object with `resultCode` (`DELETE`), `success` (boolean), `name`, `uuid`, `alsoDeleted` (a sentence saying what else was deleted, or `nothing else`), and `alsoDeletedCounts` with `attributeDefNameCount`, `attributeDefNames` (up to 100), `assignmentCount`, `valueCount`, `assignmentsOnAssignmentsCount` and `assignmentsOnAttributeDefCount`.
+
 ### attribute_def_find
 
 Find attribute definitions by scope (partial name match), exact name, or parent folder, and show their settings, including what each one can be assigned to. Optionally lists the attribute def names under each definition, which is a quick way to check that an attribute name exists before a script or a custom UI relies on it. Supports paging. Only attribute definitions you can view (ATTR_VIEW or better) are returned. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
@@ -294,6 +309,21 @@ Find attribute definitions by scope (partial name match), exact name, or parent 
 | `pageNumber` | integer | No (default: 1) | Page number (1-based). |
 
 **Response:** Returns a JSON array of attribute definitions, each with `name`, `uuid`, `description`, `attributeDefType`, `valueType`, `multiValued`, `multiAssignable`, `attributeDefPublic`, and `assignTo` (an array of `group`, `stem`, `member`, `imm_mem`, `any_mem`, `attr_def` and their `_asgn` versions). With `includeAttributeDefNames`, each also has an `attributeDefNames` array (`name`, `displayName`, `description`, `uuid`), and `attributeDefNamesTruncated` when there are more than 100.
+
+### attribute_def_name_delete
+
+Permanently delete an attribute def name (the attribute that is assigned). Deleting it also deletes every assignment of it with their values, and the attributes assigned on those assignments. If it is assigned anywhere, nothing is deleted unless `alsoDeleteAssignments` is true, and the error says what would be deleted, so the AI client can check with you first. Its attribute definition is not deleted. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the name, the folder of its attribute definition, and every group, folder or subject it is assigned to. The same objects must not be in system stems, the Grouper built-in objects stem (default `etc`), or any folder an administrator lists in `grouper.mcp.protectedFolders`.
+
+**Security:** Requires ATTR_ADMIN on the attribute definition of the name. A caller who cannot see the attribute definition is told only that access is denied. A name with more than 1000 assignments cannot be deleted through MCP; delete it in the Grouper UI. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs, with what would be deleted along with it.
+
+#### Parameters
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `attributeDefNameName` | string | Yes | The fully qualified attribute def name to delete. |
+| `alsoDeleteAssignments` | boolean | No | Set to true to also delete its assignments and their values. Default is false, which only deletes a name that is not assigned anywhere. |
+
+**Response:** Returns a JSON object with `resultCode` (`DELETE`), `success` (boolean), `name`, `uuid`, `attributeDefName`, `alsoDeleted` (a sentence saying what else was deleted, or `nothing else`), and `alsoDeletedCounts` with `assignmentCount`, `valueCount` and `assignmentsOnAssignmentsCount`.
 
 ### attribute_def_name_find
 

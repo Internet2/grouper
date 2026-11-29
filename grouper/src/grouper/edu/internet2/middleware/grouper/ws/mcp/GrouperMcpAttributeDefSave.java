@@ -19,6 +19,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.logging.Log;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -211,16 +212,16 @@ public class GrouperMcpAttributeDefSave {
     }
     attributeDefName = attributeDefName.trim();
 
-    if (!StringUtils.equals("createAttributeDef", action)
-        && !StringUtils.equals("createOrUpdateAttributeDef", action)
-        && !StringUtils.equals("updateAttributeDefPart", action)) {
+    if (!Strings.CS.equals("createAttributeDef", action)
+        && !Strings.CS.equals("createOrUpdateAttributeDef", action)
+        && !Strings.CS.equals("updateAttributeDefPart", action)) {
       return buildErrorResult("Unknown action: " + action
           + ". Valid actions: createAttributeDef, createOrUpdateAttributeDef, updateAttributeDefPart.");
     }
 
     String parentStemName = GrouperUtil.parentStemNameFromName(attributeDefName, false);
-    if (!StringUtils.contains(attributeDefName, ":") || StringUtils.isBlank(parentStemName)
-        || StringUtils.equals(parentStemName, ":")) {
+    if (!Strings.CS.contains(attributeDefName, ":") || StringUtils.isBlank(parentStemName)
+        || Strings.CS.equals(parentStemName, ":")) {
       return buildErrorResult("attributeDefName must be in a folder, e.g. 'app:myApp:attributes:myAttributeDef'.");
     }
 
@@ -280,7 +281,7 @@ public class GrouperMcpAttributeDefSave {
           return buildErrorResult(error);
         }
 
-        if (StringUtils.equals("createAttributeDef", action)) {
+        if (Strings.CS.equals("createAttributeDef", action)) {
           return buildErrorResult("Attribute definition already exists: " + attributeDefName
               + ". Use createOrUpdateAttributeDef or updateAttributeDefPart to change it.");
         }
@@ -304,7 +305,7 @@ public class GrouperMcpAttributeDefSave {
         return executeUpdate(action, arguments, attributeDefName, valueType, assignTo);
       }
 
-      if (StringUtils.equals("updateAttributeDefPart", action)) {
+      if (Strings.CS.equals("updateAttributeDefPart", action)) {
         return buildErrorResult("Attribute definition not found: " + attributeDefName);
       }
 
@@ -383,7 +384,7 @@ public class GrouperMcpAttributeDefSave {
   private static ObjectNode executeUpdate(String action, JsonNode arguments, String attributeDefName,
       AttributeDefValueType valueType, Set<String> assignTo) throws Exception {
 
-    if (StringUtils.equals("updateAttributeDefPart", action) && !arguments.hasNonNull("description")
+    if (Strings.CS.equals("updateAttributeDefPart", action) && !arguments.hasNonNull("description")
         && valueType == null && !arguments.hasNonNull("multiValued")
         && !arguments.hasNonNull("multiAssignable") && assignTo == null) {
       return buildErrorResult("updateAttributeDefPart needs at least one of description, valueType, "

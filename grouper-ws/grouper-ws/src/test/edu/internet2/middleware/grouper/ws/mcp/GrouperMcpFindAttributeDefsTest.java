@@ -43,8 +43,6 @@ import junit.textui.TestRunner;
 
 /**
  * unit tests for GrouperMcpFindAttributeDefs (attribute_def_find MCP tool, GRP-7604)
- *
- * @author mchyzer
  */
 public class GrouperMcpFindAttributeDefsTest extends GrouperTest {
 

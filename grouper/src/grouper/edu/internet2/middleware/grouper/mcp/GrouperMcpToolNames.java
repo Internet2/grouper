@@ -82,6 +82,8 @@ public class GrouperMcpToolNames {
     toolNames.add("group_save");
     toolNames.add("attribute_def_save");
     toolNames.add("attribute_def_name_save");
+    toolNames.add("attribute_def_delete");
+    toolNames.add("attribute_def_name_delete");
 
     // sql readonly
     toolNames.add("sql_get_schema");

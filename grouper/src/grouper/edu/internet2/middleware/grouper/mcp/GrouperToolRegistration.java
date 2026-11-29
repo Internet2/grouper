@@ -17,6 +17,8 @@ import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminSearchConfigs;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminSearchDaemons;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAssignAttributes;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAssignGrouperPrivilegesLite;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefDelete;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameDelete;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameSave;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefSave;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAuthUser;
@@ -590,6 +592,45 @@ public class GrouperToolRegistration {
       }
       public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
         return GrouperMcpAttributeDefNameSave.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_delete",
+        GrouperToolCategory.readwrite) {
+      public GrouperToolResultBound resultBound() {
+        // one attribute definition, and counts of what went with it, with a capped list of names
+        return GrouperToolResultBound.oneObject;
+      }
+      public boolean availableFor(GrouperMcpAuthUser authUser) {
+        return authUser.hasGroupOrFolderReadwriteScope();
+      }
+      public String confirmationSummary(JsonNode arguments) {
+        return GrouperToolConfirmationSummaries.attributeDefDelete(arguments);
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefDelete.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefDelete.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_name_delete",
+        GrouperToolCategory.readwrite) {
+      public GrouperToolResultBound resultBound() {
+        return GrouperToolResultBound.oneObject;
+      }
+      public boolean availableFor(GrouperMcpAuthUser authUser) {
+        return authUser.hasGroupOrFolderReadwriteScope();
+      }
+      public String confirmationSummary(JsonNode arguments) {
+        return GrouperToolConfirmationSummaries.attributeDefNameDelete(arguments);
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefNameDelete.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefNameDelete.execute(arguments, authUser);
       }
     });
   }
