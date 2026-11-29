@@ -108,6 +108,52 @@ public class GrouperToolConfirmationSummaries {
   }
 
   /**
+   * @param arguments attribute_def_save arguments
+   * @return the summary
+   */
+  public static String attributeDefSave(JsonNode arguments) {
+
+    String action = argumentText(arguments, "action");
+    String attributeDef = quote(argumentText(arguments, "attributeDefName"));
+
+    String headline = null;
+    if (StringUtils.equals("createAttributeDef", action)) {
+      headline = "Create attribute definition " + attributeDef;
+    } else if (StringUtils.equals("createOrUpdateAttributeDef", action)) {
+      headline = "Create or update attribute definition " + attributeDef;
+    } else if (StringUtils.equals("updateAttributeDefPart", action)) {
+      headline = "Update attribute definition " + attributeDef;
+    } else {
+      headline = "Change attribute definition " + attributeDef + " with action " + quote(action);
+    }
+
+    return withOtherArguments(headline, arguments, "action", "attributeDefName");
+  }
+
+  /**
+   * @param arguments attribute_def_name_save arguments
+   * @return the summary
+   */
+  public static String attributeDefNameSave(JsonNode arguments) {
+
+    String action = argumentText(arguments, "action");
+    String attributeDefName = quote(argumentText(arguments, "attributeDefNameName"));
+
+    String headline = null;
+    if (StringUtils.equals("createAttributeDefName", action)) {
+      headline = "Create attribute name " + attributeDefName;
+    } else if (StringUtils.equals("createOrUpdateAttributeDefName", action)) {
+      headline = "Create or update attribute name " + attributeDefName;
+    } else if (StringUtils.equals("updateAttributeDefNamePart", action)) {
+      headline = "Update attribute name " + attributeDefName;
+    } else {
+      headline = "Change attribute name " + attributeDefName + " with action " + quote(action);
+    }
+
+    return withOtherArguments(headline, arguments, "action", "attributeDefNameName");
+  }
+
+  /**
    * @param arguments privilege_assign arguments
    * @return the summary
    */

@@ -278,6 +278,23 @@ To configure features like attestation that use name/value pair attributes on a 
 
 **Scope enforcement for assignment-on-assignment.** When using an `_asgn` assign type with `ownerAttributeAssignId`, the server resolves the underlying owner of that assignment (the group, stem, or subject the marker is assigned to) and validates both protected-resource rules and OAuth scope restrictions against it. For example, if your OAuth scope is limited to folder `school:departments`, you cannot assign metadata on a marker attribute that belongs to a group in a different folder. The scope validation covers all owner types: group, stem, member, effective membership (any_mem), immediate membership (imm_mem), and attribute definition (checked against the attribute def's parent folder).
 
+### attribute_def_find
+
+Find attribute definitions by scope (partial name match), exact name, or parent folder, and show their settings, including what each one can be assigned to. Optionally lists the attribute def names under each definition, which is a quick way to check that an attribute name exists before a script or a custom UI relies on it. Supports paging. Only attribute definitions you can view (ATTR_VIEW or better) are returned. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `scope` | string | No | Search scope for partial name matching. |
+| `splitScope` | boolean | No | If true, split scope by whitespace and find definitions matching every term. |
+| `attributeDefName` | string | No | Look up by exact attribute definition name. |
+| `parentStemName` | string | No | Only attribute definitions in this folder. |
+| `parentStemNameScope` | string (enum) | No | With `parentStemName`: `ONE_LEVEL` (directly in the folder) or `ALL_IN_SUBTREE` (default). |
+| `includeAttributeDefNames` | boolean | No (default: false) | Also list the attribute def names under each definition, up to 100 each. |
+| `pageSize` | integer | No (default: 50) | Number of results per page. |
+| `pageNumber` | integer | No (default: 1) | Page number (1-based). |
+
+**Response:** Returns a JSON array of attribute definitions, each with `name`, `uuid`, `description`, `attributeDefType`, `valueType`, `multiValued`, `multiAssignable`, `attributeDefPublic`, and `assignTo` (an array of `group`, `stem`, `member`, `imm_mem`, `any_mem`, `attr_def` and their `_asgn` versions). With `includeAttributeDefNames`, each also has an `attributeDefNames` array (`name`, `displayName`, `description`, `uuid`), and `attributeDefNamesTruncated` when there are more than 100.
+
 ### attribute_def_name_find
 
 Find attribute definition names by scope (partial name match) or exact name. Supports paging. Delegates to the existing Grouper WS `attribute_def_name_find` operation. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
@@ -293,6 +310,51 @@ Find attribute definition names by scope (partial name match) or exact name. Sup
 | `pageNumber` | integer | No (default: 1) | Page number (1-based). |
 
 **Response:** Returns a JSON array of attribute def names, each with `name`, `uuid`, `description`, `displayName`, and `attributeDefName`.
+
+### attribute_def_name_save
+
+Create an attribute def name (the attribute that is assigned) under an attribute definition, or change the display name or description of an existing one. Use the `action` parameter to choose the operation. Only the fields you pass in are changed. Renaming, moving, deleting, and moving a name to another attribute definition are not supported; do those in the Grouper UI. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the name (and any parent folders the call would create) and the folder of its attribute definition. Names in, or under an attribute definition in, system stems, the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders` cannot be created or changed via MCP.
+
+**Security:** Creating a name requires ATTR_ADMIN on the attribute definition and the CREATE privilege on the folder of the name. Changing a name requires ATTR_ADMIN on the attribute definition. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs.
+
+#### Parameters
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `action` | string | Yes | `createAttributeDefName` = create a new name (fails if it exists). `createOrUpdateAttributeDefName` = create the name, or update the display name and description of an existing one. `updateAttributeDefNamePart` = update the display name and/or description of an existing name. |
+| `attributeDefNameName` | string | Yes | The fully qualified attribute def name (e.g., `app:myApp:attributes:myAttribute`). |
+| `attributeDefName` | string | Yes, when creating | The attribute definition the name belongs to. When updating, if given it must be the one the name already belongs to. |
+| `displayExtension` | string | No | The friendly name (the last part of its display name). When creating, defaults to the last part of the name. |
+| `description` | string | No | The description. An empty string clears it. |
+| `createParentFoldersIfNotExist` | boolean | No | When creating, also create any parent folders that do not exist yet. Default is false. |
+
+**Response:** Returns a JSON object with `action`, `resultCode` (`INSERT`, `UPDATE`, or `NO_CHANGE`), `success` (boolean), `name`, `displayName`, `displayExtension`, `description`, `uuid`, and `attributeDefName`.
+
+### attribute_def_save
+
+Create an attribute definition, or change the settings of an existing one: description, value type, multi valued, multi assignable, and what it can be assigned to. Use the `action` parameter to choose the operation. Only the settings you pass in are changed. Create the attribute names under it with `attribute_def_name_save`. Renaming, moving and deleting an attribute definition, and its privileges (including the privileges granted to everyone and `attributeDefPublic`), are not supported; do those in the Grouper UI. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the parent folder of the attribute definition (and any parent folders the call would create). Attribute definitions in system stems, the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders` cannot be created or changed via MCP.
+
+**Security:** Creating an attribute definition requires the CREATE privilege on the parent folder; the creator gets ATTR_ADMIN on it. Changing one requires ATTR_ADMIN on it. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs.
+
+#### Parameters
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `action` | string | Yes | `createAttributeDef` = create a new attribute definition (fails if it exists). `createOrUpdateAttributeDef` = create it, or update the settings passed in on an existing one. `updateAttributeDefPart` = update the settings passed in on an existing one. |
+| `attributeDefName` | string | Yes | The fully qualified attribute definition name (e.g., `app:myApp:attributes:myAttributeDef`). |
+| `description` | string | No | The description. An empty string clears it. |
+| `attributeDefType` | string (enum) | No | `attr` (default), `domain`, `limit`, `perm`, `service`, `type`. Only used when creating; it cannot be changed later. |
+| `valueType` | string (enum) | No | `marker` (no value, the default when creating), `string`, `integer`, `floating`, `timestamp`, `memberId`. It cannot be changed once values are assigned with the attribute definition. |
+| `multiValued` | boolean | No | If one assignment can hold more than one value. Not allowed with `marker`. Default false when creating. |
+| `multiAssignable` | boolean | No | If the same attribute can be assigned to the same object more than once. Default false when creating. |
+| `assignTo` | array of strings | Yes, when creating | What the attributes can be assigned to: `group`, `stem`, `member`, `imm_mem` (immediate membership), `any_mem` (group and member, i.e. effective membership), `attr_def`, and `group_asgn`, `stem_asgn`, `member_asgn`, `imm_mem_asgn`, `any_mem_asgn`, `attr_def_asgn` for an assignment on an assignment of that kind. When updating, the list replaces what is there. |
+| `createParentFoldersIfNotExist` | boolean | No | When creating, also create any parent folders that do not exist yet. Default is false. |
+
+**Example – an attribute that stamps a timestamp on an immediate membership:**
+
+`// Step 1: the attribute definition { "action": "createAttributeDef", "attributeDefName": "app:myApp:attributes:membershipStampDef", "valueType": "timestamp", "multiValued": true, "assignTo": ["imm_mem"] } // Step 2: the attribute name under it (attribute_def_name_save) { "action": "createAttributeDefName", "attributeDefNameName": "app:myApp:attributes:membershipStamp", "attributeDefName": "app:myApp:attributes:membershipStampDef" }`
+
+**Response:** Returns a JSON object with `action`, `resultCode` (`INSERT`, `UPDATE`, or `NO_CHANGE`), `success` (boolean), and the settings of the attribute definition as `attribute_def_find` returns them.
 
 ### audit_get
 

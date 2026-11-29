@@ -56,6 +56,7 @@ public class GrouperMcpToolNames {
     // readonly
     toolNames.add("doc_search");
     toolNames.add("attribute_def_name_find");
+    toolNames.add("attribute_def_find");
     toolNames.add("group_find");
     toolNames.add("folder_find");
     toolNames.add("attribute_assignment_get");
@@ -79,6 +80,8 @@ public class GrouperMcpToolNames {
     toolNames.add("folder_save");
     toolNames.add("group_delete");
     toolNames.add("group_save");
+    toolNames.add("attribute_def_save");
+    toolNames.add("attribute_def_name_save");
 
     // sql readonly
     toolNames.add("sql_get_schema");

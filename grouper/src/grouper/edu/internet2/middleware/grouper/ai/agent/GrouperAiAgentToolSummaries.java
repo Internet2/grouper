@@ -41,6 +41,10 @@ public class GrouperAiAgentToolSummaries {
     summary("attribute_def_name_find", "Find attribute definition names, by part of the name or "
         + "by the exact name.");
 
+    summary("attribute_def_find", "Find attribute definitions, by part of the name, exact name or "
+        + "folder, with their type, value type and what they can be assigned to, and optionally "
+        + "their attribute names.");
+
     summary("group_find", "Find groups by name, folder, uuid or attribute value.  "
         + "FIND_BY_GROUP_NAME_APPROXIMATE is the usual search.");
 
@@ -110,6 +114,13 @@ public class GrouperAiAgentToolSummaries {
     summary("group_save", "Create or change a group, its types, composite, eligibility "
         + "requirements and provisioning, or rename or move it.  Only the fields given change.  "
         + "Also makes a group a scripted (JEXL) group, and previews a script first.");
+
+    summary("attribute_def_save", "Create an attribute definition, or change its description, "
+        + "value type, multi valued, multi assignable and what it can be assigned to.  Only the "
+        + "fields given change.");
+
+    summary("attribute_def_name_save", "Create an attribute name under an attribute definition, "
+        + "or change its display name and description.  Only the fields given change.");
 
     // sql
 

@@ -55,6 +55,9 @@ public class AllMcpTests {
     suite.addTestSuite(GrouperMcpGroupDeleteTest.class);
     suite.addTestSuite(GrouperMcpGroupSaveTest.class);
     suite.addTestSuite(GrouperMcpAssignAttributesTest.class);
+    suite.addTestSuite(GrouperMcpFindAttributeDefsTest.class);
+    suite.addTestSuite(GrouperMcpAttributeDefSaveTest.class);
+    suite.addTestSuite(GrouperMcpAttributeDefNameSaveTest.class);
     suite.addTestSuite(GrouperMcpAdminExternalSystemGetTest.class);
     suite.addTestSuite(GrouperMcpAdminSearchConfigsTest.class);
     suite.addTestSuite(GrouperMcpGetAuditEntriesTest.class);

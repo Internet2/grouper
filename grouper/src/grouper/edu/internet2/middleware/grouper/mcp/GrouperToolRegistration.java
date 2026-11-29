@@ -17,11 +17,14 @@ import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminSearchConfigs;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminSearchDaemons;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAssignAttributes;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAssignGrouperPrivilegesLite;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameSave;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefSave;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAuthUser;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpDeleteMember;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpDocSearch;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpEntityWhoami;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpFindAttributeDefNames;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpFindAttributeDefs;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpFindGroups;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpFindStems;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpFolderDelete;
@@ -125,6 +128,23 @@ public class GrouperToolRegistration {
       }
       public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
         return GrouperMcpFindAttributeDefNames.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_find",
+        GrouperToolCategory.readonly) {
+      public GrouperToolResultBound resultBound() {
+        // the attribute def names each one lists are capped in the tool
+        return GrouperToolResultBound.paged;
+      }
+      public Integer pageSizeWhenNotGiven(JsonNode arguments) {
+        return 50;
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpFindAttributeDefs.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpFindAttributeDefs.execute(arguments, authUser);
       }
     });
 
@@ -530,6 +550,46 @@ public class GrouperToolRegistration {
       }
       public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
         return GrouperMcpGroupSave.execute(arguments, authUser);
+      }
+    });
+
+    // attribute definitions and their names are gated on their folders, so like the four above
+    // a caller whose readwrite scope does not reach a group or a folder has nothing to point them at
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_save",
+        GrouperToolCategory.readwrite) {
+      public GrouperToolResultBound resultBound() {
+        return GrouperToolResultBound.oneObject;
+      }
+      public boolean availableFor(GrouperMcpAuthUser authUser) {
+        return authUser.hasGroupOrFolderReadwriteScope();
+      }
+      public String confirmationSummary(JsonNode arguments) {
+        return GrouperToolConfirmationSummaries.attributeDefSave(arguments);
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefSave.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefSave.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_name_save",
+        GrouperToolCategory.readwrite) {
+      public GrouperToolResultBound resultBound() {
+        return GrouperToolResultBound.oneObject;
+      }
+      public boolean availableFor(GrouperMcpAuthUser authUser) {
+        return authUser.hasGroupOrFolderReadwriteScope();
+      }
+      public String confirmationSummary(JsonNode arguments) {
+        return GrouperToolConfirmationSummaries.attributeDefNameSave(arguments);
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefNameSave.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefNameSave.execute(arguments, authUser);
       }
     });
   }
