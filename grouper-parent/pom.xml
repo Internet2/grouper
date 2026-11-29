@@ -150,7 +150,8 @@
         <apacheds.core.version>1.5.7</apacheds.core.version>
         <apacheds.protocol.ldap.version>1.5.5</apacheds.protocol.ldap.version>
         <shared.ldap.version>0.9.15</shared.ldap.version>
-        <bsh.version>2.0b5</bsh.version>
+        <!-- GRP-7631: org.apache-extras.beanshell 2.0b6 for CVE-2016-2510, org.beanshell stopped at 2.0b5 -->
+        <bsh.version>2.0b6</bsh.version>
         <jettison.version>1.5.4</jettison.version>
         <hibernate.core.version>5.6.10.Final</hibernate.core.version>
         <hibernate.ehcache.version>5.6.10.Final</hibernate.ehcache.version>
@@ -646,7 +647,7 @@
                 <version>${shared.ldap.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.beanshell</groupId>
+                <groupId>org.apache-extras.beanshell</groupId>
                 <artifactId>bsh</artifactId>
                 <version>${bsh.version}</version>
             </dependency>
