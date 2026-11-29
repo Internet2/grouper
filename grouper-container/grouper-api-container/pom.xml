@@ -32,6 +32,8 @@
     <nimbus-jose-jwt.version>9.37.4</nimbus-jose-jwt.version>
     <!-- keep in sync with protobuf-java.version in grouper-parent/pom.xml (GRP-7630) -->
     <protobuf-java.version>4.27.5</protobuf-java.version>
+    <!-- keep in sync with google-oauth-client.version in grouper-parent/pom.xml (GRP-7632) -->
+    <google-oauth-client.version>1.33.3</google-oauth-client.version>
   </properties>
 
   <!-- GRP-7504: this pom does not inherit grouper-parent, and Maven does not apply the dependency management of a
@@ -84,6 +86,12 @@
         <groupId>com.google.protobuf</groupId>
         <artifactId>protobuf-java</artifactId>
         <version>${protobuf-java.version}</version>
+      </dependency>
+      <!-- GRP-7632: google-oauth-client is transitive from google-api-client (1.33.2), CVE-2021-22573, pinned for security -->
+      <dependency>
+        <groupId>com.google.oauth-client</groupId>
+        <artifactId>google-oauth-client</artifactId>
+        <version>${google-oauth-client.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
