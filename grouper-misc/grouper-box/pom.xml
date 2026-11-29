@@ -45,7 +45,8 @@
         <dependency>
             <groupId>org.bitbucket.b_c</groupId>
             <artifactId>jose4j</artifactId>
-            <version>0.9.3</version>
+            <!-- GRP-7627: 0.9.6 for CVE-2024-29371 and CVE-2023-51775 -->
+            <version>0.9.6</version>
         </dependency>
         <dependency>
             <groupId>com.box</groupId>
