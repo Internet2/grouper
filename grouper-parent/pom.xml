@@ -182,10 +182,11 @@
         <ldaptive.version>1.2.4</ldaptive.version>
         <!-- if you change this version make sure container substitution still works -->
         <playwright.version>1.46.0</playwright.version>
-        <aws.java.sdk.core>1.12.267</aws.java.sdk.core>
-        <aws.java.sdk.s3>1.12.267</aws.java.sdk.s3>
-        <aws.java.sdk.sqs>1.12.267</aws.java.sdk.sqs>
-        <aws.java.sdk.sns>1.12.267</aws.java.sdk.sns>
+        <!-- GRP-7634: 1.12.796 (same as v6 and v7), core no longer brings in ion-java 1.0.2 (CVE-2024-21634) -->
+        <aws.java.sdk.core>1.12.796</aws.java.sdk.core>
+        <aws.java.sdk.s3>1.12.796</aws.java.sdk.s3>
+        <aws.java.sdk.sqs>1.12.796</aws.java.sdk.sqs>
+        <aws.java.sdk.sns>1.12.796</aws.java.sdk.sns>
         <httpclient>4.5.13</httpclient>
         <httpcore>4.4.14</httpcore>
         <httpmime>4.5.13</httpmime>
