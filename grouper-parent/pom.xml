@@ -134,7 +134,8 @@
         <jug.version>1.1.2</jug.version>
         <java.jwt.version>3.19.4</java.jwt.version><!-- newer major version available -->
         <ant.version>1.10.18</ant.version>
-        <bsh.version>2.0b5</bsh.version>
+        <!-- GRP-7631: org.apache-extras.beanshell 2.0b6 for CVE-2016-2510, org.beanshell stopped at 2.0b5 -->
+        <bsh.version>2.0b6</bsh.version>
         <hibernate.core.version>5.6.15.Final</hibernate.core.version>
         <hibernate.ehcache.version>5.6.15.Final</hibernate.ehcache.version>
         <ehcache.version>2.6.11</ehcache.version>
@@ -580,7 +581,7 @@
                 <version>${commons.jexl3.version}</version>
             </dependency>
             <dependency>
-                <groupId>org.beanshell</groupId>
+                <groupId>org.apache-extras.beanshell</groupId>
                 <artifactId>bsh</artifactId>
                 <version>${bsh.version}</version>
             </dependency>
