@@ -28,6 +28,8 @@
     <json.version>20260719</json.version>
     <!-- keep in sync with guava.version in grouper-parent/pom.xml (GRP-7628) -->
     <guava.version>33.7.2-jre</guava.version>
+    <!-- keep in sync with nimbus-jose-jwt.version in grouper-parent/pom.xml (GRP-7629) -->
+    <nimbus-jose-jwt.version>9.37.4</nimbus-jose-jwt.version>
   </properties>
 
   <!-- GRP-7504: this pom does not inherit grouper-parent, and Maven does not apply the dependency management of a
@@ -68,6 +70,12 @@
         <groupId>com.google.guava</groupId>
         <artifactId>guava</artifactId>
         <version>${guava.version}</version>
+      </dependency>
+      <!-- GRP-7629: nimbus-jose-jwt is transitive from oauth2-oidc-sdk (9.37), CVE-2023-52428 and CVE-2025-53864, pinned for security -->
+      <dependency>
+        <groupId>com.nimbusds</groupId>
+        <artifactId>nimbus-jose-jwt</artifactId>
+        <version>${nimbus-jose-jwt.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

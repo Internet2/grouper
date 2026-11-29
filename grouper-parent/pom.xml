@@ -195,6 +195,8 @@
         <proton-j.version>0.35.0</proton-j.version>
         <!-- GRP-7628: guava is transitive from the Google provisioner libraries (31.1-jre), CVE-2026-102554 and others.  Keep in sync with the grouper-container poms -->
         <guava.version>33.7.2-jre</guava.version>
+        <!-- GRP-7629: nimbus-jose-jwt is transitive from oauth2-oidc-sdk (9.37), CVE-2023-52428 and CVE-2025-53864.  Keep in sync with the grouper-container poms -->
+        <nimbus-jose-jwt.version>9.37.4</nimbus-jose-jwt.version>
         <amqp-client.version>5.37.0</amqp-client.version>
         
         <!-- GRP-7432: all jackson modules get this version from the jackson-bom import below (keep in sync with the grouper-container poms) -->
@@ -1041,6 +1043,13 @@
               <groupId>com.google.guava</groupId>
               <artifactId>guava</artifactId>
               <version>${guava.version}</version>
+            </dependency>
+
+            <!-- GRP-7629: nimbus-jose-jwt pinned for security -->
+            <dependency>
+              <groupId>com.nimbusds</groupId>
+              <artifactId>nimbus-jose-jwt</artifactId>
+              <version>${nimbus-jose-jwt.version}</version>
             </dependency>
 
             <dependency>
