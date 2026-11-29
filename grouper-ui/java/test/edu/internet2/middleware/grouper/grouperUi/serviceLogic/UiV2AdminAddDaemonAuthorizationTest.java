@@ -97,6 +97,8 @@ public class UiV2AdminAddDaemonAuthorizationTest extends GrouperTest {
   @Override
   protected void setUp() {
     super.setUp();
+    // v4 GrouperTest.setUp does not leave a root session open (v6 does), and the code under test reads the static session
+    GrouperSession.startRootSession();
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
       Group group = new GroupSave(grouperSession).assignName(DAEMON_VIEWERS_GROUP).assignCreateParentStemsIfNotExist(true).save();
