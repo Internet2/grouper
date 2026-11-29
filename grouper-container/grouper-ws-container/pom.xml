@@ -22,6 +22,8 @@
     <netty.version>4.2.19.Final</netty.version>
     <!-- keep in sync with proton-j.version in grouper-parent/pom.xml (GRP-7620) -->
     <proton-j.version>0.35.0</proton-j.version>
+    <!-- keep in sync with asm.version in grouper-parent/pom.xml (GRP-7635) -->
+    <asm.version>9.11.1</asm.version>
     <!-- keep in sync with jackson.version in grouper-parent/pom.xml (GRP-7621) -->
     <jackson.version>2.22.4</jackson.version>
   </properties>
@@ -52,6 +54,12 @@
         <groupId>org.apache.qpid</groupId>
         <artifactId>proton-j</artifactId>
         <version>${proton-j.version}</version>
+      </dependency>
+      <!-- GRP-7635: asm is transitive from cglib 3.3.0 (7.1), pinned for security -->
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm</artifactId>
+        <version>${asm.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

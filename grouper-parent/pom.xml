@@ -172,6 +172,9 @@
         <!-- GRP-7620: proton-j comes in transitively from qpid-jms-client (0.33.10), pinned for security.  qpid-jms-client
              0.61.0 accepts proton-j [0.33.2,0.40.0).  Keep in sync with proton-j.version in the grouper-container poms -->
         <proton-j.version>0.35.0</proton-j.version>
+        <!-- GRP-7635: asm comes in transitively from cglib (7.1), pinned for security.  Keep in sync with asm.version in the
+             grouper-container poms -->
+        <asm.version>9.11.1</asm.version>
         <amqp-client.version>5.37.0</amqp-client.version>
         
         <jackson.version>2.22.4</jackson.version>
@@ -831,6 +834,13 @@
               <groupId>org.apache.qpid</groupId>
               <artifactId>proton-j</artifactId>
               <version>${proton-j.version}</version>
+            </dependency>
+
+            <!-- GRP-7635: transitive from cglib 3.3.0 (asm 7.1), pinned for security (CVE-2026-110257 and others) -->
+            <dependency>
+              <groupId>org.ow2.asm</groupId>
+              <artifactId>asm</artifactId>
+              <version>${asm.version}</version>
             </dependency>
             
             <dependency>
