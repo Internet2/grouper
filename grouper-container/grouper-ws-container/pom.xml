@@ -24,6 +24,8 @@
     <proton-j.version>0.35.0</proton-j.version>
     <!-- keep in sync with jackson.version in grouper-parent/pom.xml (GRP-7621) -->
     <jackson.version>2.22.4</jackson.version>
+    <!-- keep in sync with json.version in grouper-parent/pom.xml (GRP-7626) -->
+    <json.version>20260719</json.version>
   </properties>
 
   <!-- GRP-7504: this pom does not inherit grouper-parent, and Maven does not apply the dependency management of a
@@ -52,6 +54,12 @@
         <groupId>org.apache.qpid</groupId>
         <artifactId>proton-j</artifactId>
         <version>${proton-j.version}</version>
+      </dependency>
+      <!-- GRP-7626: org.json (grouperScim, box sdk) pinned for security, CVE-2026-59171 -->
+      <dependency>
+        <groupId>org.json</groupId>
+        <artifactId>json</artifactId>
+        <version>${json.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
