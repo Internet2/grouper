@@ -213,6 +213,9 @@
         <amqp-client.version>5.37.0</amqp-client.version>
         
         <!-- GRP-7432: all jackson modules get this version from the jackson-bom import below (keep in sync with the grouper-container poms) -->
+        <!-- GRP-7635: org.ow2.asm comes in transitively from cglib (7.1), pinned for security.  Keep in sync with ow2.asm.version
+             in the grouper-container poms.  Not the same as asm.version above, which is for the old asm:asm artifacts -->
+        <ow2.asm.version>9.11.1</ow2.asm.version>
         <jackson.version>2.22.4</jackson.version>
         <netty.version>4.2.19.Final</netty.version>        
         <jsoup.version>1.23.2</jsoup.version>        
@@ -325,6 +328,12 @@
               <groupId>org.bouncycastle</groupId>
               <artifactId>bcpkix-jdk18on</artifactId>
               <version>${bouncyCastlePkix.version}</version>
+            </dependency>
+            <!-- GRP-7635: transitive from cglib 3.3.0 (asm 7.1), pinned for security (CVE-2026-110257 and others) -->
+            <dependency>
+              <groupId>org.ow2.asm</groupId>
+              <artifactId>asm</artifactId>
+              <version>${ow2.asm.version}</version>
             </dependency>
           
             <dependency>
