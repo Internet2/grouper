@@ -165,6 +165,37 @@ public class GrouperMcpAttributeDeleteImpact {
   }
 
   /**
+   * what goes with an action of an attribute definition: the assignments which use it, their
+   * values, and the assignments on them (GRP-7607)
+   * @param attributeAssignActionId the action id
+   * @return the impact
+   */
+  static GrouperMcpAttributeDeleteImpact forAttributeAssignAction(String attributeAssignActionId) {
+
+    GrouperMcpAttributeDeleteImpact impact = new GrouperMcpAttributeDeleteImpact();
+
+    String assignmentsFrom = " from grouper_attribute_assign aa where aa.attribute_assign_action_id = ?";
+
+    impact.assignmentCount = new GcDbAccess().sql("select count(1)" + assignmentsFrom)
+        .addBindVar(attributeAssignActionId).select(int.class);
+    if (impact.assignmentCount <= MAX_TO_CHECK) {
+      impact.assignmentIds = new GcDbAccess().sql("select aa.id" + assignmentsFrom)
+          .addBindVar(attributeAssignActionId).selectList(String.class);
+    }
+
+    impact.assignmentsOnAssignmentsCount = new GcDbAccess().sql(
+        "select count(1) from grouper_attribute_assign aa2 where aa2.owner_attribute_assign_id in "
+        + "(select aa.id" + assignmentsFrom + ")")
+        .addBindVar(attributeAssignActionId).select(int.class);
+
+    impact.valueCount = new GcDbAccess().sql("select count(1) from grouper_attribute_assign_value aav, "
+        + "grouper_attribute_assign aa where aav.attribute_assign_id = aa.id and aa.attribute_assign_action_id = ?")
+        .addBindVar(attributeAssignActionId).select(int.class);
+
+    return impact;
+  }
+
+  /**
    * gate everything else the delete would change: the folder of each attribute def name, and the
    * owner of each assignment of them.  The attribute definition itself, and so the assignments on
    * it, is gated by the tool

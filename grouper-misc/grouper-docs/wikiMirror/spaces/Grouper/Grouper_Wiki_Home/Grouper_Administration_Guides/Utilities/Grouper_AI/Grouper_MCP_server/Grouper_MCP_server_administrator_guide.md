@@ -150,12 +150,15 @@ Note: These groups are autocreated by Grouper at startup (when `configuration.au
 | sql_select |  |  |  |  |  |
 | attribute_assignment_get |  |  |  |  |  |
 | attribute_assignment_save |  |  |  |  |  |
+| attribute_def_action |  |  |  |  |  |
 | attribute_def_delete |  |  |  |  |  |
 | attribute_def_find |  |  |  |  |  |
 | attribute_def_name_delete |  |  |  |  |  |
 | attribute_def_name_find |  |  |  |  |  |
+| attribute_def_name_implication |  |  |  |  |  |
 | attribute_def_name_save |  |  |  |  |  |
 | attribute_def_save |  |  |  |  |  |
+| attribute_def_scope |  |  |  |  |  |
 | audit_get |  |  |  |  |  |
 | doc_search |  |  |  |  |  |
 | entity_get |  |  |  |  |  |
@@ -175,7 +178,7 @@ Note: These groups are autocreated by Grouper at startup (when `configuration.au
 | privilege_assign |  |  |  |  |  |
 | privilege_get |  |  |  |  |  |
 
-An `X` in both a readonly and readwrite column reflects that readwrite group members inherit readonly access (and admin readwrite members inherit admin readonly access). `attribute_def_delete`, `attribute_def_name_delete`, `attribute_def_save`, `attribute_def_name_save`, `folder_delete`, `folder_save`, `group_delete`, and `group_save` additionally require the OAuth client to hold group or folder readwrite scope. `institutional_tools` is available to readonly members for read-only GSH templates; running write-capable templates requires readwrite.
+An `X` in both a readonly and readwrite column reflects that readwrite group members inherit readonly access (and admin readwrite members inherit admin readonly access). `attribute_def_delete`, `attribute_def_name_delete`, `attribute_def_save`, `attribute_def_name_save`, `folder_delete`, `folder_save`, `group_delete`, and `group_save` additionally require the OAuth client to hold group or folder readwrite scope. `institutional_tools` is available to readonly members for read-only GSH templates; running write-capable templates requires readwrite. `attribute_def_action`, `attribute_def_scope` and `attribute_def_name_implication` are available to readonly members for their `get` action; every other action changes the attribute definition and requires readwrite.
 
 `entity_whoami` only describes the caller: who they are logged in as, their MCP access groups and limited access groups, the scopes of their login, and the tools available to them. So it is available to a member of any MCP access group, including the limited SQL, admin readonly and admin readwrite groups, as long as an OAuth token also has the matching scope. It counts against the readonly throttle. It only lists the limited access groups and external systems the caller is in, not everything that is configured.
 
@@ -608,6 +611,8 @@ MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `
 - **attribute_assignment_save**: Cannot assign attributes on any protected group or stem. For assignment-on-assignment operations (e.g. `group_asgn`), the server resolves the underlying owner of the marker attribute assignment and validates protected resources and OAuth scope against that owner. For example, assigning a configuration attribute on a marker that is assigned to a protected group will be denied.
 - **attribute_def_save**: Cannot create or update an attribute definition whose parent folder is protected, including parent folders the call would create.
 - **attribute_def_name_save**: Cannot create or update an attribute def name whose folder is protected (including parent folders the call would create), or one under an attribute definition whose folder is protected.
+- **attribute_def_action / attribute_def_scope**: Cannot change the actions, action implications or scopes of an attribute definition in a protected folder. Removing an action also deletes the assignments which use it, so it is refused if any of them is on a protected object.
+- **attribute_def_name_implication**: Cannot change implications if either name, or either name's attribute definition, is in a protected folder.
 - **attribute_def_delete / attribute_def_name_delete**: Deleting an attribute definition or name also deletes its names and assignments, as root. So the delete is refused if the attribute definition, any of its names, or any group, folder or subject one of its names is assigned to is protected. More than 1000 names or assignments are refused rather than checked; delete those in the UI.
 
 ### Protecting your own folders

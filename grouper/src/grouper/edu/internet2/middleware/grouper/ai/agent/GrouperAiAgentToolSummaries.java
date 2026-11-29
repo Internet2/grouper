@@ -89,6 +89,17 @@ public class GrouperAiAgentToolSummaries {
         + "before acting when it covers the task.");
     keptFrom(GrouperMcpRecipeTool.RECIPE_TOOL_NAME, GrouperMcpRecipeTool.AVAILABLE_RECIPES);
 
+    summary("attribute_def_action", "View (action 'get') or change the actions of an attribute "
+        + "definition and which actions imply which.  Removing an action used by assignments needs "
+        + "alsoDeleteAssignments true.");
+
+    summary("attribute_def_scope", "View (action 'get') or change the scopes which limit where an "
+        + "attribute definition's attributes can be assigned: inFolder, folderSubtree, nameEquals, "
+        + "sourceId, requiresAttribute.");
+
+    summary("attribute_def_name_implication", "View (action 'get') or change which attribute "
+        + "names imply which, for permission attribute definitions.");
+
     // readwrite
 
     summary("group_add_member", "Add subjects to a group.  replaceAllExisting true replaces "

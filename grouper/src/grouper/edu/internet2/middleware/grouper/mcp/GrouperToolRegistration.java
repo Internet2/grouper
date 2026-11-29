@@ -17,10 +17,14 @@ import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminSearchConfigs;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminSearchDaemons;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAssignAttributes;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAssignGrouperPrivilegesLite;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefAction;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefConfigSupport;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefDelete;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameImplication;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameDelete;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameSave;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefSave;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefScope;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAuthUser;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpDeleteMember;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpDocSearch;
@@ -387,6 +391,76 @@ public class GrouperToolRegistration {
       public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
         return GrouperMcpRecipeTool.execute(arguments, authUser,
             GrouperToolAccess.isAllowedReadwrite(authUser));
+      }
+    });
+
+    // attribute definition configuration (GRP-7607).  get is a read; every other action changes
+    // the attribute definition, so it is a write: it needs readwrite, counts against the readwrite
+    // throttle, and the AI agent in the UI asks the user first.  an unrecognised or missing action
+    // is refused by the tool, so it counts as a write rather than slipping through as a read
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_action",
+        GrouperToolCategory.readonly) {
+      public GrouperToolResultBound resultBound() {
+        // the actions of one attribute definition
+        return GrouperToolResultBound.oneObject;
+      }
+      public GrouperToolCategory category(JsonNode arguments) {
+        return GrouperMcpAttributeDefConfigSupport.isGet(arguments) ? GrouperToolCategory.readonly
+            : GrouperToolCategory.readwrite;
+      }
+      public String confirmationSummary(JsonNode arguments) {
+        return GrouperMcpAttributeDefConfigSupport.isGet(arguments) ? null
+            : GrouperToolConfirmationSummaries.attributeDefAction(arguments);
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefAction.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefAction.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_scope",
+        GrouperToolCategory.readonly) {
+      public GrouperToolResultBound resultBound() {
+        // the scopes of one attribute definition
+        return GrouperToolResultBound.oneObject;
+      }
+      public GrouperToolCategory category(JsonNode arguments) {
+        return GrouperMcpAttributeDefConfigSupport.isGet(arguments) ? GrouperToolCategory.readonly
+            : GrouperToolCategory.readwrite;
+      }
+      public String confirmationSummary(JsonNode arguments) {
+        return GrouperMcpAttributeDefConfigSupport.isGet(arguments) ? null
+            : GrouperToolConfirmationSummaries.attributeDefScope(arguments);
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefScope.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefScope.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("attribute_def_name_implication",
+        GrouperToolCategory.readonly) {
+      public GrouperToolResultBound resultBound() {
+        // the names one name implies or is implied by: as many as the hierarchy has
+        return GrouperToolResultBound.notBounded;
+      }
+      public GrouperToolCategory category(JsonNode arguments) {
+        return GrouperMcpAttributeDefConfigSupport.isGet(arguments) ? GrouperToolCategory.readonly
+            : GrouperToolCategory.readwrite;
+      }
+      public String confirmationSummary(JsonNode arguments) {
+        return GrouperMcpAttributeDefConfigSupport.isGet(arguments) ? null
+            : GrouperToolConfirmationSummaries.attributeDefNameImplication(arguments);
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefNameImplication.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAttributeDefNameImplication.execute(arguments, authUser);
       }
     });
   }

@@ -278,6 +278,24 @@ To configure features like attestation that use name/value pair attributes on a 
 
 **Scope enforcement for assignment-on-assignment.** When using an `_asgn` assign type with `ownerAttributeAssignId`, the server resolves the underlying owner of that assignment (the group, stem, or subject the marker is assigned to) and validates both protected-resource rules and OAuth scope restrictions against it. For example, if your OAuth scope is limited to folder `school:departments`, you cannot assign metadata on a marker attribute that belongs to a group in a different folder. The scope validation covers all owner types: group, stem, member, effective membership (any_mem), immediate membership (imm_mem), and attribute definition (checked against the attribute def's parent folder).
 
+### attribute_def_action
+
+View and manage the actions of an attribute definition, and which actions imply which. Every attribute definition has the action `assign`; other actions are used mostly by permission definitions (e.g. `read`, `write`, `admin`). If one action implies another (e.g. `admin` implies `read`), whoever has the first also has the second.
+
+The `get` action is a read: it needs membership in the MCP readonly or readwrite group (and for OAuth users the `readonly` or `readwrite` consent scope), and ATTR_VIEW on the attribute definition. Every other action changes the attribute definition: it needs membership in the MCP readwrite group, ATTR_ADMIN on the attribute definition, and for OAuth users the `readwrite` consent scope including the attribute definition's folder. Attribute definitions in system stems, the Grouper built-in objects stem (default `etc`), and folders listed in `grouper.mcp.protectedFolders` cannot be changed via MCP. In the Grouper UI AI assistant, each change is shown to the user for approval before it runs.
+
+Removing an action also deletes every assignment which uses it. If any do, nothing is removed unless `alsoDeleteAssignments` is true, and the error says what would be deleted. The owner of each of those assignments must also be one you may change through MCP, and more than 1000 assignments are refused rather than checked.
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `action` | string | Yes | `get`, `addAction`, `removeAction`, `addImplication` (actionName implies impliedActionName), `removeImplication`. |
+| `attributeDefName` | string | Yes | The fully qualified attribute definition name. |
+| `actionName` | string | For all but get | The action to add or remove, or the action which implies the other. At most 40 characters, no commas. |
+| `impliedActionName` | string | For implications | The action which actionName implies. |
+| `alsoDeleteAssignments` | boolean | No | For removeAction: also delete the assignments which use the action. Default false. |
+
+**Response:** Returns a JSON object with `attributeDefName` and an `actions` array, each with `name`, `impliesImmediate`, `implies` (including through other actions) and `impliedByImmediate`. Changes also return `resultCode` (`INSERT`, `DELETE` or `NO_CHANGE`) and `success`, and a removed action returns `alsoDeleted` and `alsoDeletedCounts`.
+
 ### attribute_def_delete
 
 Permanently delete an attribute definition. Deleting an attribute definition also deletes its attribute def names, every assignment of those names with their values, the attributes assigned on those assignments, and the attributes assigned on the definition itself. If any of that exists, nothing is deleted unless `alsoDeleteNamesAndAssignments` is true, and the error says what would be deleted, so the AI client can check with you first. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the attribute definition, the folders of its attribute names, and every group, folder or subject one of its names is assigned to. The same objects must not be in system stems, the Grouper built-in objects stem (default `etc`), or any folder an administrator lists in `grouper.mcp.protectedFolders`.
@@ -341,6 +359,20 @@ Find attribute definition names by scope (partial name match) or exact name. Sup
 
 **Response:** Returns a JSON array of attribute def names, each with `name`, `uuid`, `description`, `displayName`, and `attributeDefName`.
 
+### attribute_def_name_implication
+
+View and manage implied attribute def names, the name hierarchy of a permission attribute definition: if name A implies name B, whoever is assigned A also has B (e.g. a permission for a whole school implies the permission for each department).
+
+The `get` action is a read: it needs membership in the MCP readonly or readwrite group (and for OAuth users the `readonly` or `readwrite` consent scope), and ATTR_VIEW on the name's attribute definition. It only lists names whose attribute definitions you can see. `addImplication` and `removeImplication` need membership in the MCP readwrite group and ATTR_ADMIN on the attribute definitions of both names. For OAuth users, the `readwrite` consent scope must include the folders of both names and both attribute definitions, and none of those may be protected. As in the Grouper UI, implications can only be changed on permission (`perm`) attribute definitions. In the Grouper UI AI assistant, each change is shown to the user for approval before it runs.
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `action` | string | Yes | `get`, `addImplication` (attributeDefNameName implies impliedAttributeDefNameName), `removeImplication`. |
+| `attributeDefNameName` | string | Yes | The attribute def name to look at, or the name which implies the other. |
+| `impliedAttributeDefNameName` | string | For changes | The attribute def name which attributeDefNameName implies. |
+
+**Response:** Returns a JSON object with `attributeDefNameName`, `impliesImmediate`, `implies` (including through other names), `impliedByImmediate` and `impliedBy`. Changes also return `resultCode` (`INSERT`, `DELETE` or `NO_CHANGE`) and `success`.
+
 ### attribute_def_name_save
 
 Create an attribute def name (the attribute that is assigned) under an attribute definition, or change the display name or description of an existing one. Use the `action` parameter to choose the operation. Only the fields you pass in are changed. Renaming, moving, deleting, and moving a name to another attribute definition are not supported; do those in the Grouper UI. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the name (and any parent folders the call would create) and the folder of its attribute definition. Names in, or under an attribute definition in, system stems, the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders` cannot be created or changed via MCP.
@@ -385,6 +417,35 @@ Create an attribute definition, or change the settings of an existing one: descr
 `// Step 1: the attribute definition { "action": "createAttributeDef", "attributeDefName": "app:myApp:attributes:membershipStampDef", "valueType": "timestamp", "multiValued": true, "assignTo": ["imm_mem"] } // Step 2: the attribute name under it (attribute_def_name_save) { "action": "createAttributeDefName", "attributeDefNameName": "app:myApp:attributes:membershipStamp", "attributeDefName": "app:myApp:attributes:membershipStampDef" }`
 
 **Response:** Returns a JSON object with `action`, `resultCode` (`INSERT`, `UPDATE`, or `NO_CHANGE`), `success` (boolean), and the settings of the attribute definition as `attribute_def_find` returns them.
+
+### attribute_def_scope
+
+View and manage the assignment scopes of an attribute definition. A scope limits where the attribute definition's attributes can be assigned. With no scopes they can be assigned anywhere its assignTo settings allow; with several, an assignment is allowed if any one of them matches.
+
+The `get` action is a read: it needs membership in the MCP readonly or readwrite group (and for OAuth users the `readonly` or `readwrite` consent scope), and ATTR_VIEW on the attribute definition. `addScope` and `removeScope` need membership in the MCP readwrite group, ATTR_ADMIN on the attribute definition, and for OAuth users the `readwrite` consent scope including the attribute definition's folder; protected folders cannot be changed. A folder or attribute name in a scope is looked up as you, so one you cannot see is not found. In the Grouper UI AI assistant, each change is shown to the user for approval before it runs.
+
+Scope types, by name:
+
+| **scopeType** | **value** | **Meaning** |
+| --- | --- | --- |
+| `inFolder` | folder name | Only objects directly in this folder. |
+| `folderSubtree` | folder name | Only objects anywhere under this folder. |
+| `nameEquals` | object name | Only the object with exactly this name, e.g. an attribute def name for a marker scope on an `_asgn` definition. |
+| `sourceId` | subject source id | Only members from this subject source. |
+| `requiresAttribute` | attribute def name | Only where this other attribute is already assigned (optionally with `requiredAction`). Needs ATTR_ADMIN on that attribute's definition too. |
+
+Other scopes (e.g. `idEquals`) are shown by `get` and can be removed by `scopeId`, but not added through MCP.
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `action` | string | Yes | `get`, `addScope`, `removeScope`. |
+| `attributeDefName` | string | Yes | The fully qualified attribute definition name. |
+| `scopeType` | string (enum) | For changes | See the table above. |
+| `value` | string | For changes | See the table above. |
+| `requiredAction` | string | No | For `requiresAttribute`: the action the other attribute must be assigned with. |
+| `scopeId` | string | No | For removeScope: the id of a scope from get, instead of scopeType and value. |
+
+**Response:** Returns a JSON object with `attributeDefName`, a `scopes` array (each with `scopeId`, `storedType`, and `scopeType` and `value` where it is one of the kinds above, else `scopeString` and `scopeString2`) and a `note`. Changes also return `resultCode` (`INSERT`, `DELETE` or `NO_CHANGE`), `success`, and `removedCount` when scopes were removed.
 
 ### audit_get
 

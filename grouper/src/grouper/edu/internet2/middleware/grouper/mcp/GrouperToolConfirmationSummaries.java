@@ -20,6 +20,7 @@ import edu.internet2.middleware.grouper.GroupFinder;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.abac.GrouperAbacScriptedGroup;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefAction;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefDelete;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAttributeDefNameDelete;
 
@@ -130,6 +131,80 @@ public class GrouperToolConfirmationSummaries {
     }
 
     return withOtherArguments(headline, arguments, "action", "attributeDefName");
+  }
+
+  /**
+   * @param arguments attribute_def_action arguments, not get
+   * @return the summary
+   */
+  public static String attributeDefAction(JsonNode arguments) {
+    String action = argumentText(arguments, "action");
+    String attributeDef = quote(argumentText(arguments, "attributeDefName"));
+    String actionName = quote(argumentText(arguments, "actionName"));
+    String impliedActionName = quote(argumentText(arguments, "impliedActionName"));
+
+    String headline = null;
+    if (Strings.CS.equals("addAction", action)) {
+      headline = "Add action " + actionName + " to attribute definition " + attributeDef;
+    } else if (Strings.CS.equals("removeAction", action)) {
+      headline = "Remove action " + actionName + " from attribute definition " + attributeDef
+          + (argumentBoolean(arguments, GrouperMcpAttributeDefAction.ALSO_DELETE_ARGUMENT)
+              ? ", deleting the assignments which use it" : ", only if no assignment uses it");
+    } else if (Strings.CS.equals("addImplication", action)) {
+      headline = "On attribute definition " + attributeDef + ", make action " + actionName
+          + " imply action " + impliedActionName;
+    } else if (Strings.CS.equals("removeImplication", action)) {
+      headline = "On attribute definition " + attributeDef + ", stop action " + actionName
+          + " implying action " + impliedActionName;
+    } else {
+      headline = "Change the actions of attribute definition " + attributeDef + " with action " + quote(action);
+    }
+    return withOtherArguments(headline, arguments, "action", "attributeDefName", "actionName",
+        "impliedActionName", GrouperMcpAttributeDefAction.ALSO_DELETE_ARGUMENT);
+  }
+
+  /**
+   * @param arguments attribute_def_scope arguments, not get
+   * @return the summary
+   */
+  public static String attributeDefScope(JsonNode arguments) {
+    String action = argumentText(arguments, "action");
+    String attributeDef = quote(argumentText(arguments, "attributeDefName"));
+    String scope = StringUtils.isBlank(argumentText(arguments, "scopeId"))
+        ? quote(argumentText(arguments, "scopeType")) + " " + quote(argumentText(arguments, "value"))
+        : "with id " + quote(argumentText(arguments, "scopeId"));
+
+    String headline = null;
+    if (Strings.CS.equals("addScope", action)) {
+      headline = "Add scope " + scope + " to attribute definition " + attributeDef
+          + ", which limits where its attributes can be assigned";
+    } else if (Strings.CS.equals("removeScope", action)) {
+      headline = "Remove scope " + scope + " from attribute definition " + attributeDef;
+    } else {
+      headline = "Change the scopes of attribute definition " + attributeDef + " with action " + quote(action);
+    }
+    return withOtherArguments(headline, arguments, "action", "attributeDefName", "scopeType", "value", "scopeId");
+  }
+
+  /**
+   * @param arguments attribute_def_name_implication arguments, not get
+   * @return the summary
+   */
+  public static String attributeDefNameImplication(JsonNode arguments) {
+    String action = argumentText(arguments, "action");
+    String name = quote(argumentText(arguments, "attributeDefNameName"));
+    String impliedName = quote(argumentText(arguments, "impliedAttributeDefNameName"));
+
+    String headline = null;
+    if (Strings.CS.equals("addImplication", action)) {
+      headline = "Make attribute name " + name + " imply " + impliedName
+          + ", so whoever is assigned the first also has the second";
+    } else if (Strings.CS.equals("removeImplication", action)) {
+      headline = "Stop attribute name " + name + " implying " + impliedName;
+    } else {
+      headline = "Change what attribute name " + name + " implies with action " + quote(action);
+    }
+    return withOtherArguments(headline, arguments, "action", "attributeDefNameName", "impliedAttributeDefNameName");
   }
 
   /**

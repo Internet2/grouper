@@ -70,6 +70,10 @@ public class GrouperMcpToolNames {
     toolNames.add("group_has_member");
     toolNames.add("institutional_tools");
     toolNames.add("recipe");
+    // get is a read, the other actions are writes (GRP-7607)
+    toolNames.add("attribute_def_action");
+    toolNames.add("attribute_def_scope");
+    toolNames.add("attribute_def_name_implication");
 
     // readwrite
     toolNames.add("group_add_member");
