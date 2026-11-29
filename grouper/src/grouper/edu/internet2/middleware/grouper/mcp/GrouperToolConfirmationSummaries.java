@@ -209,26 +209,33 @@ public class GrouperToolConfirmationSummaries {
 
     String groupName = argumentText(arguments, "groupName");
     String stemName = argumentText(arguments, "stemName");
+    String attributeDefName = argumentText(arguments, "attributeDefName");
 
-    String on = null;
-    if (!StringUtils.isBlank(groupName) && !StringUtils.isBlank(stemName)) {
-      on = "group " + quote(groupName) + " and folder " + quote(stemName);
-    } else if (!StringUtils.isBlank(stemName)) {
-      on = "folder " + quote(stemName);
-    } else {
-      on = "group " + quote(groupName);
+    // every target given is named, so a call naming more than one (which the tool refuses) cannot
+    // read as if it were about only one of them
+    List<String> targets = new ArrayList<String>();
+    if (!StringUtils.isBlank(groupName)) {
+      targets.add("group " + quote(groupName));
     }
+    if (!StringUtils.isBlank(stemName)) {
+      targets.add("folder " + quote(stemName));
+    }
+    if (!StringUtils.isBlank(attributeDefName)) {
+      targets.add("attribute definition " + quote(attributeDefName));
+    }
+    String on = targets.size() == 0 ? "group " + quote(groupName) : StringUtils.join(targets, " and ");
 
     String subject = subject(argumentText(arguments, "subjectIdOrIdentifier"),
         argumentText(arguments, "sourceId"), argumentText(arguments, "subjectIdType"));
 
-    // access for a group privilege, naming for a folder one.  part of the headline rather than an
-    // extra, since it is an ordinary argument of the tool.  the two real values are shown as words;
-    // anything else the model wrote, even blank, is quoted, so it is neither hidden nor able to read
-    // as part of the sentence
+    // access for a group privilege, naming for a folder one, attrDef for an attribute definition
+    // one.  part of the headline rather than an extra, since it is an ordinary argument of the tool.
+    // the real values are shown as words; anything else the model wrote, even blank, is quoted, so
+    // it is neither hidden nor able to read as part of the sentence
     String privilegeType = argumentText(arguments, "privilegeType");
     String privilegeTypeText = "";
-    if (StringUtils.equals("access", privilegeType) || StringUtils.equals("naming", privilegeType)) {
+    if (Strings.CS.equals("access", privilegeType) || Strings.CS.equals("naming", privilegeType)
+        || Strings.CS.equals("attrDef", privilegeType)) {
       privilegeTypeText = " " + privilegeType;
     } else if (privilegeType != null) {
       privilegeTypeText = " " + quote(privilegeType);
@@ -243,8 +250,8 @@ public class GrouperToolConfirmationSummaries {
       headline = "Revoke the " + privilege + " on " + on + " from " + subject;
     }
 
-    return withOtherArguments(headline, arguments, "groupName", "stemName", "subjectIdOrIdentifier",
-        "sourceId", "subjectIdType", "privilegeName", "privilegeType", "allowed");
+    return withOtherArguments(headline, arguments, "groupName", "stemName", "attributeDefName",
+        "subjectIdOrIdentifier", "sourceId", "subjectIdType", "privilegeName", "privilegeType", "allowed");
   }
 
   /**

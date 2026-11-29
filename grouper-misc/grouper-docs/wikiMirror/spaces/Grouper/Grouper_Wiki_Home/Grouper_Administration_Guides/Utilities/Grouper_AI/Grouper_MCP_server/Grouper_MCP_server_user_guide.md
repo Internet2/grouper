@@ -923,41 +923,47 @@ Returns a JSON object with `totalMemberships` (count) and a `memberships` array.
 
 ### privilege_assign
 
-Assigns or revokes a privilege on a group or stem for a subject. Delegates to the existing Grouper WS `privilege_assign` operation. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted. Note: system groups and stems under the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders`, are protected and cannot be modified via MCP.
+Assigns or revokes a privilege on a group, stem, or attribute definition for a subject. Group and stem privileges delegate to the existing Grouper WS `privilege_assign` operation. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted. Note: system groups and stems under the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders`, are protected and cannot be modified via MCP; this includes privileges on attribute definitions in those folders.
+
+**Attribute definition privileges:** pass `attributeDefName` with `privilegeType` `attrDef`. The caller needs ATTR_ADMIN on the attribute definition. For OAuth users the attribute definition's folder and the subject must be in the readwrite scope. For example, after creating an attribute definition with `attribute_def_save`, grant `attrRead` to let a group of readers see the attribute's values, or `attrUpdate` to let them assign it. A caller who cannot see the attribute definition is told only that access is denied.
 
 | **Parameter** | **Type** | **Required** | **Description** |
 | --- | --- | --- | --- |
 | `subjectId` | string | One of two* | The subject to grant/revoke privilege for. Mutually exclusive with `subjectIdentifier`. |
 | `subjectIdentifier` | string | One of two* | Subject identifier. Mutually exclusive with `subjectId`. |
 | `subjectSourceId` | string | No | Subject source ID to restrict the subject lookup. |
-| `groupName` | string | One of two** | Group to assign privilege on. Mutually exclusive with `stemName`. |
-| `stemName` | string | One of two** | Stem to assign privilege on. Mutually exclusive with `groupName`. |
-| `privilegeType` | string | Yes | `access` for group privileges, `naming` for stem privileges. |
-| `privilegeName` | string | Yes | The privilege name (e.g., `read`, `view`, `update`, `admin`, `optin`, `optout`, `groupAttrRead`, `groupAttrUpdate` for groups; `stem`, `create`, `stemAdmin`, `stemAttrRead`, `stemAttrUpdate` for stems). |
+| `groupName` | string | One of three** | Group to assign privilege on. |
+| `stemName` | string | One of three** | Stem to assign privilege on. |
+| `attributeDefName` | string | One of three** | Attribute definition to assign privilege on. |
+| `privilegeType` | string | Yes | `access` for group privileges, `naming` for stem privileges, `attrDef` for attribute definition privileges. |
+| `privilegeName` | string | Yes | The privilege name (e.g., `read`, `view`, `update`, `admin`, `optin`, `optout`, `groupAttrRead`, `groupAttrUpdate` for groups; `stem`, `create`, `stemAdmin`, `stemAttrRead`, `stemAttrUpdate` for stems; `attrAdmin`, `attrRead`, `attrUpdate`, `attrView`, `attrOptin`, `attrOptout`, `attrDefAttrRead`, `attrDefAttrUpdate` for attribute definitions). |
 | `allowed` | boolean | Yes | `true` to grant the privilege, `false` to revoke it. |
 
 * Must provide either `subjectId` or `subjectIdentifier`.  
-** Must provide either `groupName` or `stemName`.
+** Must provide exactly one of `groupName`, `stemName` or `attributeDefName`.
 
-**Response:** Returns a JSON object with `resultCode` and `success` (boolean).
+**Response:** Returns a JSON object with `resultCode` and `success` (boolean). For an attribute definition, `resultCode` is `SUCCESS_ALLOWED`, `SUCCESS_ALLOWED_ALREADY_EXISTED`, `SUCCESS_NOT_ALLOWED` or `SUCCESS_NOT_ALLOWED_DIDNT_EXIST`, and the response also has `privilegeName`, `privilegeType`, `allowed`, `subjectId`, `sourceId` and `attributeDefName`.
 
 ### privilege_get
 
-Get privileges on a group or stem, optionally filtered by subject and/or privilege type. Delegates to the existing Grouper WS `privilege_get` operation. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
+Get privileges on a group, stem, or attribute definition, optionally filtered by subject and/or privilege type. Group and stem privileges delegate to the existing Grouper WS `privilege_get` operation. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
+
+**Attribute definition privileges:** pass `attributeDefName` (`privilegeType` can be left out or set to `attrDef`). As for groups (ADMIN) and folders (STEM), the privileges on an attribute definition are only shown to its ATTR_ADMINs and to sysadmins and readonly sysadmins. With a subject, the subject's effective privileges are returned, including those through groups and through everyone; without one, everyone with a privilege is listed, with `assignType` saying whether it is immediate or effective.
 
 | **Parameter** | **Type** | **Required** | **Description** |
 | --- | --- | --- | --- |
 | `subjectId` | string | No | Subject to check privileges for. Mutually exclusive with `subjectIdentifier`. |
 | `subjectIdentifier` | string | No | Subject identifier. Mutually exclusive with `subjectId`. |
 | `subjectSourceId` | string | No | Subject source ID to restrict the subject lookup. |
-| `groupName` | string | One of two* | Group to check privileges on. Mutually exclusive with `stemName`. |
-| `stemName` | string | One of two* | Stem to check privileges on. Mutually exclusive with `groupName`. |
-| `privilegeType` | string (enum) | No | `access` for group privileges, `naming` for stem privileges. |
+| `groupName` | string | One of three* | Group to check privileges on. |
+| `stemName` | string | One of three* | Stem to check privileges on. |
+| `attributeDefName` | string | One of three* | Attribute definition to check privileges on. Not together with `groupName` or `stemName`. |
+| `privilegeType` | string (enum) | No | `access` for group privileges, `naming` for stem privileges, `attrDef` for attribute definition privileges. |
 | `privilegeName` | string | No | Specific privilege name to filter by. |
 
-* At least one of `groupName` or `stemName` must be provided.
+* At least one of `groupName` or `stemName`, or `attributeDefName` on its own, must be provided.
 
-**Response:** Returns a JSON array of privilege results, each with `privilegeName`, `privilegeType`, `allowed`, `subjectId`, `subjectName`, and either `groupName` or `stemName`.
+**Response:** Returns a JSON array of privilege results, each with `privilegeName`, `privilegeType`, `allowed`, `subjectId`, `subjectName`, and `groupName`, `stemName` or `attributeDefName`. Attribute definition results also have `sourceId`, and `assignType` when listing everyone.
 
 ### sql_get_schema
 

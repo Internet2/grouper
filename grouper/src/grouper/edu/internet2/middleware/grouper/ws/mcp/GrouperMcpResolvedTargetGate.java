@@ -369,6 +369,20 @@ public class GrouperMcpResolvedTargetGate {
    * @return error or null
    */
   public static String checkAttributeDef(final GrouperMcpAuthUser authUser, final AttributeDef attributeDef) {
+    return checkAttributeDef(authUser, attributeDef, true);
+  }
+
+  /**
+   * see {@link #checkAttributeDef(GrouperMcpAuthUser, AttributeDef)}
+   * @param authUser the caller
+   * @param attributeDef the attribute def, null is denied
+   * @param requireScopeDimension true (save, delete and attribute tools) to deny a scoped token
+   * whose scope has no group or folder values; false (privilege tools) to leave the dimension open
+   * when another dimension is scoped, as for group and folder privileges
+   * @return error or null
+   */
+  public static String checkAttributeDef(final GrouperMcpAuthUser authUser, final AttributeDef attributeDef,
+      boolean requireScopeDimension) {
     if (attributeDef == null) {
       return GENERIC_DENIED_MESSAGE;
     }
@@ -389,7 +403,7 @@ public class GrouperMcpResolvedTargetGate {
     }
     // the parent folder is only named if the caller can see the attribute def
     boolean canViewDef = canViewAttributeDef(authUser, attributeDef);
-    String error = checkStem(authUser, parentStem, canViewDef ? parentStem.getName() : null);
+    String error = checkStem(authUser, parentStem, canViewDef ? parentStem.getName() : null, requireScopeDimension);
     return error;
   }
 

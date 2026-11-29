@@ -53,9 +53,10 @@ public class GrouperMcpAssignGrouperPrivilegesLite {
     ObjectNode tool = objectMapper.createObjectNode();
     tool.put("name", "privilege_assign");
     tool.put("description",
-        "Assign or remove a privilege on a Grouper group or stem for a subject. "
-        + "Specify the subject, the group or stem, the privilege type and name, "
-        + "and whether to grant (allowed=true) or revoke (allowed=false) the privilege.");
+        "Assign or remove a privilege on a Grouper group, stem, or attribute definition for a subject. "
+        + "Specify the subject, one of groupName, stemName or attributeDefName, the privilege type "
+        + "and name, and whether to grant (allowed=true) or revoke (allowed=false) the privilege. "
+        + "Privileges on an attribute definition need ATTR_ADMIN on it.");
 
     ObjectNode inputSchema = objectMapper.createObjectNode();
     inputSchema.put("type", "object");
@@ -83,15 +84,24 @@ public class GrouperMcpAssignGrouperPrivilegesLite {
         + "Mutually exclusive with groupName.");
     properties.set("stemName", stemNameProp);
 
+    ObjectNode attributeDefNameProp = objectMapper.createObjectNode();
+    attributeDefNameProp.put("type", "string");
+    attributeDefNameProp.put("description",
+        "The fully qualified attribute definition name to assign the privilege on "
+        + "(e.g., 'app:myApp:attributes:myAttributeDef'). "
+        + "Mutually exclusive with groupName and stemName. Use privilegeType attrDef.");
+    properties.set("attributeDefName", attributeDefNameProp);
+
     ObjectNode privilegeTypeProp = objectMapper.createObjectNode();
     privilegeTypeProp.put("type", "string");
     ArrayNode privilegeTypeEnum = objectMapper.createArrayNode();
     privilegeTypeEnum.add("access");
     privilegeTypeEnum.add("naming");
+    privilegeTypeEnum.add(GrouperMcpAttributeDefPrivileges.PRIVILEGE_TYPE);
     privilegeTypeProp.set("enum", privilegeTypeEnum);
     privilegeTypeProp.put("description",
         "The privilege type: 'access' for group privileges, "
-        + "'naming' for stem privileges.");
+        + "'naming' for stem privileges, 'attrDef' for attribute definition privileges.");
     properties.set("privilegeType", privilegeTypeProp);
 
     ObjectNode privilegeNameProp = objectMapper.createObjectNode();
@@ -100,7 +110,9 @@ public class GrouperMcpAssignGrouperPrivilegesLite {
         "The specific privilege name to assign or remove. "
         + "For groups (access): read, view, update, admin, optin, optout, "
         + "groupAttrRead, groupAttrUpdate. "
-        + "For stems (naming): stem, create, stemAdmin, stemAttrRead, stemAttrUpdate.");
+        + "For stems (naming): stem, create, stemAdmin, stemAttrRead, stemAttrUpdate. "
+        + "For attribute definitions (attrDef): " + GrouperMcpAttributeDefPrivileges.PRIVILEGE_NAMES
+        + ". attrRead lets the subject read the attribute's values, attrUpdate lets it assign them.");
     properties.set("privilegeName", privilegeNameProp);
 
     ObjectNode allowedProp = objectMapper.createObjectNode();
@@ -163,14 +175,37 @@ public class GrouperMcpAssignGrouperPrivilegesLite {
     String subjectId = wsSubjectLookup.getSubjectId();
     String subjectIdentifier = wsSubjectLookup.getSubjectIdentifier();
     String subjectSourceId = wsSubjectLookup.getSubjectSourceId();
-    if (StringUtils.isBlank(groupName) && StringUtils.isBlank(stemName)) {
-      return buildErrorResult("Either groupName or stemName is required.");
+    String attributeDefName = StringUtils.trimToNull(GrouperUtil.jsonJacksonGetString(arguments, "attributeDefName"));
+    if (StringUtils.isBlank(groupName) && StringUtils.isBlank(stemName) && attributeDefName == null) {
+      return buildErrorResult("One of groupName, stemName or attributeDefName is required.");
     }
     if (StringUtils.isBlank(privilegeTypeString)) {
       return buildErrorResult("privilegeType is required.");
     }
     if (StringUtils.isBlank(privilegeNameString)) {
       return buildErrorResult("privilegeName is required.");
+    }
+
+    boolean attrDefPrivilegeType = GrouperMcpAttributeDefPrivileges.isAttributeDefPrivilegeType(privilegeTypeString);
+    if (attributeDefName != null || attrDefPrivilegeType) {
+      if (attributeDefName == null) {
+        return buildErrorResult("attributeDefName is required for privilegeType attrDef.");
+      }
+      if (StringUtils.isNotBlank(groupName) || StringUtils.isNotBlank(stemName)) {
+        return buildErrorResult("Give only one of groupName, stemName or attributeDefName.");
+      }
+      if (!attrDefPrivilegeType) {
+        return buildErrorResult("privilegeType must be attrDef with attributeDefName.");
+      }
+      try {
+        GrouperMcpAttributeDefPrivileges.Result result = GrouperMcpAttributeDefPrivileges.assign(
+            authUser, attributeDefName, wsSubjectLookup, subjectIdOrIdentifier, privilegeNameString, allowed);
+        return result.isError() ? buildErrorResult(result.getText()) : buildSuccessResult(result.getText());
+      } catch (Exception e) {
+        LOG.error("Error assigning attribute definition privilege", e);
+        return buildErrorResult("Error assigning privilege: " + e.getMessage()
+            + GrouperMcpErrorUtils.stackTraceIfAllowed(authUser, e));
+      }
     }
 
     // protected-resource rules and read-write scope on the group or folder the name really

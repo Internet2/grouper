@@ -53,9 +53,11 @@ public class GrouperMcpGetGrouperPrivilegesLite {
     ObjectNode tool = objectMapper.createObjectNode();
     tool.put("name", "privilege_get");
     tool.put("description",
-        "Get privileges on a Grouper group or stem. "
+        "Get privileges on a Grouper group, stem, or attribute definition. "
+        + "Give one of groupName, stemName or attributeDefName. "
         + "Can filter by subject, privilege type, and privilege name. "
-        + "Returns the list of matching privileges with subject and privilege details.");
+        + "Returns the list of matching privileges with subject and privilege details. "
+        + "Privileges on an attribute definition are only shown to its ATTR_ADMINs.");
 
     ObjectNode inputSchema = objectMapper.createObjectNode();
     inputSchema.put("type", "object");
@@ -83,15 +85,24 @@ public class GrouperMcpGetGrouperPrivilegesLite {
         + "Mutually exclusive with groupName.");
     properties.set("stemName", stemNameProp);
 
+    ObjectNode attributeDefNameProp = objectMapper.createObjectNode();
+    attributeDefNameProp.put("type", "string");
+    attributeDefNameProp.put("description",
+        "The fully qualified attribute definition name to check privileges on "
+        + "(e.g., 'app:myApp:attributes:myAttributeDef'). "
+        + "Mutually exclusive with groupName and stemName.");
+    properties.set("attributeDefName", attributeDefNameProp);
+
     ObjectNode privilegeTypeProp = objectMapper.createObjectNode();
     privilegeTypeProp.put("type", "string");
     ArrayNode privilegeTypeEnum = objectMapper.createArrayNode();
     privilegeTypeEnum.add("access");
     privilegeTypeEnum.add("naming");
+    privilegeTypeEnum.add(GrouperMcpAttributeDefPrivileges.PRIVILEGE_TYPE);
     privilegeTypeProp.set("enum", privilegeTypeEnum);
     privilegeTypeProp.put("description",
         "The privilege type: 'access' for group privileges, "
-        + "'naming' for stem privileges.");
+        + "'naming' for stem privileges, 'attrDef' for attribute definition privileges.");
     properties.set("privilegeType", privilegeTypeProp);
 
     ObjectNode privilegeNameProp = objectMapper.createObjectNode();
@@ -100,7 +111,8 @@ public class GrouperMcpGetGrouperPrivilegesLite {
         "The specific privilege name to filter by. "
         + "For groups (access): read, view, update, admin, optin, optout, "
         + "groupAttrRead, groupAttrUpdate. "
-        + "For stems (naming): stem, create, stemAdmin, stemAttrRead, stemAttrUpdate.");
+        + "For stems (naming): stem, create, stemAdmin, stemAttrRead, stemAttrUpdate. "
+        + "For attribute definitions (attrDef): " + GrouperMcpAttributeDefPrivileges.PRIVILEGE_NAMES + ".");
     properties.set("privilegeName", privilegeNameProp);
 
     inputSchema.set("properties", properties);
@@ -132,15 +144,40 @@ public class GrouperMcpGetGrouperPrivilegesLite {
         ? arguments.get("privilegeType").asText() : null;
     String privilegeNameString = arguments != null && arguments.has("privilegeName")
         ? arguments.get("privilegeName").asText() : null;
+    String attributeDefName = StringUtils.trimToNull(GrouperUtil.jsonJacksonGetString(arguments, "attributeDefName"));
 
-    if (StringUtils.isBlank(groupName) && StringUtils.isBlank(stemName)) {
-      return buildErrorResult("At least one of groupName or stemName is required.");
+    if (StringUtils.isBlank(groupName) && StringUtils.isBlank(stemName) && attributeDefName == null) {
+      return buildErrorResult("One of groupName, stemName or attributeDefName is required.");
     }
 
     // validate subjectIdType if provided
     String subjectIdTypeError = GrouperMcpSubjectUtils.validateSubjectIdType(subjectIdType);
     if (subjectIdTypeError != null) {
       return buildErrorResult(subjectIdTypeError);
+    }
+
+    boolean attrDefPrivilegeType = GrouperMcpAttributeDefPrivileges.isAttributeDefPrivilegeType(privilegeTypeString);
+    if (attributeDefName != null || attrDefPrivilegeType) {
+      if (attributeDefName == null) {
+        return buildErrorResult("attributeDefName is required for privilegeType attrDef.");
+      }
+      if (StringUtils.isNotBlank(groupName) || StringUtils.isNotBlank(stemName)) {
+        return buildErrorResult("Give only one of groupName, stemName or attributeDefName.");
+      }
+      if (StringUtils.isNotBlank(privilegeTypeString) && !attrDefPrivilegeType) {
+        return buildErrorResult("privilegeType must be attrDef (or left out) with attributeDefName.");
+      }
+      try {
+        WsSubjectLookup wsSubjectLookup = StringUtils.isBlank(subjectIdOrIdentifier) ? null
+            : GrouperMcpSubjectUtils.createSubjectLookup(subjectIdOrIdentifier, subjectIdType, sourceId);
+        GrouperMcpAttributeDefPrivileges.Result result = GrouperMcpAttributeDefPrivileges.get(
+            authUser, attributeDefName, wsSubjectLookup, subjectIdOrIdentifier, privilegeNameString);
+        return result.isError() ? buildErrorResult(result.getText()) : buildSuccessResult(result.getText());
+      } catch (Exception e) {
+        LOG.error("Error getting attribute definition privileges", e);
+        return buildErrorResult("Error getting privileges: " + e.getMessage()
+            + GrouperMcpErrorUtils.stackTraceIfAllowed(authUser, e));
+      }
     }
 
     // convert subjectIdOrIdentifier to subjectId/subjectIdentifier fields for the WS call

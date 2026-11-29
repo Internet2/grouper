@@ -604,7 +604,7 @@ MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `
 - **folder_save**: Cannot create or update any stem under the `etc` stem, or any explicitly protected stem. This includes parent folders the call would create.
 - **group_delete**: Cannot delete any group under the `etc` stem, and cannot delete any explicitly protected group.
 - **group_add_member / group_remove_member**: Cannot add or remove members from any protected group.
-- **privilege_assign**: Cannot assign or revoke privileges on any protected group or stem.
+- **privilege_assign**: Cannot assign or revoke privileges on any protected group or stem, or on an attribute definition in a protected folder.
 - **attribute_assignment_save**: Cannot assign attributes on any protected group or stem. For assignment-on-assignment operations (e.g. `group_asgn`), the server resolves the underlying owner of the marker attribute assignment and validates protected resources and OAuth scope against that owner. For example, assigning a configuration attribute on a marker that is assigned to a protected group will be denied.
 - **attribute_def_save**: Cannot create or update an attribute definition whose parent folder is protected, including parent folders the call would create.
 - **attribute_def_name_save**: Cannot create or update an attribute def name whose folder is protected (including parent folders the call would create), or one under an attribute definition whose folder is protected.

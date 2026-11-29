@@ -57,8 +57,9 @@ public class GrouperAiAgentToolSummaries {
     summary("audit_get", "Get audit log entries, filtered by type, group, folder, subject, who "
         + "acted, and date range.  50 at a time by default.");
 
-    summary("privilege_get", "Get the privileges on a group or a folder, optionally for one "
-        + "subject or one privilege.  Give groupName or stemName, not both.");
+    summary("privilege_get", "Get the privileges on a group, a folder or an attribute definition, "
+        + "optionally for one subject or one privilege.  Give one of groupName, stemName or "
+        + "attributeDefName.");
 
     summary("entity_get_groups", "Find the groups a subject is a member of, or has a privilege "
         + "on.");
@@ -99,7 +100,8 @@ public class GrouperAiAgentToolSummaries {
         + "replace what is there.");
 
     summary("privilege_assign", "Grant (allowed true) or revoke (allowed false) one privilege on "
-        + "a group or a folder for a subject.  Give groupName or stemName, not both.");
+        + "a group, a folder or an attribute definition (privilegeType attrDef) for a subject.  Give "
+        + "one of groupName, stemName or attributeDefName.");
 
     summary("group_remove_member", "Remove subjects from a group.");
 

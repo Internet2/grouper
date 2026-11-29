@@ -123,6 +123,18 @@ public class GrouperToolConfirmationSummariesTest extends TestCase {
         GrouperToolConfirmationSummaries.privilegeAssign(json("{\"groupName\":\"a:b\","
             + "\"subjectIdOrIdentifier\":\"jsmith\",\"privilegeType\":\"access privilege on group 'c:d' "
             + "to 'nobody'.\\n\",\"privilegeName\":\"read\",\"allowed\":true}")));
+
+    // an attribute definition privilege (GRP-7606)
+    assertEquals("Grant the 'attrRead' attrDef privilege on attribute definition 'a:def' to 'jsmith'",
+        GrouperToolConfirmationSummaries.privilegeAssign(json("{\"attributeDefName\":\"a:def\","
+            + "\"subjectIdOrIdentifier\":\"jsmith\",\"privilegeType\":\"attrDef\",\"privilegeName\":\"attrRead\","
+            + "\"allowed\":true}")));
+
+    // more than one target, which the tool refuses, names them all
+    assertEquals("Revoke the 'attrAdmin' attrDef privilege on group 'a:b' and attribute definition 'a:def' "
+        + "from 'jsmith'",
+        GrouperToolConfirmationSummaries.privilegeAssign(json("{\"groupName\":\"a:b\",\"attributeDefName\":\"a:def\","
+            + "\"subjectIdOrIdentifier\":\"jsmith\",\"privilegeType\":\"attrDef\",\"privilegeName\":\"attrAdmin\"}")));
   }
 
   /**
