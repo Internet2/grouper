@@ -53,6 +53,8 @@ public class AllHooksTests {
     suite.addTestSuite(GroupHookUniqueTest.class);
     suite.addTestSuite(GroupHooksAddTypePostCommitTest.class);
     suite.addTestSuite(GroupHooksAddTypeTest.class);
+    suite.addTestSuite(GshTemplateHookDisabledTest.class);
+    suite.addTestSuite(GshTemplateHookTest.class);
     suite.addTestSuite(MembershipHooksTest.class);
     suite.addTestSuite(CompositeHooksTest.class);
     suite.addTestSuite(StemHooksTest.class);

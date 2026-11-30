@@ -37,6 +37,7 @@ public class AllGcTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouperClient");
     //$JUnit-BEGIN$
+    // proof of concept (grouperClient.poc) that needs a live LDAP with Penn pennname/pennid data, run by hand
     //suite.addTestSuite(GrouperClientLdapTest.class);
     suite.addTestSuite(GrouperClientWsTest.class);
     //$JUnit-END$

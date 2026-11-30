@@ -29,8 +29,10 @@ public class AllMessagingTests {
     TestSuite suite = new TestSuite(
         "Test for edu.internet2.middleware.grouper.messaging");
     //$JUnit-BEGIN$
+    suite.addTestSuite(GrouperBuiltinMessagingPermissionCacheTest.class);
     suite.addTestSuite(GrouperBuiltinMessagingSystemTest.class);
     suite.addTestSuite(GrouperMessageHibernateTest.class);
+    suite.addTestSuite(GrouperMessagingExternalAuthorizationTest.class);
     //$JUnit-END$
     return suite;
   }

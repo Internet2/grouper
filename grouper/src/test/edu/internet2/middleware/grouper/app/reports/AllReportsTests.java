@@ -36,8 +36,12 @@ public class AllReportsTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(GrouperReportClearJobTest.class);
     suite.addTestSuite(GrouperReportConfigServiceTest.class);
+    suite.addTestSuite(GrouperReportInstanceOwnerBindingTest.class);
     suite.addTestSuite(GrouperReportInstanceServiceTest.class);
     suite.addTestSuite(GrouperReportLogicTest.class);
+    suite.addTestSuite(GroupMembersExportAsRequesterTest.class);
+    suite.addTestSuite(GroupMembersExportRequestLimiterTest.class);
+    suite.addTestSuite(GshTemplateReportTest.class);
     //$JUnit-END$
     return suite;
   }

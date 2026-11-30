@@ -38,6 +38,8 @@ public class AllAttributeTests {
     suite.addTest(AllAttrFinderTests.suite());
 
     //$JUnit-BEGIN$
+    suite.addTestSuite(AttributeDefDeleteAuthorizationTest.class);
+    suite.addTestSuite(AttributeDefNameSaveCreateAuthorizationTest.class);
     suite.addTestSuite(AttributeDefScopeTest.class);
     suite.addTestSuite(EffMshipAttributeSecurityTest.class);
     suite.addTestSuite(AttributeDefNameSetTest.class);

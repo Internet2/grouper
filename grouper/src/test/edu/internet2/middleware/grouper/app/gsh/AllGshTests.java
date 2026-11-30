@@ -21,6 +21,7 @@ package edu.internet2.middleware.grouper.app.gsh;
 
 import junit.framework.Test;
 import junit.framework.TestSuite;
+import edu.internet2.middleware.grouper.app.gsh.template.AllTemplateTests;
 
 
 /**
@@ -38,6 +39,7 @@ public class AllGshTests {
     suite.addTestSuite(TestGsh.class);
     suite.addTestSuite(Test_Unit.class);
     //$JUnit-END$
+    suite.addTest(AllTemplateTests.suite());
     return suite;
   }
 

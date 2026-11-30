@@ -35,7 +35,9 @@ public class AllDaoHib3Tests {
     TestSuite suite = new TestSuite(
         "Test for edu.internet2.middleware.grouper.internal.dao.hib3");
     //$JUnit-BEGIN$
+    suite.addTestSuite(Hib3MembershipDAOCustomCompositeTest.class);
     suite.addTestSuite(Hib3MembershipDAOTest.class);
+    suite.addTestSuite(Hib3PITConfigDAOFilterTest.class);
     //$JUnit-END$
     return suite;
   }

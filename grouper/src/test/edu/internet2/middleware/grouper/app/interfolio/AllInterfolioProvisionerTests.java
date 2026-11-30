@@ -14,6 +14,7 @@ public class AllInterfolioProvisionerTests extends TestCase {
     //$JUnit-BEGIN$
     suite.addTestSuite(InterfolioProvisionerTest.class);
     suite.addTestSuite(InterfolioProvisioningTargetNativeSyncTest.class);
+    suite.addTestSuite(InterfolioUserMatchTest.class);
     //$JUnit-END$
     return suite;
   }

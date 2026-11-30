@@ -27,6 +27,8 @@ public class AllUiTagsTests {
 		suite.addTestSuite(GrouperMessageTagTest.class);
 		suite.addTestSuite(GrouperUiFunctionsTest.class);
 		//$JUnit-END$
+    suite.addTestSuite(GrouperComboboxTag2XssTest.class);
+    suite.addTestSuite(GrouperUiFunctionsSubjectLabelEscapingTest.class);
 		return suite;
 	}
 

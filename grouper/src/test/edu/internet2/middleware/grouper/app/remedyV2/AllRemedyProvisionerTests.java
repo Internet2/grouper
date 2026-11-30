@@ -4,6 +4,7 @@ import edu.internet2.middleware.grouper.app.scim.GrouperGithubProvisionerTest;
 import junit.framework.Test;
 import junit.framework.TestCase;
 import junit.framework.TestSuite;
+import edu.internet2.middleware.grouper.app.remedyV2.digitalMarketplace.AllDigitalMarketplaceTests;
 
 public class AllRemedyProvisionerTests extends TestCase {
   
@@ -12,7 +13,9 @@ public class AllRemedyProvisionerTests extends TestCase {
     //$JUnit-BEGIN$
     suite.addTestSuite(RemedyProvisionerTest.class);
     suite.addTestSuite(GrouperRemedyProvisioningTargetNativeSyncTest.class);
+    suite.addTestSuite(RemedyTokenCacheConfigIdTest.class);
     //$JUnit-END$
+    suite.addTest(AllDigitalMarketplaceTests.suite());
     return suite;
   }
 

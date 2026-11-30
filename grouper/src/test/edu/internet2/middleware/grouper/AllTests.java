@@ -89,6 +89,19 @@ import edu.internet2.middleware.grouperClient.AllClientConfigTests;
 import junit.framework.Test;
 import junit.framework.TestSuite;
 import junit.textui.TestRunner;
+import edu.internet2.middleware.grouper.authentication.AllGrouperAuthenticationTests;
+import edu.internet2.middleware.grouper.dataField.AllDataFieldTests;
+import edu.internet2.middleware.grouper.dictionary.AllDictionaryTests;
+import edu.internet2.middleware.grouper.esb.listener.AllListenerTests;
+import edu.internet2.middleware.grouper.file.AllFileTests;
+import edu.internet2.middleware.grouper.j2ee.AllJ2eeTests;
+import edu.internet2.middleware.grouper.ldap.AllLdapTests;
+import edu.internet2.middleware.grouper.userLifecycle.AllUserLifecycleTests;
+import edu.internet2.middleware.grouper.ws.coresoap.AllCoresoapTests;
+import edu.internet2.middleware.grouperClient.jdbc.AllJdbcTests;
+import edu.internet2.middleware.grouperMessagingActiveMQ.AllGrouperMessagingActiveMQTests;
+import edu.internet2.middleware.grouperMessagingRabbitmq.AllGrouperMessagingRabbitmqTests;
+import edu.internet2.middleware.grouperMessagingSqs.AllGrouperMessagingSqsTests;
 
 /**
  * Run default tests.
@@ -203,9 +216,15 @@ public class AllTests extends GrouperTest {
     TestSuite suite = new TestSuite();
 
     //$JUnit-BEGIN$
+    suite.addTestSuite(CompositeConvertInPlaceTest.class);
+    suite.addTestSuite(CompositeSaveDeniedChangesNothingTest.class);
+    suite.addTestSuite(GroupDeleteReferenceCheckTest.class);
     suite.addTestSuite(MembershipFinderTest.class);
     suite.addTestSuite(MembershipSaveTest.class);
     suite.addTestSuite(CompositeSaveTest.class);
+    suite.addTestSuite(PrivilegeAttributeDefInheritanceSaveTest.class);
+    suite.addTestSuite(PrivilegeStemInheritanceSaveTest.class);
+    suite.addTestSuite(StemCopyDescendantPreflightTest.class);
     suite.addTestSuite(TestStemFinder.class);
     suite.addTestSuite(TestComposite.class);
     suite.addTestSuite(TestGroupType.class);
@@ -237,6 +256,9 @@ public class AllTests extends GrouperTest {
     suite.addTest(AllChangeLogTests.suite());
     suite.addTest(AllClientTests.suite());
     suite.addTest(AllConfigTests.suite());
+    suite.addTest(AllCoresoapTests.suite());
+    suite.addTest(AllDataFieldTests.suite());
+    suite.addTest(AllDictionaryTests.suite());
     suite.addTest(AllEntityTests.suite());
 
     if (GrouperConfig.getPropertyBoolean("junit.test.ddl", false)) {
@@ -253,13 +275,22 @@ public class AllTests extends GrouperTest {
       suite.addTest(AllExternalSubjectTests.suite());
     }
     
+    suite.addTest(AllFileTests.suite());
     suite.addTest(AllFilterTests.suite());
+    suite.addTest(AllGrouperAuthenticationTests.suite());
+    suite.addTest(AllGrouperMessagingActiveMQTests.suite());
+    suite.addTest(AllGrouperMessagingRabbitmqTests.suite());
+    suite.addTest(AllGrouperMessagingSqsTests.suite());
     suite.addTest(AllGroupTests.suite());
     suite.addTest(AllGrouperCacheTests.suite());
     suite.addTest(AllGrouperUiTests.suite());
     suite.addTest(AllHibernateTests.suite());
     suite.addTest(AllHooksTests.suite());
     suite.addTest(AllInternalDaoTests.suite());
+    suite.addTest(AllJ2eeTests.suite());
+    suite.addTest(AllJdbcTests.suite());
+    suite.addTest(AllLdapTests.suite());
+    suite.addTest(AllListenerTests.suite());
     suite.addTest(AllLogTests.suite());
     suite.addTest(AllMemberTests.suite());
     suite.addTest(AllMembershipTests.suite());
@@ -280,8 +311,10 @@ public class AllTests extends GrouperTest {
     }
 
     suite.addTest(AllSubjectTests.suite());
+    suite.addTest(edu.internet2.middleware.subject.AllSubjectTests.suite());
     suite.addTest(AllTableIndexTests.suite());
     suite.addTest(AllUserDataTests.suite());
+    suite.addTest(AllUserLifecycleTests.suite());
     suite.addTest(AllUtilTests.suite());
     suite.addTest(AllValidatorTests.suite());
     suite.addTest(AllXmlTests.suite());

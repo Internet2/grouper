@@ -39,6 +39,14 @@ public class AllMcpTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.ws.mcp");
     //$JUnit-BEGIN$
+    suite.addTestSuite(GrouperMcpAlternateNameScopeTest.class);
+    suite.addTestSuite(GrouperMcpAssignAttributesScopeGateTest.class);
+    suite.addTestSuite(GrouperMcpConfigSearchSecretMaskTest.class);
+    suite.addTestSuite(GrouperMcpGetAuditEntriesSelfAuditTest.class);
+    suite.addTestSuite(GrouperMcpInstitutionalToolsOwnerScopeTest.class);
+    suite.addTestSuite(GrouperMcpLdapFilterExpressionTest.class);
+    suite.addTestSuite(GrouperMcpReplaceAllSubjectScopeTest.class);
+    suite.addTestSuite(GrouperMcpSubjectSourceScopeTest.class);
     suite.addTestSuite(GrouperMcpToolNamesTest.class);
     suite.addTestSuite(GrouperMcpRecipeToolTest.class);
     suite.addTestSuite(GrouperMcpDocSearchTest.class);

@@ -34,6 +34,7 @@ public class AllPermissionsLimitsTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.attr");
     //$JUnit-BEGIN$
     suite.addTestSuite(PermissionLimitTest.class);
+    suite.addTestSuite(PermissionLimitUiAuthorizationTest.class);
     //$JUnit-END$
     suite.addTest(AllPermissionsLimitsImplTests.suite());
     return suite;

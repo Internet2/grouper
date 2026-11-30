@@ -40,6 +40,8 @@ public class AllMembershipRequireTests {
     suite.addTestSuite(MembershipRequireAdminTest.class);
     suite.addTestSuite(GrouperCustomCompositeTest.class);
     suite.addTestSuite(MembershipRequireConfigurationCheckTest.class);
+    suite.addTestSuite(MembershipRequireMoveTest.class);
+    suite.addTestSuite(MembershipRequireNestedFolderTest.class);
     //$JUnit-END$
     return suite;
   }

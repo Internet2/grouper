@@ -43,6 +43,15 @@ public class AllRulesTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.rules");
     //$JUnit-BEGIN$
     suite.addTestSuite(RuleApiTest.class);
+    suite.addTestSuite(RuleDefinitionVisibilityTest.class);
+    suite.addTestSuite(RuleEditForeignRuleIdTest.class);
+    suite.addTestSuite(RuleEngineInvalidRuleNotFiredTest.class);
+    suite.addTestSuite(RuleFinderSubjectPrivilegeInheritSecurityTest.class);
+    suite.addTestSuite(RuleReferencedObjectAuthorizationTest.class);
+    suite.addTestSuite(RuleRestrictRulesUiGroupTest.class);
+    suite.addTestSuite(RuleRunDaemonForgedFlagTest.class);
+    suite.addTestSuite(RuleSendEmailPredefinedVariablesTest.class);
+    suite.addTestSuite(RuleSubjectActAsInheritedPrivilegeShapeTest.class);
     suite.addTestSuite(RuleTest.class);
     suite.addTestSuite(RuleHookTest.class);
     suite.addTestSuite(RuleNameChangeTest.class);

@@ -35,7 +35,9 @@ public class AllMiscTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(FindBadGroupsUniqueExtensionInFolderDaemonTest.class);
     suite.addTestSuite(GrouperCheckConfigTest.class);
+    suite.addTestSuite(GrouperFailsafeTest.class);
     suite.addTestSuite(GrouperObjectFinderTest.class);
+    suite.addTestSuite(GrouperObjectIdValidatorTest.class);
     suite.addTestSuite(GrouperReportTest.class);
     suite.addTestSuite(GrouperSessionTest.class);
     suite.addTestSuite(GrouperVersionTest.class);

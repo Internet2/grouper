@@ -37,6 +37,7 @@ public class AllHibernateTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(HibernateSessionTest.class);
     suite.addTestSuite(HibUtilsTest.class);
+    suite.addTestSuite(HqlSortColumnValidatorTest.class);
     //$JUnit-END$
     return suite;
   }

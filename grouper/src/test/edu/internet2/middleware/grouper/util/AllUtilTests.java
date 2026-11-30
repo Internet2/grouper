@@ -36,9 +36,12 @@ public class AllUtilTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.util");
     //$JUnit-BEGIN$
     suite.addTestSuite(GrouperHtmlFilterTest.class);
+    suite.addTestSuite(GrouperHttpClientLogRedactorTest.class);
+    suite.addTestSuite(GrouperJexlSandboxTest.class);
     suite.addTestSuite(GrouperUtilTest.class);
     suite.addTestSuite(GrouperCacheTest.class);
     suite.addTestSuite(GrouperEmailTest.class);
+    suite.addTestSuite(GrouperXmlSecureFactoryTest.class);
     suite.addTestSuite(XmlIndenterTest.class);
     suite.addTestSuite(JsonIndenterTest.class);
     suite.addTestSuite(GrouperProxyBeanTest.class);

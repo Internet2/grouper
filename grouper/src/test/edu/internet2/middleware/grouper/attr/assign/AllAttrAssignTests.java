@@ -40,6 +40,7 @@ public class AllAttrAssignTests {
     suite.addTestSuite(AttributeAssignToGroupSaveTest.class);
     suite.addTestSuite(AttributeAssignToStemSaveTest.class);
     suite.addTestSuite(AttributeAssignToAssignmentSaveTest.class);
+    suite.addTestSuite(AttributeDefActionAuthorizationTest.class);
     //$JUnit-END$
     return suite;
   }

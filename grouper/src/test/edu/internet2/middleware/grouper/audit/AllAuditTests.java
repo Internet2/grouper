@@ -35,8 +35,10 @@ public class AllAuditTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.audit");
     //$JUnit-BEGIN$
     suite.addTestSuite(AuditTest.class);
+    suite.addTestSuite(AuditTextEscapingTest.class);
     suite.addTestSuite(AuditTypeTest.class);
     suite.addTestSuite(AuditEntryTest.class);
+    suite.addTestSuite(PermissionInheritanceAuditTest.class);
     suite.addTestSuite(UserAuditQueryTest.class);
     //$JUnit-END$
     return suite;

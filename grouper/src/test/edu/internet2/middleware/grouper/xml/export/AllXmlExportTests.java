@@ -34,6 +34,7 @@ public class AllXmlExportTests {
     TestSuite suite = new TestSuite(
         "Test for edu.internet2.middleware.grouper.xml.export");
     //$JUnit-BEGIN$
+    suite.addTestSuite(XmlExportGshScriptTest.class);
     suite.addTestSuite(XmlExportStemTest.class);
     suite.addTestSuite(XmlExportFieldTest.class);
     suite.addTestSuite(XmlExportAttributeAssignActionSetTest.class);

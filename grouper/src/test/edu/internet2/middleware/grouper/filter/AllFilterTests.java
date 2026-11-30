@@ -38,6 +38,7 @@ public class AllFilterTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.finder");
     //$JUnit-BEGIN$
+    suite.addTestSuite(GroupTypeFilterSecurityTest.class);
     suite.addTestSuite(TestQueryMembershipModifiedAfter.class);
     suite.addTestSuite(TestGQGroupAttributeExact.class);
     suite.addTestSuite(TestGQGroupName.class);

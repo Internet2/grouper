@@ -10,6 +10,7 @@ public class AllUserLifecycleTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(GroupPolicyUserLifecycleFullDaemonTest.class);
     suite.addTestSuite(UserLifecycleEngineTest.class);
+    suite.addTestSuite(UserLifecyclePolicyAuthorizationTest.class);
     //$JUnit-END$
     return suite;
   }

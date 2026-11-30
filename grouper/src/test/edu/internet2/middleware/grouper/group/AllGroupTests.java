@@ -42,6 +42,8 @@ public class AllGroupTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.group");
     //$JUnit-BEGIN$
+    suite.addTestSuite(CompositeSaveLegacyTest.class);
+    suite.addTestSuite(RequireLockoutGroupAllowedToUseTest.class);
     suite.addTestSuite(TestGroupFinder.class);
     suite.addTestSuite(TestGroup1.class);
     suite.addTestSuite(TestWrongFieldType.class);

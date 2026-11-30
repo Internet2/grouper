@@ -27,6 +27,11 @@ import edu.internet2.middleware.grouper.ws.rest.contentType.AllRestContentTests;
 import edu.internet2.middleware.grouper.ws.samples.rest.grouperPrivileges.AllGrouperPrivilegeTests;
 import edu.internet2.middleware.grouper.ws.mcp.AllMcpTests;
 import edu.internet2.middleware.grouper.ws.util.AllWsUtilTests;
+import edu.internet2.middleware.grouper.ws.coresoap.AllCoresoapWsTests;
+import edu.internet2.middleware.grouper.ws.rest.AllWsRestTests;
+import edu.internet2.middleware.grouper.ws.scim.AllWsScimTests;
+import edu.internet2.middleware.grouper.ws.security.AllWsSecurityTests;
+import edu.internet2.middleware.grouperClient.AllGcTests;
 
 /**
  *
@@ -48,10 +53,20 @@ public class AllWsTests extends GrouperTest {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.ws");
     //$JUnit-BEGIN$
+    suite.addTestSuite(AttributeDefActionAuthorizationHttpTest.class);
     suite.addTestSuite(GrouperServiceLogicTest.class);
+    suite.addTestSuite(GrouperWsHeaderActAsGuardTest.class);
+    suite.addTestSuite(GrouperWsHeaderActAsHttpTest.class);
+    suite.addTestSuite(WsGetSubjectsGroupSearchPrivilegeTest.class);
+    suite.addTestSuite(WsHasMemberReadPrivilegeTest.class);
     //$JUnit-END$
+    suite.addTest(AllCoresoapWsTests.suite());
+    suite.addTest(AllGcTests.suite());
     suite.addTest(AllGrouperPrivilegeTests.suite());
     suite.addTest(AllRestContentTests.suite());
+    suite.addTest(AllWsRestTests.suite());
+    suite.addTest(AllWsScimTests.suite());
+    suite.addTest(AllWsSecurityTests.suite());
     suite.addTest(AllWsUtilTests.suite());
     suite.addTest(AllMcpTests.suite());
     return suite;

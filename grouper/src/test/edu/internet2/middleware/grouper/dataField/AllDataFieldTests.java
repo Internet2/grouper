@@ -16,6 +16,7 @@ public class AllDataFieldTests {
     suite.addTestSuite(GrouperDataEngineTest.class);
     suite.addTestSuite(GrouperDataFieldAssignTest.class);
     suite.addTestSuite(GrouperDataFieldTest.class);
+    suite.addTestSuite(GrouperDataPrivacyRealmAccessRowAssignTest.class);
     suite.addTestSuite(GrouperDataProviderTest.class);
     suite.addTestSuite(GrouperDataRowAssignTest.class);
     suite.addTestSuite(GrouperDataRowFieldAssignTest.class);

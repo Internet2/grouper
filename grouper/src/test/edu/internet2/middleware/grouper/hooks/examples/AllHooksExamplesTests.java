@@ -40,6 +40,7 @@ public class AllHooksExamplesTests {
     suite.addTestSuite(GroupAttributeNameValidationHookTest.class);
     suite.addTestSuite(GroupDoNotDeleteIfProvisionableTest.class);
     suite.addTestSuite(GroupUniqueNameCaseInsensitiveHookTest.class);
+    suite.addTestSuite(IncludeExcludeRenameAuthorizationTest.class);
     suite.addTestSuite(LDAPProvisioningHookTest.class);
     if (GrouperConfig.retrieveConfig().propertyValueBoolean("junit.test.membershipCannotAddSelfToGroupHook", false)) {
       suite.addTestSuite(MembershipCannotAddSelfToGroupHookTest.class);
@@ -47,7 +48,9 @@ public class AllHooksExamplesTests {
     if (GrouperConfig.retrieveConfig().propertyValueBoolean("junit.test.membershipCannotAddSelfToGroupHook", false)) {
       suite.addTestSuite(MembershipCannotAddEveryEntityHookTest.class);
     }
+    suite.addTestSuite(LegacyTypeAttributeAssignSecurityHookTest.class);
     suite.addTestSuite(MembershipOneInFolderMaxHookTest.class);
+    suite.addTestSuite(MembershipOneInFolderMaxHookVetoNameTest.class);
     suite.addTestSuite(StemAttributeNameValidationHookTest.class);
     suite.addTestSuite(StemUniqueNameCaseInsensitiveHookTest.class);
     suite.addTestSuite(UniqueObjectHookTest.class);

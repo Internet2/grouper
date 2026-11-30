@@ -34,6 +34,8 @@ public class AllExternalSubjectTests {
     TestSuite suite = new TestSuite(
         "Test for edu.internet2.middleware.grouper.externalSubjects");
     //$JUnit-BEGIN$
+    suite.addTestSuite(ExternalSubjectDefaultOffTest.class);
+    suite.addTestSuite(ExternalSubjectSaveAuthorizationTest.class);
     suite.addTestSuite(ExternalSubjectTest.class);
     suite.addTestSuite(ExternalSubjectAttributeTest.class);
     suite.addTestSuite(ExternalSubjectAttrFrameworkTest.class);

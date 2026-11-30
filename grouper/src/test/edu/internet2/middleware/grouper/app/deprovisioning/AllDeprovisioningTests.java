@@ -35,10 +35,13 @@ public class AllDeprovisioningTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.app.deprovisioning");
     //$JUnit-BEGIN$
+    suite.addTestSuite(GrouperDeprovisioningAllowedAccessReportTest.class);
+    suite.addTestSuite(GrouperDeprovisioningAllowedAccessTest.class);
     suite.addTestSuite(GrouperDeprovisioningLogicTest.class);
     suite.addTestSuite(GrouperDeprovisioningOverallConfigurationTest.class);
     suite.addTestSuite(GrouperDeprovisioningEmailServiceTest.class);
     suite.addTestSuite(GrouperDeprovisioningDaemonLogicTest.class);
+    suite.addTestSuite(MembershipVetoIfDeprovisionedHookTest.class);
     //$JUnit-END$
     return suite;
   }

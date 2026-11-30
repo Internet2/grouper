@@ -30,6 +30,7 @@ public class AllCustomUiTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.ui.customUi");
     //$JUnit-BEGIN$
     suite.addTestSuite(CustomUiEngineTest.class);
+    suite.addTestSuite(CustomUiLdapFilterExpressionTest.class);
     //$JUnit-END$
     return suite;
   }

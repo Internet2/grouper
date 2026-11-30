@@ -36,6 +36,7 @@ public class AllAttributeValueTests {
     TestSuite suite = new TestSuite(
         "Test for edu.internet2.middleware.grouper.attr.value");
     //$JUnit-BEGIN$
+    suite.addTestSuite(AttributeAssignValueBindingTest.class);
     suite.addTestSuite(AttributeAssignValueTest.class);
     suite.addTestSuite(AttributeAssignValueSaveTest.class);
     //$JUnit-END$

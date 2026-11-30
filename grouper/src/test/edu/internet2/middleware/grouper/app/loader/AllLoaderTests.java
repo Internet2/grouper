@@ -34,13 +34,18 @@ public class AllLoaderTests {
     TestSuite suite = new TestSuite(
         "Test for edu.internet2.middleware.grouper.app.loader");
     //$JUnit-BEGIN$
+    suite.addTestSuite(EsbPublisherChangeLogScriptTest.class);
     suite.addTestSuite(GrouperDaemonDeleteOldRecordsTest.class);
     suite.addTestSuite(GrouperLoaderCleanLogsTest.class);
+    suite.addTestSuite(GrouperLoaderExpressionAuthorizationTest.class);
+    suite.addTestSuite(GrouperLoaderImportAuthorizationTest.class);
     suite.addTestSuite(GrouperLoaderOtherJobsTest.class);
     suite.addTestSuite(GrouperLoaderQuartzTest.class);
     suite.addTestSuite(GrouperLoaderSecurityTest.class);
+    suite.addTestSuite(GrouperLoaderTargetAuthorizationTest.class);
     suite.addTestSuite(GrouperLoaderTest.class);
     suite.addTestSuite(GrouperDaemonSchedulerCheckTest.class);
+    suite.addTestSuite(GshTemplateDaemonChangeLogTest.class);
     suite.addTestSuite(NotificationDaemonTest.class);
     suite.addTestSuite(OtherJobScriptTest.class);
     suite.addTestSuite(GrouperDaemonPausedJobsCheckThreadTest.class);

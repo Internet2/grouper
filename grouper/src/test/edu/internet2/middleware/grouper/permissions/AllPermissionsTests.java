@@ -18,6 +18,7 @@ package edu.internet2.middleware.grouper.permissions;
 import edu.internet2.middleware.grouper.permissions.limits.AllPermissionsLimitsTests;
 import junit.framework.Test;
 import junit.framework.TestSuite;
+import edu.internet2.middleware.grouper.permissions.role.AllRoleTests;
 
 /**
  * 
@@ -39,6 +40,7 @@ public class AllPermissionsTests {
     suite.addTestSuite(PermissionDisallowTest.class);
     //$JUnit-END$
     suite.addTest(AllPermissionsLimitsTests.suite());
+    suite.addTest(AllRoleTests.suite());
     return suite;
   }
 

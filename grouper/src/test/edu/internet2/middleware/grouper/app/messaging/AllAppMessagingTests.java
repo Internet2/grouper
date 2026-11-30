@@ -35,6 +35,7 @@ public class AllAppMessagingTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.loader.db");
     //$JUnit-BEGIN$
     suite.addTestSuite(MessageConsumerDaemonTest.class);
+    suite.addTestSuite(MessageConsumerDaemonWsUrlTest.class);
     //$JUnit-END$
     return suite;
   }
