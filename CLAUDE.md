@@ -90,6 +90,15 @@ application can be found in the README.md file in that folder
 
 See `TESTING.md` for build prerequisites, the test PostgreSQL Docker container setup, the full-suite command, and the list of named suites that can be run individually.
 
+### Test suites: every test belongs to one
+
+Every test package has an `All<Package>Tests` suite class (JUnit 3, `public static Test suite()`), and every test class in the package is in it, so the full run (`AllTests`) reaches every test. When you add or move a test class or package:
+
+- Add the test class to its package suite with `suite.addTestSuite(XxxTest.class);`, between the `//$JUnit-BEGIN$` and `//$JUnit-END$` markers, in alphabetical order. If the package has no suite yet, create one, following an existing suite such as `grouper/src/test/edu/internet2/middleware/grouper/misc/AllMiscTests.java`.
+- Add the package suite to the parent package suite with `suite.addTest(AllXxxTests.suite());`, in alphabetical order with the other child suites. Keep it inside a config-gated block (e.g. `junit.test.loader`) only if its siblings in the same area are gated.
+- If a test class or suite should not run in the full suite (it needs an external system, is very slow, is a manual or demo test, or is known broken), still add the line but comment it out, with a comment on the line above saying why, e.g. `// needs a live Duo tenant, run by hand` above `//suite.addTest(AllDuoProvisionerTests.suite());`. Never leave a test out silently: a missing line and a commented-out line without a reason look the same as a forgotten test.
+- When you find an existing commented-out suite or test without a reason, add the reason if you know it, or ask.
+
 ## AI/GSH development resources
 
 The `grouper/misc/aiGsh/` directory contains reference material for AI-assisted Grouper work: GSH writing rules (`aiGshInstructions.txt`), GSH and SQL examples (`aiGsh.txt`, `aiGshSql.txt`), the full PostgreSQL DDL (`aiGshDdl.txt`), Grouper wiki text (`grouperWikiAi.txt`), and the Grouper WS Swagger spec (`grouperWs_swagger.json`). Read `aiGshInstructions.txt` before writing GSH scripts.
