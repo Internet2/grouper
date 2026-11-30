@@ -4,15 +4,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.logging.Log;
 
 import edu.internet2.middleware.grouper.app.config.check.ConfigurationCheckResult;
 import edu.internet2.middleware.grouper.app.config.check.ConfigurationCheckSeverity;
 import edu.internet2.middleware.grouper.app.config.check.GrouperConfigurationCheck;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoaderType;
 import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowConfigAttributeNames;
 import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowInstanceAttributeNames;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.dbConfig.ConfigFileName;
+import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 
 /**
@@ -20,9 +24,13 @@ import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
  * When it is off but the database still has workflow data (attribute assigns of workflowConfigMarker
  * or workflowInstanceMarker), the grouperWorkflowDaemon and grouperWorkflowReminderDaemon daemons
  * do nothing and end with a WARNING on every run.  This check flags each of those daemons that is
- * still scheduled (class and quartzCron set in grouper-loader.properties) in that case (WARNING).
+ * still scheduled (class and quartzCron set in grouper-loader.properties) and not disabled on the
+ * Daemon jobs screen (its Quartz trigger is not paused) in that case (WARNING).
  */
 public class WorkflowOffWithDataConfigurationCheck extends GrouperConfigurationCheck {
+
+  /** logger */
+  private static final Log LOG = GrouperUtil.getLog(WorkflowOffWithDataConfigurationCheck.class);
 
   /**
    * workflow on / off switch (grouper.properties), default false
@@ -55,6 +63,23 @@ public class WorkflowOffWithDataConfigurationCheck extends GrouperConfigurationC
     return count == null ? 0 : count.longValue();
   }
 
+  /**
+   * see if a workflow daemon is enabled.  Disabling a daemon on the Daemon jobs screen pauses its
+   * Quartz trigger and leaves the quartzCron in the config (the screen requires one), so the config
+   * alone cannot tell.  Protected so a unit test can stand in for the scheduler.
+   * @param daemonName e.g. grouperWorkflowDaemon
+   * @return true if the OTHER_JOB_ daemon has a trigger that is not paused, or if the scheduler
+   * cannot be read (then report it as before rather than hide a finding)
+   */
+  protected boolean isWorkflowDaemonEnabled(String daemonName) {
+    try {
+      return GrouperLoader.isJobEnabled(GrouperLoaderType.GROUPER_OTHER_JOB_PREFIX + daemonName);
+    } catch (RuntimeException re) {
+      LOG.debug("cannot read the Quartz state of daemon " + daemonName + ", treating it as enabled", re);
+      return true;
+    }
+  }
+
   @Override
   public List<ConfigurationCheckResult> checkConfiguration() {
 
@@ -65,14 +90,16 @@ public class WorkflowOffWithDataConfigurationCheck extends GrouperConfigurationC
       return results;
     }
 
-    // which workflow daemons are scheduled (GrouperLoader skips an otherJob with a blank class or cron);
-    // check this before the database so a site with the daemons off never runs the query
+    // which workflow daemons are scheduled (GrouperLoader skips an otherJob with a blank class or cron)
+    // and enabled (not paused on the Daemon jobs screen); check this before the database so a site
+    // with the daemons off never runs the query
     GrouperLoaderConfig grouperLoaderConfig = GrouperLoaderConfig.retrieveConfig();
     List<String> scheduledDaemonNames = new ArrayList<String>();
     for (String daemonName : WORKFLOW_DAEMON_NAMES) {
       String className = grouperLoaderConfig.propertyValueString("otherJob." + daemonName + ".class");
       String quartzCron = grouperLoaderConfig.propertyValueString("otherJob." + daemonName + ".quartzCron");
-      if (StringUtils.isNotBlank(className) && StringUtils.isNotBlank(quartzCron)) {
+      if (StringUtils.isNotBlank(className) && StringUtils.isNotBlank(quartzCron)
+          && this.isWorkflowDaemonEnabled(daemonName)) {
         scheduledDaemonNames.add(daemonName);
       }
     }
@@ -93,8 +120,9 @@ public class WorkflowOffWithDataConfigurationCheck extends GrouperConfigurationC
           "workflow.enable is false but the database has " + workflowAttributeAssignCount + " workflow "
               + "attribute assignment(s), so the " + daemonName + " daemon does nothing and ends with a "
               + "WARNING on every run.",
-          "If you do not use workflow, disable the " + daemonName + " daemon (blank " + cronPropertyName
-              + ") or delete the old workflow data.  If you do use workflow, set workflow.enable=true in "
+          "If you do not use workflow, disable the " + GrouperLoaderType.GROUPER_OTHER_JOB_PREFIX + daemonName + " daemon on the "
+              + "Miscellaneous, Daemon jobs screen, or delete the old workflow data (the workflowConfigMarker "
+              + "and workflowInstanceMarker attribute assignments).  If you do use workflow, set workflow.enable=true in "
               + "grouper.properties (or the configuration database) for every container."));
     }
 

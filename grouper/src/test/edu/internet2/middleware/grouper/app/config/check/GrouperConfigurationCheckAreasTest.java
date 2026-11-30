@@ -366,11 +366,28 @@ public class GrouperConfigurationCheckAreasTest extends GrouperTest {
    * @return the check
    */
   private static WorkflowOffWithDataConfigurationCheck workflowCheckWithCount(final long count) {
+    return workflowCheckWithCount(count, true);
+  }
+
+  /**
+   * a workflow check whose database count and daemon enabled state are fixed
+   * @param count the count to report
+   * @param daemonsEnabled false as if both daemons were disabled (Quartz trigger paused) on the
+   * Daemon jobs screen
+   * @return the check
+   */
+  private static WorkflowOffWithDataConfigurationCheck workflowCheckWithCount(final long count,
+      final boolean daemonsEnabled) {
     return new WorkflowOffWithDataConfigurationCheck() {
 
       @Override
       protected long retrieveWorkflowAttributeAssignCount() {
         return count;
+      }
+
+      @Override
+      protected boolean isWorkflowDaemonEnabled(String daemonName) {
+        return daemonsEnabled;
       }
     };
   }
@@ -412,6 +429,10 @@ public class GrouperConfigurationCheckAreasTest extends GrouperTest {
 
     scheduleWorkflowDaemons("");
     assertNoResults(workflowCheckWithCount(3).checkConfiguration());
+
+    // scheduled (the Daemon jobs screen requires a quartzCron) but disabled there: no finding
+    scheduleWorkflowDaemons("0 0 4 * * ?");
+    assertNoResults(workflowCheckWithCount(3, false).checkConfiguration());
 
     // the real query runs without error (the count depends on the test database)
     scheduleWorkflowDaemons("0 0 4 * * ?");
