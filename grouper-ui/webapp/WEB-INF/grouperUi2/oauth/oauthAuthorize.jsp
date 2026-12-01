@@ -81,6 +81,12 @@
       .readwrite-scope-section .picked-list > div {
         padding: 2px 0;
       }
+      .readwrite-scope-section .picked-remove {
+        background: none;
+        border: none;
+        padding: 0 2px;
+        cursor: pointer;
+      }
       /* validation next to a picker, set by the add javascript rather than by the server */
       .readwrite-scope-section .error-message-inline {
         color: #d9534f;
@@ -202,27 +208,27 @@
                         <grouper:combobox2 idBase="oauthReadwriteFolderCombo" style="width: 30em"
                           filterOperation="../app/UiV2Stem.stemViewFilter" />
                         <div class="field-description">${textContainer.text['oauthConsentReadwriteFoldersDescription']}</div>
-                        <a href="#" class="btn btn-mini" role="button"
-                          onclick="oauthAddPick('Folder'); return false;"
-                          >${textContainer.text['oauthConsentReadwriteAddFolderButton']}</a>
+                        <button type="button" class="btn btn-mini"
+                          onclick="oauthAddPick('Folder')"
+                          >${textContainer.text['oauthConsentReadwriteAddFolderButton']}</button>
                         <div id="oauthReadwriteFoldersDivId" class="picked-list"></div>
 
                         <label for="oauthReadwriteGroupComboId">${textContainer.text['oauthConsentReadwriteGroupsLabel']}</label>
                         <grouper:combobox2 idBase="oauthReadwriteGroupCombo" style="width: 30em"
                           filterOperation="../app/UiV2Group.groupUpdateFilter" />
                         <div class="field-description">${textContainer.text['oauthConsentReadwriteGroupsDescription']}</div>
-                        <a href="#" class="btn btn-mini" role="button"
-                          onclick="oauthAddPick('Group'); return false;"
-                          >${textContainer.text['oauthConsentReadwriteAddGroupButton']}</a>
+                        <button type="button" class="btn btn-mini"
+                          onclick="oauthAddPick('Group')"
+                          >${textContainer.text['oauthConsentReadwriteAddGroupButton']}</button>
                         <div id="oauthReadwriteGroupsDivId" class="picked-list"></div>
 
                         <label for="oauthReadwriteSubjectComboId">${textContainer.text['oauthConsentReadwriteSubjectsLabel']}</label>
                         <grouper:combobox2 idBase="oauthReadwriteSubjectCombo" style="width: 30em"
                           filterOperation="../app/UiV2Group.addMemberFilter" />
                         <div class="field-description">${textContainer.text['oauthConsentReadwriteSubjectsDescription']}</div>
-                        <a href="#" class="btn btn-mini" role="button"
-                          onclick="oauthAddPick('Subject'); return false;"
-                          >${textContainer.text['oauthConsentReadwriteAddSubjectButton']}</a>
+                        <button type="button" class="btn btn-mini"
+                          onclick="oauthAddPick('Subject')"
+                          >${textContainer.text['oauthConsentReadwriteAddSubjectButton']}</button>
                         <div id="oauthReadwriteSubjectsDivId" class="picked-list"></div>
                       </div>
                     </div>
@@ -394,15 +400,16 @@
 
                   row.appendChild(document.createTextNode(' ' + label + ' '));
 
-                  var remove = document.createElement('a');
-                  remove.href = '#';
-                  remove.setAttribute('role', 'button');
+                  var remove = document.createElement('button');
+                  remove.type = 'button';
+                  remove.className = 'picked-remove';
                   remove.setAttribute('aria-label',
                     '${grouper:escapeJavascript(textContainer.text["oauthConsentReadwriteRemoveLabel"])} ' + label);
                   remove.onclick = function() {
                     row.parentNode.removeChild(row);
                     oauthRenumberPicks(type);
                     oauthPickError(type, '');
+                    tomSelect.focus();
                     return false;
                   };
                   remove.innerHTML = '<i class="fa fa-times" style="color: #aaaaaa" aria-hidden="true"></i>';
