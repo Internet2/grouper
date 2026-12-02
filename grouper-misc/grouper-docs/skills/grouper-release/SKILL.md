@@ -41,7 +41,7 @@ or skipped with the user's yes:
 - [ ] 3. Container prep (Dockerfile, Tomcat, OS, Java) -- also before any tests
 - [ ] 0-pre. Review open GitHub PRs
 - [ ] 0-review. Review every commit since the last release
-- [ ] 0. Jira and wiki edits before the mirror
+- [ ] 0. Jira and wiki edits before the mirror (including the `v<version>+` doc version markers)
 - [ ] 4. DDL / upgrade tasks (including each new task's text key and versionIntroduced)
 - [ ] 5. Resolve the GRP issues that shipped
 - [ ] 6. Create the version and tag fixVersion
@@ -129,8 +129,10 @@ Review each issue's combined diff on four dimensions:
   the risky part. Note what is untested; do not write tests unasked.
 - **Documentation:** new config keys exist in the `*.base.properties` with a
   blank value and the default in the `# {...}` comment, matching the code default;
-  new features have a wiki page or an update to an existing one; externalized text
-  for new UI strings; upgrade instructions when operators must act.
+  new features have a wiki page or an update to an existing one, and that page
+  says the version it shipped in (`v7.10.0+`, see "Version markers on the docs"
+  in step 0); externalized text for new UI strings; upgrade instructions when
+  operators must act.
 
 Large issues (thousands of lines, e.g. a new feature) get their own reviewer;
 small ones can share one. Use parallel subagents, each returning findings with
@@ -151,7 +153,8 @@ Confluence work that does not need the built image FIRST, then mirror, then tag:
 2. Resolve the shipped GRP issues and set their fixVersion (steps 5, 6).
 3. Feature/config doc pages the shipped changes affect (e.g. a config reference
    page, a feature page, a security-issue page). Ask the user which pages; grep
-   the wikiMirror for the config keys and features the commits touch.
+   the wikiMirror for the config keys and features the commits touch. Then run
+   the version-marker check below on every shipped issue.
 4. **v7 Upgrade instructions from v7** rows for anything operators must do or be
    aware of (this sets the `Upgrade instructions` count in the row). New rows go
    on top. Every cell's `data-highlight-colour` follows the row's Importance:
@@ -167,6 +170,38 @@ Confluence work that does not need the built image FIRST, then mirror, then tag:
 
 After the image publishes, the only wiki edit left is pasting the digest into the
 row. That one edit is not mirrored until the next release, which is fine.
+
+### Version markers on the docs for each shipped commit
+
+Every shipped change that has documentation must say which version it first
+shipped in, written `v<version>+` (e.g. `v7.10.0+`). Do this for each GRP issue in
+the release range (the same set as step 6's commits-vs-tagged check):
+
+1. **Find its documentation.** Grep the wikiMirror (`grouper-misc/grouper-docs/
+   wikiMirror`) for the GRP key, the config keys the commit adds or changes, and
+   the feature's name (screen, provisioner, daemon, WS operation, GSH method).
+   Also check the issue's own Jira links and comments for a wiki page. The mirror
+   is from the last release, so a page written during this release may only be on
+   the live wiki: search Confluence too (CQL `text ~ "GRP-####"`) via
+   grouper-wiki-edit. Developer-only and build-only changes usually have no doc;
+   say so and move on.
+2. **Check the marker.** The page (or the section / config table row for that
+   feature, when one page covers several versions) must carry the version this
+   release ships it in. It is WRONG when it is missing, names a different version
+   (e.g. `v7.9.0+` written when the change was expected earlier, or a placeholder
+   like `v7.x+` / `TBD` / `next release`), or lacks the `+`. A change backported
+   to several lines lists each line's first release, oldest first:
+   `v6.6.0+, v7.10.0+`. Leave a marker alone when it is for an EARLIER part of the
+   feature that already shipped; add the new version next to the part this
+   release changed.
+3. **Fix it.** Put the marker next to the feature's heading, its config key row,
+   or its first mention (follow how that page already marks versions, if it
+   does). Show the user the list (page, current text, new text) once for the
+   whole release, then make the edits via grouper-wiki-edit (REST, never MCP).
+   Do all of them before the mirror refresh (step 1), so the mirror carries them.
+4. Report the result per issue: page and fixed, already correct, or no doc. An
+   issue whose feature has no doc page at all is a 0-review Documentation finding,
+   not something to write silently.
 
 ## 1. Refresh the grouper-docs mirrors FIRST
 
