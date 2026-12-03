@@ -275,6 +275,13 @@ public class SubjectImpl implements Subject {
       return;
     }
 
+    // subjects not built by BaseSourceAdapter (e.g. an UnresolvableSubject for a member
+    // that is no longer in the source) never had a translation map set, so start with an
+    // empty one instead of throwing an NPE
+    if (this.translationMap == null) {
+      this.translationMap = new CaseInsensitiveMap();
+    }
+
     // remove the virtual attributes
     for (String virtualAttributeName : virtualAttributes.keySet()) {
       this.translationMap.remove(virtualAttributeName);
@@ -465,7 +472,10 @@ public class SubjectImpl implements Subject {
     // remove the virtual attributes
     for (String virtualAttributeName : virtualAttributes.keySet()) {
       this.attributes.remove(virtualAttributeName);
-      this.translationMap.remove("subject_attribute__" + virtualAttributeName.toLowerCase());
+      // translation map is null for subjects not built by a source adapter (e.g. unresolvable)
+      if (this.translationMap != null) {
+        this.translationMap.remove("subject_attribute__" + virtualAttributeName.toLowerCase());
+      }
     }
   }
   

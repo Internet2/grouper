@@ -49,6 +49,7 @@ public class AllSubjectTests {
     suite.addTestSuite(TestSubjectFinder.class);
     suite.addTestSuite(TestSubject.class);
     suite.addTestSuite(TestInternalSourceAdapter.class);
+    suite.addTestSuite(UnresolvableSubjectTest.class);
     //$JUnit-END$
     
     suite.addTest(AllSubjectSourceCacheTests.suite());
