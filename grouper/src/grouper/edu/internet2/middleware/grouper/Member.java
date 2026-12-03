@@ -33,6 +33,7 @@
 package edu.internet2.middleware.grouper;
 import java.io.StringWriter;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -572,6 +573,50 @@ public class Member extends GrouperAPI implements GrouperHasContext, Hib3Grouper
    * if in member change subject
    */
   private static InheritableThreadLocal<Boolean> inMemberChangeSubjectThreadLocal = new InheritableThreadLocal<Boolean>();
+
+  /**
+   * the owner and field of a membership, which with the member is what makes an immediate membership
+   * unique (membership_uniq_idx)
+   * @param membership the membership
+   * @return the key
+   */
+  private static String ownerAndFieldKey(Membership membership) {
+    return membership.getOwnerGroupId() + "|" + membership.getOwnerStemId() + "|"
+        + membership.getOwnerAttrDefId() + "|" + membership.getFieldId();
+  }
+
+  /**
+   * delete the attribute assignments on memberships which are about to be deleted, as when a membership
+   * is deleted (Membership.delete()), or their foreign key stops the delete
+   * @param memberships the memberships
+   */
+  private static void deleteAttributeAssignsOnMemberships(Collection<Membership> memberships) {
+    // looked up in batches, since a change subject can delete many memberships
+    Set<String> immediateMembershipIds = new HashSet<String>();
+    for (Membership membership : memberships) {
+      immediateMembershipIds.add(membership.getImmediateMembershipId());
+    }
+    Set<AttributeAssign> attributeAssigns = GrouperDAOFactory.getFactory().getAttributeAssign()
+        .findByOwnerMembershipIds(immediateMembershipIds);
+    for (AttributeAssign attributeAssign : GrouperUtil.nonNull(attributeAssigns)) {
+      attributeAssign.delete();
+    }
+  }
+
+  /**
+   * for the change subject report: the attribute assignments on a membership which will be deleted, since
+   * they are deleted with it (see deleteAttributeAssignsOnMemberships).  only reads
+   * @param report the report
+   * @param membership the membership which will be deleted
+   */
+  private static void reportAttributeAssignsOnMembership(StringBuilder report, Membership membership) {
+    Set<AttributeAssign> attributeAssigns = GrouperDAOFactory.getFactory().getAttributeAssign()
+        .findByOwnerMembershipId(membership.getImmediateMembershipId());
+    for (AttributeAssign attributeAssign : GrouperUtil.nonNull(attributeAssigns)) {
+      report.append("DELETE attribute assignment [on the membership deleted above]: " + attributeAssign.getId()
+          + ", " + attributeAssign.getAttributeDefName().getName() + "\n");
+    }
+  }
   
   /**
    * 
@@ -848,9 +893,31 @@ public class Member extends GrouperAPI implements GrouperHasContext, Hib3Grouper
                 //  creator_id
                 Set<Membership> membershipsPrevious = GrouperDAOFactory.getFactory().getMembership().findAllByCreatorOrMember(Member.this, false);
                 if (GrouperUtil.length(membershipsPrevious) > 0) {
-                  Set<Membership> membershipsNew = GrouperDAOFactory.getFactory().getMembership().findAllByMember(newMemberUuid, true);
+                  // enabled and disabled: only one immediate membership can exist for an owner, member and
+                  // field (membership_uniq_idx), so a disabled one of the new member's blocks moving one there too
+                  Set<Membership> membershipsNew = GrouperDAOFactory.getFactory().getMembership().findAllByMember(newMemberUuid, false);
+                  Map<String, Membership> newImmediateMembershipsByOwnerAndField = new HashMap<String, Membership>();
+                  for (Membership membershipNew : GrouperUtil.nonNull(membershipsNew)) {
+                    if (membershipNew.isImmediate()) {
+                      newImmediateMembershipsByOwnerAndField.put(ownerAndFieldKey(membershipNew), membershipNew);
+                    }
+                  }
                   Set<Membership> membershipsToUpdate = new HashSet<Membership>();
                   Set<Membership> membershipsToDelete = new HashSet<Membership>();
+                  // the new member's disabled memberships which the old member's enabled one is moved onto, by
+                  // immediate membership id.  deleted before the updates, so the moved row does not collide with
+                  // them.  worked out before the loop below, since the new member's row can also come up in it as
+                  // a row the old member created, and must not be updated as well as deleted
+                  Map<String, Membership> newMembershipsReplaced = new HashMap<String, Membership>();
+                  for (Membership membershipPrevious : membershipsPrevious) {
+                    if (membershipPrevious.isImmediate() && membershipPrevious.isEnabled()
+                        && StringUtils.equals(Member.this.getUuid(), membershipPrevious.getMemberUuid())) {
+                      Membership membershipNewSame = newImmediateMembershipsByOwnerAndField.get(ownerAndFieldKey(membershipPrevious));
+                      if (membershipNewSame != null && !membershipNewSame.isEnabled()) {
+                        newMembershipsReplaced.put(membershipNewSame.getImmediateMembershipId(), membershipNewSame);
+                      }
+                    }
+                  }
   
                   for (Membership membershipPrevious : membershipsPrevious) {
                     if (StringUtils.equals(Member.this.getUuid(), membershipPrevious.getMemberUuid()) && membershipPrevious.isComposite()) {
@@ -860,6 +927,7 @@ public class Member extends GrouperAPI implements GrouperHasContext, Hib3Grouper
                         report.append("DELETE membership [since it's a composite]: " 
                             + membershipPrevious.getUuid() + ", " + membershipPrevious.getOwnerName()
                             + ", " + membershipPrevious.getListType() + "-" + membershipPrevious.getListName() + "\n");
+                        reportAttributeAssignsOnMembership(report, membershipPrevious);
                       }
                     }
                     
@@ -869,14 +937,26 @@ public class Member extends GrouperAPI implements GrouperHasContext, Hib3Grouper
   
                     boolean isDeleting = false;
                     if (StringUtils.equals(Member.this.getUuid(), membershipPrevious.getMemberUuid())) {
-                      
-                      membershipPrevious.setMemberUuid(newMemberUuid);
+
+                      Membership membershipNewSame = newImmediateMembershipsByOwnerAndField.get(ownerAndFieldKey(membershipPrevious));
+
+                      // the new member already has this membership: keep theirs, unless theirs is disabled and this
+                      // one is enabled, so the member does not lose access
+                      boolean keepNewMembers = membershipNewSame != null
+                          && !newMembershipsReplaced.containsKey(membershipNewSame.getImmediateMembershipId());
+
+                      if (membershipNewSame != null && !keepNewMembers) {
+                        if (report != null) {
+                          report.append("DELETE membership [new member's is disabled, replaced by the old member's enabled one]: "
+                              + membershipNewSame.getUuid() + ", " + membershipNewSame.getOwnerName()
+                              + ", " + membershipNewSame.getListType() + "-" + membershipNewSame.getListName() + "\n");
+                          reportAttributeAssignsOnMembership(report, membershipNewSame);
+                        }
+                      }
+
                       //dont add a duplicate
-                      if (membershipsNew.contains(membershipPrevious)) {
-                        
-                        // set the member uuid back so that composite calculations happen correctly
-                        membershipPrevious.setMemberUuid(Member.this.getUuid());
-                        
+                      if (keepNewMembers) {
+
                         changeSubjectMembershipDeleteCount++;
                         isDeleting = true;
                         if (report == null) {
@@ -885,10 +965,12 @@ public class Member extends GrouperAPI implements GrouperHasContext, Hib3Grouper
                           report.append("DELETE membership [since will already exist]: " 
                               + membershipPrevious.getUuid() + ", " + membershipPrevious.getOwnerName()
                               + ", " + membershipPrevious.getListType() + "-" + membershipPrevious.getListName() + "\n");
+                          reportAttributeAssignsOnMembership(report, membershipPrevious);
                         }
                       } else {
                         changeSubjectMembershipAddCount++;
                         if (report == null) {
+                          membershipPrevious.setMemberUuid(newMemberUuid);
                           membershipsToUpdate.add(membershipPrevious);
                         } else {
                           report.append("CHANGE membership: " 
@@ -898,7 +980,9 @@ public class Member extends GrouperAPI implements GrouperHasContext, Hib3Grouper
                         }
                       }
                     }
-                    if (!isDeleting && StringUtils.equals(Member.this.getUuid(), membershipPrevious.getCreatorUuid())) {
+                    // a row being deleted does not need its creator changed
+                    if (!isDeleting && StringUtils.equals(Member.this.getUuid(), membershipPrevious.getCreatorUuid())
+                        && !newMembershipsReplaced.containsKey(membershipPrevious.getImmediateMembershipId())) {
                       if (report == null) {
                         membershipPrevious.setCreatorUuid(newMemberUuid);
                         membershipsToUpdate.add(membershipPrevious);
@@ -912,11 +996,16 @@ public class Member extends GrouperAPI implements GrouperHasContext, Hib3Grouper
                     }
                   }
                   if (report == null) {
+                    if (newMembershipsReplaced.size() > 0) {
+                      deleteAttributeAssignsOnMemberships(newMembershipsReplaced.values());
+                      GrouperDAOFactory.getFactory().getMembership().delete(new HashSet<Membership>(newMembershipsReplaced.values()));
+                    }
                     //see if there are objects to update or delete
                     if (GrouperUtil.length(membershipsToUpdate) > 0) {
                       GrouperDAOFactory.getFactory().getMembership().update(membershipsToUpdate);
                     }
                     if (GrouperUtil.length(membershipsToDelete) > 0) {
+                      deleteAttributeAssignsOnMemberships(membershipsToDelete);
                       GrouperDAOFactory.getFactory().getMembership().delete(membershipsToDelete);
                     }
                   }

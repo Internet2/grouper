@@ -19,6 +19,8 @@
  */
 package edu.internet2.middleware.grouper.member;
 
+import java.sql.Timestamp;
+
 import junit.textui.TestRunner;
 
 import org.apache.commons.lang3.StringUtils;
@@ -28,6 +30,7 @@ import edu.internet2.middleware.grouper.Composite;
 import edu.internet2.middleware.grouper.CompositeFinder;
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupFinder;
+import edu.internet2.middleware.grouper.GroupSave;
 import edu.internet2.middleware.grouper.GroupType;
 import edu.internet2.middleware.grouper.GroupTypeFinder;
 import edu.internet2.middleware.grouper.GrouperSession;
@@ -63,6 +66,7 @@ import edu.internet2.middleware.grouper.privs.AttributeDefPrivilege;
 import edu.internet2.middleware.grouper.privs.NamingPrivilege;
 import edu.internet2.middleware.grouper.registry.RegistryReset;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.subject.Subject;
 
 
 /**
@@ -585,4 +589,95 @@ public class TestMemberChangeSubject extends GrouperTest {
     
   }
   
+  /**
+   * both members have an immediate membership in the same group and field, and one or both are disabled.
+   * only one row can exist for an owner, member and field, so the old member's is merged, and an enabled
+   * one is never lost to a disabled one
+   */
+  public void testChangeSubjectDidExistDisabledMemberships() {
+    GrouperSession.startRootSession();
+
+    Group bothDisabled = new GroupSave().assignName("test:changeSubjectBothDisabled").assignCreateParentStemsIfNotExist(true).save();
+    Group oldEnabledNewDisabled = new GroupSave().assignName("test:changeSubjectOldEnabledNewDisabled").assignCreateParentStemsIfNotExist(true).save();
+    Group oldDisabledNewEnabled = new GroupSave().assignName("test:changeSubjectOldDisabledNewEnabled").assignCreateParentStemsIfNotExist(true).save();
+
+    bothDisabled.addMember(SubjectTestHelper.SUBJ7, false);
+    bothDisabled.addMember(SubjectTestHelper.SUBJ8, false);
+    oldEnabledNewDisabled.addMember(SubjectTestHelper.SUBJ7, false);
+    oldEnabledNewDisabled.addMember(SubjectTestHelper.SUBJ8, false);
+    oldDisabledNewEnabled.addMember(SubjectTestHelper.SUBJ7, false);
+    oldDisabledNewEnabled.addMember(SubjectTestHelper.SUBJ8, false);
+
+    disableImmediateMembership(bothDisabled, SubjectTestHelper.SUBJ7);
+    disableImmediateMembership(bothDisabled, SubjectTestHelper.SUBJ8);
+    disableImmediateMembership(oldEnabledNewDisabled, SubjectTestHelper.SUBJ8);
+    disableImmediateMembership(oldDisabledNewEnabled, SubjectTestHelper.SUBJ7);
+
+    Member member7 = MemberFinder.findBySubject(GrouperSession.staticGrouperSession(), SubjectTestHelper.SUBJ7, true);
+    String member7uuid = member7.getUuid();
+
+    // the new member's disabled membership which is replaced was created by the old member (so it also comes
+    // up as a row whose creator changes), and has an attribute on it (whose foreign key would stop the delete)
+    Membership replacedMembership = oldEnabledNewDisabled.getImmediateMembership(Group.getDefaultList(), SubjectTestHelper.SUBJ8, false, true);
+    replacedMembership.setCreatorUuid(member7uuid);
+    replacedMembership.update();
+    AttributeDefName membershipAttributeDefName = AttributeDefNameTest.exampleAttributeDefNameDb("test", "changeSubjectMembershipMarker");
+    AttributeDef membershipAttributeDef = membershipAttributeDefName.getAttributeDef();
+    membershipAttributeDef.setAssignToGroup(false);
+    membershipAttributeDef.setAssignToImmMembership(true);
+    membershipAttributeDef.setValueType(AttributeDefValueType.marker);
+    membershipAttributeDef.store();
+    replacedMembership.getAttributeDelegate().assignAttribute(membershipAttributeDefName);
+    String replacedMembershipId = replacedMembership.getImmediateMembershipId();
+    assertEquals(1, GrouperDAOFactory.getFactory().getAttributeAssign().findByOwnerMembershipId(replacedMembershipId).size());
+
+    // the old member's disabled membership, deleted since the new member's is enabled, has an attribute on it too
+    Membership duplicateMembership = oldDisabledNewEnabled.getImmediateMembership(Group.getDefaultList(), SubjectTestHelper.SUBJ7, false, true);
+    duplicateMembership.getAttributeDelegate().assignAttribute(membershipAttributeDefName);
+    String duplicateMembershipId = duplicateMembership.getImmediateMembershipId();
+
+    // the dry run says the new member's disabled membership is replaced, and changes nothing
+    String report = member7.changeSubjectReport(SubjectTestHelper.SUBJ8, true);
+    assertTrue(report, report.contains("new member's is disabled, replaced by the old member's enabled one"));
+    // and lists the attribute assignments deleted with the replaced and duplicate memberships
+    assertEquals(report, 2, StringUtils.countMatches(report,
+        "DELETE attribute assignment [on the membership deleted above]: "));
+    assertTrue(report, report.contains(membershipAttributeDefName.getName()));
+    assertFalse(oldEnabledNewDisabled.hasImmediateMember(SubjectTestHelper.SUBJ8));
+    assertTrue(oldEnabledNewDisabled.hasImmediateMember(SubjectTestHelper.SUBJ7));
+
+    // before the fix this failed on membership_uniq_idx
+    member7.changeSubject(SubjectTestHelper.SUBJ8);
+
+    // the old member is gone
+    assertNull(GrouperDAOFactory.getFactory().getMember().findByUuid(member7uuid, false));
+
+    // both disabled: one disabled membership is left
+    assertFalse(bothDisabled.hasImmediateMember(SubjectTestHelper.SUBJ8));
+    assertNotNull(bothDisabled.getImmediateMembership(Group.getDefaultList(), SubjectTestHelper.SUBJ8, false, false));
+
+    // the old member's enabled membership is kept, so the member does not lose access.  the replaced row and
+    // the attribute on it are deleted
+    assertTrue(oldEnabledNewDisabled.hasImmediateMember(SubjectTestHelper.SUBJ8));
+    assertFalse(replacedMembershipId.equals(oldEnabledNewDisabled.getImmediateMembership(
+        Group.getDefaultList(), SubjectTestHelper.SUBJ8, false, true).getImmediateMembershipId()));
+    assertEquals(0, GrouperDAOFactory.getFactory().getAttributeAssign().findByOwnerMembershipId(replacedMembershipId).size());
+
+    // the new member's enabled membership is kept.  the old member's duplicate and the attribute on it are deleted
+    assertTrue(oldDisabledNewEnabled.hasImmediateMember(SubjectTestHelper.SUBJ8));
+    assertEquals(0, GrouperDAOFactory.getFactory().getAttributeAssign().findByOwnerMembershipId(duplicateMembershipId).size());
+  }
+
+  /**
+   * disable a subject's immediate membership in a group
+   * @param group the group
+   * @param subject the subject
+   */
+  private static void disableImmediateMembership(Group group, Subject subject) {
+    Membership membership = group.getImmediateMembership(Group.getDefaultList(), subject, true, true);
+    membership.setDisabledTime(new Timestamp(System.currentTimeMillis() - 10000));
+    membership.update();
+    assertFalse(group.hasImmediateMember(subject));
+  }
+
 }
