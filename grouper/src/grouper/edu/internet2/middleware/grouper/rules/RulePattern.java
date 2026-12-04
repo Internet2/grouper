@@ -1,10 +1,8 @@
 package edu.internet2.middleware.grouper.rules;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -22,7 +20,9 @@ import edu.internet2.middleware.grouper.cfg.dbConfig.ConfigItemMetadata;
 import edu.internet2.middleware.grouper.cfg.text.GrouperTextContainer;
 import edu.internet2.middleware.grouper.misc.GrouperObject;
 import edu.internet2.middleware.grouper.privs.AccessPrivilege;
+import edu.internet2.middleware.grouper.privs.Privilege;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
+import edu.internet2.middleware.grouper.privs.PrivilegeType;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
 import edu.internet2.middleware.grouperClient.util.ExpirableCache;
@@ -220,7 +220,7 @@ public enum RulePattern {
       }
       
       ruleConfig.setThenArg0(subjectSource+" "+ colonSeparator+" "+subjectIdOrIdentifier);// "g:gsa :::::: stem1:admins"
-      ruleConfig.setThenArg1(privilegesToAdd);
+      ruleConfig.setThenArg1(standardPrivilegeNames(privilegesToAdd));
       
       Map<String, List<String>> result = RuleService.saveOrUpdateRuleAttributes(ruleConfig, ruleConfig.getGrouperObject(), attributeAssignId);
       return result;
@@ -265,17 +265,7 @@ public enum RulePattern {
         String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditPrivilegesRequired");
         errorMessages.add(error);
       } else {
-        Set<String> correctPrivs = new HashSet<>();
-        correctPrivs.add("stem");
-        correctPrivs.add("create");
-        String[] privileges = GrouperUtil.splitTrim(privilegesToAdd, ",");
-        for (String privilege: privileges) {
-           if (!correctPrivs.contains(privilege.toLowerCase())) {
-             String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditInvalidPrivilegeFound");
-             error = error.replace("##invalidPrivilege##", privilege);
-             errorMessages.add(error);
-           }
-        }
+        validatePrivileges(privilegesToAdd, PrivilegeType.NAMING, errorMessages);
         
       }
       
@@ -463,7 +453,7 @@ public enum RulePattern {
       }
       
       ruleConfig.setThenArg0(subjectSource+" "+ colonSeparator+" "+subjectIdOrIdentifier);// "g:gsa :::::: stem1:admins"
-      ruleConfig.setThenArg1(privilegesToAdd);
+      ruleConfig.setThenArg1(standardPrivilegeNames(privilegesToAdd));
       
       Map<String, List<String>> result = RuleService.saveOrUpdateRuleAttributes(ruleConfig, ruleConfig.getGrouperObject(), attributeAssignId);
       return result;
@@ -506,15 +496,7 @@ public enum RulePattern {
         String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditPrivilegesRequired");
         errorMessages.add(error);
       } else {
-        Set<String> correctPrivs = GrouperUtil.splitTrimToSet("attrRead, attrUpdate, attrView, attrAdmin, attrOptin, attrOptout", ",");
-        String[] privileges = GrouperUtil.splitTrim(privilegesToAdd, ",");
-        for (String privilege: privileges) {
-           if (!correctPrivs.contains(privilege.toLowerCase())) {
-             String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditInvalidPrivilegeFound");
-             error = error.replace("##invalidPrivilege##", privilege);
-             errorMessages.add(error);
-           }
-        }
+        validatePrivileges(privilegesToAdd, PrivilegeType.ATTRIBUTE_DEF, errorMessages);
         
       }
       
@@ -704,7 +686,7 @@ public enum RulePattern {
       }
       
       ruleConfig.setThenArg0(subjectSource+" "+ colonSeparator+" "+subjectIdOrIdentifier);// "g:gsa :::::: stem1:admins"
-      ruleConfig.setThenArg1(privilegesToAdd);
+      ruleConfig.setThenArg1(standardPrivilegeNames(privilegesToAdd));
       
       Map<String, List<String>> result = RuleService.saveOrUpdateRuleAttributes(ruleConfig, ruleConfig.getGrouperObject(), attributeAssignId);
       return result;
@@ -748,15 +730,7 @@ public enum RulePattern {
         String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditPrivilegesRequired");
         errorMessages.add(error);
       } else {
-        Set<String> correctPrivs = GrouperUtil.splitTrimToSet("read, admin, update", ",");
-        String[] privileges = GrouperUtil.splitTrim(privilegesToAdd, ",");
-        for (String privilege: privileges) {
-           if (!correctPrivs.contains(privilege.toLowerCase())) {
-             String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditInvalidPrivilegeFound");
-             error = error.replace("##invalidPrivilege##", privilege);
-             errorMessages.add(error);
-           }
-        }
+        validatePrivileges(privilegesToAdd, PrivilegeType.ACCESS, errorMessages);
         
       }
       
@@ -930,7 +904,7 @@ public enum RulePattern {
     
       ruleConfig.setThenOption(RuleThenEnum.assignSelfGroupPrivilege.name());
       
-      ruleConfig.setThenArg0(privilegesToAdd);
+      ruleConfig.setThenArg0(standardPrivilegeNames(privilegesToAdd));
       
       Map<String, List<String>> result = RuleService.saveOrUpdateRuleAttributes(ruleConfig, ruleConfig.getGrouperObject(), attributeAssignId);
       return result;
@@ -951,15 +925,7 @@ public enum RulePattern {
         errorMessages.add(error);
       } else {
         
-        Set<String> correctPrivs = GrouperUtil.splitTrimToSet("admin, optin, read, system, update", ",");
-        String[] privileges = GrouperUtil.splitTrim(privilegesToAdd, ",");
-        for (String privilege: privileges) {
-           if (!correctPrivs.contains(privilege.toLowerCase())) {
-             String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditInvalidPrivilegeFound");
-             error = error.replace("##invalidPrivilege##", privilege);
-             errorMessages.add(error);
-           }
-        }
+        validatePrivileges(privilegesToAdd, PrivilegeType.ACCESS, errorMessages);
         
       }
       
@@ -4071,6 +4037,56 @@ public enum RulePattern {
     Stem checkOwnerStem = RuleEngine.findStemById(ruleCheck.getCheckOwnerId(), false);
 
     return checkOwnerStem == null ? null : checkOwnerStem.getName();
+  }
+
+  /**
+   * check the privileges a pattern assigns the same way the rule engine does when the rule runs
+   * (RuleThenEnum): each one must be a privilege of the kind the pattern assigns, with the name
+   * matched regardless of case.  a hard coded list here used to refuse valid privileges, e.g.
+   * groupAttrRead on groups or stemAdmin on folders
+   * @param privilegesToAdd comma separated privilege names
+   * @param privilegeType the kind of privilege the pattern assigns
+   * @param errorMessages an error is added for each one which is not valid
+   */
+  static void validatePrivileges(String privilegesToAdd, PrivilegeType privilegeType, List<String> errorMessages) {
+    for (String privilegeName : GrouperUtil.splitTrim(privilegesToAdd, ",")) {
+      Privilege privilege = Privilege.getInstance(privilegeName);
+      boolean valid = false;
+      if (privilege != null) {
+        if (privilegeType == PrivilegeType.ACCESS) {
+          valid = Privilege.isAccess(privilege);
+        } else if (privilegeType == PrivilegeType.NAMING) {
+          valid = Privilege.isNaming(privilege);
+        } else if (privilegeType == PrivilegeType.ATTRIBUTE_DEF) {
+          valid = Privilege.isAttributeDef(privilege);
+        }
+      }
+      if (!valid) {
+        String error = GrouperTextContainer.textOrNull("grouperRuleConfigAddEditInvalidPrivilegeFound");
+        error = error.replace("##invalidPrivilege##", privilegeName);
+        errorMessages.add(error);
+      }
+    }
+  }
+
+  /**
+   * the privileges a pattern saves, with each name as Grouper spells it (e.g. optIn becomes optin,
+   * GROUPATTRUPDATE becomes groupAttrUpdate).  names are accepted in any case, but the rules screen
+   * looks up each privilege's label by its exact name, so a rule saved as typed shows null there
+   * @param privilegesToAdd comma separated privilege names, already validated
+   * @return comma separated standard names
+   */
+  static String standardPrivilegeNames(String privilegesToAdd) {
+    StringBuilder result = new StringBuilder();
+    for (String privilegeName : GrouperUtil.splitTrim(privilegesToAdd, ",")) {
+      Privilege privilege = Privilege.getInstance(privilegeName);
+      if (result.length() > 0) {
+        result.append(",");
+      }
+      // validation already refused anything which is not a privilege; keep it as typed just in case
+      result.append(privilege == null ? privilegeName : privilege.getName());
+    }
+    return result.toString();
   }
 
   public abstract Map<String, List<String>> save(RuleConfig ruleConfig, String attributeAssignId);

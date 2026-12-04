@@ -47,6 +47,7 @@ public class AllRulesTests {
     suite.addTestSuite(RuleEditForeignRuleIdTest.class);
     suite.addTestSuite(RuleEngineInvalidRuleNotFiredTest.class);
     suite.addTestSuite(RuleFinderSubjectPrivilegeInheritSecurityTest.class);
+    suite.addTestSuite(RulePatternPrivilegesTest.class);
     suite.addTestSuite(RuleReferencedObjectAuthorizationTest.class);
     suite.addTestSuite(RuleRestrictRulesUiGroupTest.class);
     suite.addTestSuite(RuleRunDaemonForgedFlagTest.class);
