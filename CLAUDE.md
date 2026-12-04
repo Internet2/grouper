@@ -42,6 +42,13 @@ Released versions are tagged in the format GROUPER_RELEASE_a.b.c, where a.b.c is
 - GitHub repository: https://github.com/Internet2/grouper
 - Each distinct piece of work should go in its own Jira.  If there is a followup to a previous recent item, it can have (commit 2) after the Jira ticket number in the commit message
 
+### Which versions a change ships in
+Use this for the "v7.x.y+" notes in Jira descriptions and wiki pages.  Find the latest releases from the `GROUPER_RELEASE_a.b.c` tags.  The GRP fixVersion is set at release time, not when the issue is resolved.
+- Security fixes: the next minor in v7, v6, and v4 (if the issue applies to that branch).
+- Other changes: the next minor in v7, then the minor after next in v6 and v4.  The change runs in v7 for a release before going to v6 and v4.
+- An important, small fix to a recent minor can go out as a patch build (e.g. 7.10.1) instead.
+- Write versions as v7.11.0+, v6.8.0+ (lower case v, plus means that version and above).  Don't use bare numbers, and don't put versions in page titles.
+
 ## Development Guidelines
 
 ### Java language constructs
