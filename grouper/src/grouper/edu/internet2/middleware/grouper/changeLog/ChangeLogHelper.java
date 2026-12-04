@@ -34,6 +34,7 @@ import edu.internet2.middleware.grouper.SubjectFinder;
 import edu.internet2.middleware.grouper.app.loader.GrouperDaemonUtils;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoaderLogHeartbeat;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderLogger;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderStatus;
 import edu.internet2.middleware.grouper.app.loader.OtherJobException;
@@ -247,54 +248,59 @@ public class ChangeLogHelper {
         hib3GrouperLoaderLog = createSubLoaderLog(hib3GrouperLoaderLogOverall);
       }
       
-      while (true) {
-        ChangeLogHelper.processRecords(consumerName, hib3GrouperLoaderLog, changeLogConsumerBase);
-        
-        if (!isLongRunning) {
-          break;
-        }
-        
-        boolean isError = hib3GrouperLoaderLog.getStatusEnum() != null && hib3GrouperLoaderLog.getStatusEnum().isError();        
-        boolean longRunningJobDone = (startTime + (longRunningRuntimeSeconds * 1000L)) < System.currentTimeMillis();
-        boolean needNewLoaderLog = (hib3GrouperLoaderLog.getStartedTime().getTime() + (longRunningNewLoaderLogIntervalSeconds * 1000L)) < System.currentTimeMillis();
-        
-        if (longRunningJobDone || needNewLoaderLog || isError) {
-          if (!isError) {
-            hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.SUCCESS.name());
+      GrouperLoaderLogHeartbeat grouperLoaderLogHeartbeat = GrouperLoaderLogHeartbeat.start(hib3GrouperLoaderLogOverall);
+      try {
+        while (true) {
+          ChangeLogHelper.processRecords(consumerName, hib3GrouperLoaderLog, changeLogConsumerBase);
+          
+          if (!isLongRunning) {
+            break;
           }
           
-          long endTime = System.currentTimeMillis();
-          hib3GrouperLoaderLog.setEndedTime(new Timestamp(endTime));
-          hib3GrouperLoaderLog.setMillis((int)(endTime-hib3GrouperLoaderLog.getStartedTime().getTime()));
-          hib3GrouperLoaderLog.store();
-          hib3GrouperLoaderLogOverall.addTotalCount(hib3GrouperLoaderLog.getTotalCount());
-          hib3GrouperLoaderLogOverall.addDeleteCount(hib3GrouperLoaderLog.getDeleteCount());
-          hib3GrouperLoaderLogOverall.addInsertCount(hib3GrouperLoaderLog.getInsertCount());
-          hib3GrouperLoaderLogOverall.addUpdateCount(hib3GrouperLoaderLog.getUpdateCount());
-          hib3GrouperLoaderLogOverall.addUnresolvableSubjectCount(hib3GrouperLoaderLog.getUnresolvableSubjectCount());
+          boolean isError = hib3GrouperLoaderLog.getStatusEnum() != null && hib3GrouperLoaderLog.getStatusEnum().isError();        
+          boolean longRunningJobDone = (startTime + (longRunningRuntimeSeconds * 1000L)) < System.currentTimeMillis();
+          boolean needNewLoaderLog = (hib3GrouperLoaderLog.getStartedTime().getTime() + (longRunningNewLoaderLogIntervalSeconds * 1000L)) < System.currentTimeMillis();
+          
+          if (longRunningJobDone || needNewLoaderLog || isError) {
+            if (!isError) {
+              hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.SUCCESS.name());
+            }
+            
+            long endTime = System.currentTimeMillis();
+            hib3GrouperLoaderLog.setEndedTime(new Timestamp(endTime));
+            hib3GrouperLoaderLog.setMillis((int)(endTime-hib3GrouperLoaderLog.getStartedTime().getTime()));
+            hib3GrouperLoaderLog.store();
+            hib3GrouperLoaderLogOverall.addTotalCount(hib3GrouperLoaderLog.getTotalCount());
+            hib3GrouperLoaderLogOverall.addDeleteCount(hib3GrouperLoaderLog.getDeleteCount());
+            hib3GrouperLoaderLogOverall.addInsertCount(hib3GrouperLoaderLog.getInsertCount());
+            hib3GrouperLoaderLogOverall.addUpdateCount(hib3GrouperLoaderLog.getUpdateCount());
+            hib3GrouperLoaderLogOverall.addUnresolvableSubjectCount(hib3GrouperLoaderLog.getUnresolvableSubjectCount());
+          }
+          
+          if (longRunningJobDone || isError) {
+            break;
+          }
+          
+          if (needNewLoaderLog) {
+            hib3GrouperLoaderLog = createSubLoaderLog(hib3GrouperLoaderLogOverall);
+          }
+          
+          try {
+            Thread.sleep(longRunningSleepInBetweenMillis);
+          } catch (InterruptedException e) {
+            // ignore
+          }
+          
+          try {
+            GrouperDaemonUtils.stopProcessingIfJobPaused();
+          } catch (RuntimeException e) {
+            hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.ERROR.name());
+            hib3GrouperLoaderLog.store();
+            throw e;
+          }
         }
-        
-        if (longRunningJobDone || isError) {
-          break;
-        }
-        
-        if (needNewLoaderLog) {
-          hib3GrouperLoaderLog = createSubLoaderLog(hib3GrouperLoaderLogOverall);
-        }
-        
-        try {
-          Thread.sleep(longRunningSleepInBetweenMillis);
-        } catch (InterruptedException e) {
-          // ignore
-        }
-        
-        try {
-          GrouperDaemonUtils.stopProcessingIfJobPaused();
-        } catch (RuntimeException e) {
-          hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.ERROR.name());
-          hib3GrouperLoaderLog.store();
-          throw e;
-        }
+      } finally {
+        GrouperLoaderLogHeartbeat.stop(grouperLoaderLogHeartbeat);
       }
       
       if (hib3GrouperLoaderLog.getStatusEnum() == null || !hib3GrouperLoaderLog.getStatusEnum().isError()) {

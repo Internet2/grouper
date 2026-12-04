@@ -38,6 +38,7 @@ import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.app.loader.GrouperDaemonUtils;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoaderLogHeartbeat;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderLogger;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderStatus;
 import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
@@ -192,46 +193,51 @@ public class ChangeLogTempToEntity {
       hib3GrouperLoaderLog = createSubLoaderLog(hib3GrouperLoaderLogOverall);
     }
     
-    while (true) {
-      try {
-        totalCount += convertRecords(hib3GrouperLoaderLog);
-      } catch (Exception e) {
-        hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.ERROR.name());
-        hib3GrouperLoaderLog.store();
-        throw e;
+    GrouperLoaderLogHeartbeat grouperLoaderLogHeartbeat = GrouperLoaderLogHeartbeat.start(hib3GrouperLoaderLogOverall);
+    try {
+      while (true) {
+        try {
+          totalCount += convertRecords(hib3GrouperLoaderLog);
+        } catch (Exception e) {
+          hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.ERROR.name());
+          hib3GrouperLoaderLog.store();
+          throw e;
+        }
+        
+        if (!isLongRunning) {
+          break;
+        }
+        
+        boolean longRunningJobDone = (startTime + (longRunningRuntimeSeconds * 1000L)) < System.currentTimeMillis();
+        boolean needNewLoaderLog = (hib3GrouperLoaderLog.getStartedTime().getTime() + (longRunningNewLoaderLogIntervalSeconds * 1000L)) < System.currentTimeMillis();
+        
+        if (longRunningJobDone || needNewLoaderLog) {
+          hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.SUCCESS.name());
+          long endTime = System.currentTimeMillis();
+          hib3GrouperLoaderLog.setEndedTime(new Timestamp(endTime));
+          hib3GrouperLoaderLog.setMillis((int)(endTime-hib3GrouperLoaderLog.getStartedTime().getTime()));
+          hib3GrouperLoaderLog.store();
+          hib3GrouperLoaderLogOverall.addTotalCount(hib3GrouperLoaderLog.getTotalCount());
+          hib3GrouperLoaderLogOverall.addDeleteCount(hib3GrouperLoaderLog.getDeleteCount());
+          hib3GrouperLoaderLogOverall.addInsertCount(hib3GrouperLoaderLog.getInsertCount());
+        }
+        
+        if (longRunningJobDone) {
+          break;
+        }
+        
+        if (needNewLoaderLog) {
+          hib3GrouperLoaderLog = createSubLoaderLog(hib3GrouperLoaderLogOverall);
+        }
+        
+        try {
+          Thread.sleep(longRunningSleepInBetweenMillis);
+        } catch (InterruptedException e) {
+          // ignore
+        }
       }
-      
-      if (!isLongRunning) {
-        break;
-      }
-      
-      boolean longRunningJobDone = (startTime + (longRunningRuntimeSeconds * 1000L)) < System.currentTimeMillis();
-      boolean needNewLoaderLog = (hib3GrouperLoaderLog.getStartedTime().getTime() + (longRunningNewLoaderLogIntervalSeconds * 1000L)) < System.currentTimeMillis();
-      
-      if (longRunningJobDone || needNewLoaderLog) {
-        hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.SUCCESS.name());
-        long endTime = System.currentTimeMillis();
-        hib3GrouperLoaderLog.setEndedTime(new Timestamp(endTime));
-        hib3GrouperLoaderLog.setMillis((int)(endTime-hib3GrouperLoaderLog.getStartedTime().getTime()));
-        hib3GrouperLoaderLog.store();
-        hib3GrouperLoaderLogOverall.addTotalCount(hib3GrouperLoaderLog.getTotalCount());
-        hib3GrouperLoaderLogOverall.addDeleteCount(hib3GrouperLoaderLog.getDeleteCount());
-        hib3GrouperLoaderLogOverall.addInsertCount(hib3GrouperLoaderLog.getInsertCount());
-      }
-      
-      if (longRunningJobDone) {
-        break;
-      }
-      
-      if (needNewLoaderLog) {
-        hib3GrouperLoaderLog = createSubLoaderLog(hib3GrouperLoaderLogOverall);
-      }
-      
-      try {
-        Thread.sleep(longRunningSleepInBetweenMillis);
-      } catch (InterruptedException e) {
-        // ignore
-      }
+    } finally {
+      GrouperLoaderLogHeartbeat.stop(grouperLoaderLogHeartbeat);
     }
     
     hib3GrouperLoaderLogOverall.setJobMessage("Ran the changeLogTempToChangeLog daemon");

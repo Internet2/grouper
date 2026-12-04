@@ -1772,6 +1772,11 @@ public class GrouperLoader {
         .addBindVar(jobName).addBindVar(lastCheckinTime).addBindVar(jobName).addBindVar(lastCheckinTime)
         .selectList(Long.class);
 
+    // GRP-7640: an executing fired trigger matches both fired trigger queries, so the job calling this from
+    // claimJobIfNotRunning() counts its own fired trigger as 2, which is more than rowsToFind.  So in that call
+    // only the first count (a STARTED or RUNNING row with a recent last_updated) decides.  Long running jobs keep that
+    // row fresh with GrouperLoaderLogHeartbeat, which is what stops a second run after Quartz cluster recovery
+    // deletes the first run's fired trigger.  If this counting is changed, make sure that still works.
     int rowsToFind = checkingAtStartOfJobBeforeInsertingGrouperLoaderLog ? 1 : 0;
     return counts.get(0) > 0 && (counts.get(1) + counts.get(2) > rowsToFind);
   }

@@ -39,6 +39,7 @@ public class AllLoaderTests {
     suite.addTestSuite(GrouperLoaderCleanLogsTest.class);
     suite.addTestSuite(GrouperLoaderExpressionAuthorizationTest.class);
     suite.addTestSuite(GrouperLoaderImportAuthorizationTest.class);
+    suite.addTestSuite(GrouperLoaderLogHeartbeatTest.class);
     suite.addTestSuite(GrouperLoaderOtherJobsTest.class);
     suite.addTestSuite(GrouperLoaderQuartzTest.class);
     suite.addTestSuite(GrouperLoaderSecurityTest.class);
