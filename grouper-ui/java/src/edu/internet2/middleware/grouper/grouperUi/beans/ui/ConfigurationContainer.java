@@ -14,6 +14,7 @@ import edu.internet2.middleware.grouper.grouperUi.beans.json.GuiPaging;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
 import edu.internet2.middleware.grouper.ui.GrouperUiFilter;
 import edu.internet2.middleware.grouper.ui.util.GrouperUiConfig;
+import edu.internet2.middleware.grouper.ui.util.ProgressBean;
 import edu.internet2.middleware.grouperClient.config.ConfigPropertiesCascadeBase;
 import edu.internet2.middleware.subject.Subject;
 
@@ -321,6 +322,40 @@ public class ConfigurationContainer {
    */
   public void setDdlCompareResult(GrouperDdlCompareResult ddlCompareResult1) {
     this.ddlCompareResult = ddlCompareResult1;
+  }
+
+  /**
+   * progress of the DDL deep check, which runs in a thread so the screen does not time out
+   */
+  private ProgressBean progressBean = new ProgressBean();
+
+  /**
+   * progress of the DDL deep check, which runs in a thread so the screen does not time out
+   * @return the progress bean
+   */
+  public ProgressBean getProgressBean() {
+    return this.progressBean;
+  }
+
+  /**
+   * uniquely identifies this DDL deep check run, as opposed to runs in other tabs
+   */
+  private String uniqueId;
+
+  /**
+   * uniquely identifies this DDL deep check run, as opposed to runs in other tabs
+   * @return the unique id
+   */
+  public String getUniqueId() {
+    return this.uniqueId;
+  }
+
+  /**
+   * uniquely identifies this DDL deep check run, as opposed to runs in other tabs
+   * @param uniqueId1
+   */
+  public void setUniqueId(String uniqueId1) {
+    this.uniqueId = uniqueId1;
   }
 
   /**

@@ -22,11 +22,8 @@ ${grouper:title('configurationDdlDeepCheckPageTitle')}
                 </div>
               </div>
             </div>
-            <c:if test="${grouperRequestContainer.configurationContainer.ddlCompareResult != null}">
-            <div class="row-fluid">
-              <div class="span12">
-                <h3>${textContainer.text['configurationDdlDeepCheckResultsLabel'] }</h3>
-                <pre style="max-height: 600px; overflow: auto; white-space: pre-wrap; word-wrap: break-word;">${grouperRequestContainer.configurationContainer.ddlCompareResultHtml}</pre>
-              </div>
+            <%-- the check runs in a thread: its progress, then its results, are drawn here (configureDdlDeepCheckProgress.jsp) --%>
+            <c:if test="${grouperRequestContainer.configurationContainer.uniqueId != null}">
+            <div id="id_${grouperRequestContainer.configurationContainer.uniqueId}">
             </div>
             </c:if>

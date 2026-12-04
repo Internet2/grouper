@@ -23,6 +23,7 @@ import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.logging.Log;
 
 import org.quartz.JobKey;
@@ -63,6 +64,7 @@ import edu.internet2.middleware.grouper.hibernate.HibernateSession;
 import edu.internet2.middleware.grouper.internal.dao.GrouperDAOException;
 import edu.internet2.middleware.grouper.internal.dao.QueryOptions;
 import edu.internet2.middleware.grouper.internal.dao.hib3.Hib3DAOFactory;
+import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
 import edu.internet2.middleware.grouper.j2ee.GrouperRequestWrapper;
 import edu.internet2.middleware.grouper.misc.GrouperCheckConfig;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
@@ -72,8 +74,12 @@ import edu.internet2.middleware.grouper.ui.GrouperUiFilter;
 import edu.internet2.middleware.grouper.ui.exceptions.ControllerDone;
 import edu.internet2.middleware.grouper.ui.tags.GrouperPagingTag2;
 import edu.internet2.middleware.grouper.ui.util.GrouperUiConfig;
+import edu.internet2.middleware.grouper.ui.util.ProgressBean;
+import edu.internet2.middleware.grouper.util.GrouperCallable;
+import edu.internet2.middleware.grouper.util.GrouperFuture;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
+import edu.internet2.middleware.grouperClient.util.ExpirableCache;
 import edu.internet2.middleware.grouperClient.config.ConfigPropertiesCascadeBase;
 import edu.internet2.middleware.grouperClient.config.GrouperUiApiTextConfig;
 import edu.internet2.middleware.grouper.cache.GrouperCacheDatabase;
@@ -291,20 +297,215 @@ public class UiV2Configure {
         return;
       }
 
-      ConfigurationContainer configurationContainer = GrouperRequestContainer.retrieveFromRequestOrCreate().getConfigurationContainer();
+      final ConfigurationContainer configurationContainer = GrouperRequestContainer.retrieveFromRequestOrCreate().getConfigurationContainer();
 
-      // read-only compare, no DDL is run against the database
-      GrouperDdlCompareResult grouperDdlCompareResult = new GrouperDdlCompare().compareDatabase();
-      configurationContainer.setDdlCompareResult(grouperDdlCompareResult);
+      String sessionId = request.getSession().getId();
 
       GuiResponseJs guiResponseJs = GuiResponseJs.retrieveGuiResponseJs();
 
-      // redraw the whole screen, now the results section will show since the result is populated
+      // read the settings before a run is started, so a bad value fails here rather than leaving a run which
+      // never finishes and blocks the next one
+      boolean useThreads = GrouperUiConfig.retrieveConfig().propertyValueBoolean("grouperUi.ddlDeepCheck.useThread", true);
+      // a negative value would wait for the whole compare (GrouperFuture.waitForJob), bringing the timeout back
+      int waitForCompleteForSeconds = Math.max(GrouperUiConfig.retrieveConfig().propertyValueInt("grouperUi.ddlDeepCheck.progressStartsInSeconds", 10), 0);
+      GrouperUiConfig.retrieveConfig().propertyValueInt("grouperUi.ddlDeepCheck.progressRefreshSeconds", 5);
+
+      // uniquely identifies this run as opposed to runs in other tabs
+      String uniqueId = GrouperUuid.getUuid();
+
+      final ProgressBean progressBean = configurationContainer.getProgressBean();
+
+      // the compare can take minutes on a large database, longer than a proxy in front of the UI waits for a
+      // request, so it runs in a thread and the screen checks on it, like the group import
+      GrouperCallable<Void> grouperCallable = new GrouperCallable<Void>("ddlDeepCheck") {
+
+        @Override
+        public Void callLogic() {
+          try {
+            // read-only compare, no DDL is run against the database
+            GrouperDdlCompareResult grouperDdlCompareResult = new GrouperDdlCompare().compareDatabase();
+            configurationContainer.setDdlCompareResult(grouperDdlCompareResult);
+          } catch (Throwable t) {
+            // any failure, including an Error such as running out of memory, is shown as an error
+            progressBean.setHasException(true);
+            progressBean.setException(t instanceof Exception ? (Exception)t : new RuntimeException(t));
+            // log this since the thread will just end and will never get logged
+            LOG.error("error", t);
+          } finally {
+            progressBean.setComplete(true);
+          }
+          return null;
+        }
+      };
+
+      // one deep check at a time on this server, since it is a heavy read of the database schema.  another
+      // click while one runs shows that run, in the session which started it, rather than starting another.
+      // the run is recorded before the lock is released, so a click right after this one finds it
+      synchronized (ddlDeepCheckRunningLock) {
+        if (ddlDeepCheckRunning != null && !ddlDeepCheckRunning.getProgressBean().isComplete()) {
+          if (Strings.CS.equals(sessionId, ddlDeepCheckRunningSessionId)) {
+            GrouperRequestContainer.retrieveFromRequestOrCreate().setConfigurationContainer(ddlDeepCheckRunning);
+            guiResponseJs.addAction(GuiScreenAction.newInnerHtmlFromJsp("#grouperMainContentDivId",
+                "/WEB-INF/grouperUi2/configure/configureDdlDeepCheck.jsp"));
+            ddlDeepCheckStatusHelper(sessionId, ddlDeepCheckRunning.getUniqueId());
+          } else {
+            guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.info,
+                TextContainer.retrieveFromRequest().getText().get("configurationDdlDeepCheckAlreadyRunning")));
+          }
+          return;
+        }
+        configurationContainer.setUniqueId(uniqueId);
+        progressBean.setStartedMillis(System.currentTimeMillis());
+        ddlDeepCheckThreadProgress.put(new MultiKey(sessionId, uniqueId), configurationContainer);
+        ddlDeepCheckRunning = configurationContainer;
+        ddlDeepCheckRunningSessionId = sessionId;
+      }
+
+      try {
+        if (useThreads) {
+          GrouperFuture<Void> grouperFuture = GrouperUtil.executorServiceSubmit(GrouperUtil.retrieveExecutorService(), grouperCallable);
+          GrouperFuture.waitForJob(grouperFuture, waitForCompleteForSeconds);
+        } else {
+          grouperCallable.callLogic();
+        }
+      } catch (RuntimeException re) {
+        // e.g. the thread could not be started: this run is over, with an error, so it does not block the next one
+        progressBean.setHasException(true);
+        progressBean.setException(re);
+        progressBean.setComplete(true);
+        throw re;
+      }
+
+      // redraw the whole screen, with an area for the progress and then the results
       guiResponseJs.addAction(GuiScreenAction.newInnerHtmlFromJsp("#grouperMainContentDivId",
           "/WEB-INF/grouperUi2/configure/configureDdlDeepCheck.jsp"));
 
+      ddlDeepCheckStatusHelper(sessionId, uniqueId);
+
     } finally {
       GrouperSession.stopQuietly(grouperSession);
+    }
+  }
+
+  /**
+   * DDL deep check runs in progress or just finished, by session id and the run's unique id, for 300 minutes
+   * (well past how long a compare is expected to take).  This cannot have any request objects or j2ee objects
+   */
+  private static ExpirableCache<MultiKey, ConfigurationContainer> ddlDeepCheckThreadProgress = new ExpirableCache<MultiKey, ConfigurationContainer>(300);
+
+  /**
+   * guards the DDL deep check running on this server
+   */
+  private static final Object ddlDeepCheckRunningLock = new Object();
+
+  /**
+   * the DDL deep check started on this server, so another is not started while it runs.  null or complete if
+   * none is running
+   */
+  private static ConfigurationContainer ddlDeepCheckRunning = null;
+
+  /**
+   * the session which started the DDL deep check on this server, which can see its progress
+   */
+  private static String ddlDeepCheckRunningSessionId = null;
+
+  /**
+   * get the status of a DDL deep check run
+   * @param request
+   * @param response
+   */
+  public void ddlDeepCheckStatus(HttpServletRequest request, HttpServletResponse response) {
+
+    final Subject loggedInSubject = GrouperUiFilter.retrieveSubjectLoggedIn();
+
+    GrouperSession grouperSession = null;
+
+    try {
+
+      grouperSession = GrouperSession.start(loggedInSubject);
+
+      // same check as starting the run
+      if (!allowedToViewConfigurationIndex()) {
+        return;
+      }
+
+      ddlDeepCheckStatusHelper(request.getSession().getId(), request.getParameter("uniqueId"));
+
+    } finally {
+      GrouperSession.stopQuietly(grouperSession);
+    }
+  }
+
+  /**
+   * show the progress or the result of a DDL deep check run, and check again later if it is still running
+   * @param sessionId
+   * @param uniqueId
+   */
+  private void ddlDeepCheckStatusHelper(String sessionId, String uniqueId) {
+
+    Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
+
+    debugMap.put("method", "ddlDeepCheckStatusHelper");
+    debugMap.put("sessionId", GrouperUtil.abbreviate(sessionId, 8));
+    debugMap.put("uniqueId", GrouperUtil.abbreviate(uniqueId, 8));
+
+    long startNanos = System.nanoTime();
+    try {
+      GuiResponseJs guiResponseJs = GuiResponseJs.retrieveGuiResponseJs();
+
+      MultiKey multiKey = new MultiKey(sessionId, uniqueId);
+
+      ConfigurationContainer configurationContainer = ddlDeepCheckThreadProgress.get(multiKey);
+
+      if (configurationContainer == null) {
+        // expired, another session's run, or this server restarted or is not the one which ran it.  the poll can
+        // come after the user left the screen, so do not redraw the screen: say so, and stop polling
+        guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.info,
+            TextContainer.retrieveFromRequest().getText().get("configurationDdlDeepCheckNotRunning")));
+        return;
+      }
+
+      GrouperRequestContainer.retrieveFromRequestOrCreate().setConfigurationContainer(configurationContainer);
+
+      guiResponseJs.addAction(GuiScreenAction.newInnerHtmlFromJsp("#id_" + uniqueId,
+          "/WEB-INF/grouperUi2/configure/configureDdlDeepCheckProgress.jsp"));
+
+      ProgressBean progressBean = configurationContainer.getProgressBean();
+
+      debugMap.put("elapsedSeconds", progressBean.getElapsedSeconds());
+
+      // endless loop?
+      if (progressBean.isThisLastStatus()) {
+        return;
+      }
+
+      if (progressBean.isHasException()) {
+        guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error,
+            TextContainer.retrieveFromRequest().getText().get("configurationDdlDeepCheckException")));
+        // it has an exception.  it stays in the cache (until it expires) so another poll of the same run, from
+        // a second click or another tab, shows the error too rather than a blank screen
+        return;
+      }
+
+      debugMap.put("complete", progressBean.isComplete());
+      if (!progressBean.isComplete()) {
+        int progressRefreshSeconds = GrouperUiConfig.retrieveConfig().propertyValueInt("grouperUi.ddlDeepCheck.progressRefreshSeconds", 5);
+        progressRefreshSeconds = Math.max(progressRefreshSeconds, 1);
+        progressRefreshSeconds *= 1000;
+        guiResponseJs.addAction(GuiScreenAction.newScript("setTimeout(function() {ajax('../app/UiV2Configure.ddlDeepCheckStatus?uniqueId="
+            + uniqueId + "')}, " + progressRefreshSeconds + ")"));
+      }
+      // when it is complete it stays in the cache (until it expires), so another poll of the same run, from a
+      // second click or another tab, shows the result too rather than a blank screen.  a poll stops once the
+      // run is complete
+    } catch (RuntimeException re) {
+      debugMap.put("exception", GrouperUtil.getFullStackTrace(re));
+      throw re;
+    } finally {
+      if (LOG.isDebugEnabled()) {
+        debugMap.put("tookMillis", (System.nanoTime()-startNanos)/1000000);
+        LOG.debug(GrouperUtil.mapToString(debugMap));
+      }
     }
   }
 

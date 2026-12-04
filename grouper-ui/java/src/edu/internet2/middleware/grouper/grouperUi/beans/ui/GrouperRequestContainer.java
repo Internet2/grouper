@@ -559,6 +559,14 @@ public class GrouperRequestContainer {
   }
 
   /**
+   * config container, e.g. one kept for a DDL deep check which runs in a thread
+   * @param configurationContainer1
+   */
+  public void setConfigurationContainer(ConfigurationContainer configurationContainer1) {
+    this.configurationContainer = configurationContainer1;
+  }
+
+  /**
    * custom ui container
    */
   private CustomUiContainer customUiContainer;
