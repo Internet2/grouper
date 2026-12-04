@@ -30,6 +30,7 @@ public class AllConfigTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.app.config");
     //$JUnit-BEGIN$
+    suite.addTestSuite(ConfigurationTypeLoaderTest.class);
     suite.addTestSuite(GrouperConfigurationScreenExpressionLanguageTest.class);
     //$JUnit-END$
     suite.addTest(AllCheckTests.suite());

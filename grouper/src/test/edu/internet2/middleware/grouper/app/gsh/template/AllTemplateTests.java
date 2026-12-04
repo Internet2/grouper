@@ -31,6 +31,7 @@ public class AllTemplateTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(GrouperTemplateFrameworkTest.class);
     suite.addTestSuite(GshTemplateActAsAuthorizationTest.class);
+    suite.addTestSuite(GshTemplateClassLoaderRegistryTest.class);
     suite.addTestSuite(GshTemplateCompiledDispatchTest.class);
     suite.addTestSuite(GshTemplateCompileStatusTest.class);
     suite.addTestSuite(GshTemplateConfigurationCompileTest.class);
