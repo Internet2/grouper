@@ -45,10 +45,101 @@ public class GrouperGoogleApiCommands {
   
   
   /**
-   * cache of config key to encrypted bearer token
+   * cache of token cache key (config id plus scopes, see {@link #tokenCacheKey(String, String)}) to encrypted
+   * directory api bearer token
    */
   private static ExpirableCache<String, String> configKeyToExpiresOnAndBearerToken = new ExpirableCache<String, String>();
+
+  /**
+   * cache of token cache key (config id plus scopes, see {@link #tokenCacheKey(String, String)}) to encrypted
+   * group settings api bearer token
+   */
   private static ExpirableCache<String, String> configKeyToExpiresOnAndSettingsToken = new ExpirableCache<String, String>();
+
+  /**
+   * default scopes requested for Directory API calls (users, groups, memberships) when
+   * grouper.googleConnector.&lt;configId&gt;.directoryScopes is blank.  This is what was hard-coded before
+   * the scopes were configurable, so existing setups request the same token.
+   */
+  public static final String DIRECTORY_SCOPES_DEFAULT = "https://www.googleapis.com/auth/admin.directory.user "
+      + "https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member";
+
+  /**
+   * default scopes requested for Groups Settings API calls when
+   * grouper.googleConnector.&lt;configId&gt;.groupSettingsScopes is blank
+   */
+  public static final String GROUP_SETTINGS_SCOPES_DEFAULT = "https://www.googleapis.com/auth/apps.groups.settings";
+
+  /**
+   * the full read/write Directory API user scope.  A provisioner that inserts, updates, or deletes users
+   * needs this one; admin.directory.user.readonly is only enough to read users.
+   */
+  public static final String DIRECTORY_USER_SCOPE = "https://www.googleapis.com/auth/admin.directory.user";
+
+  /**
+   * scopes to request for Directory API calls for this external system.  Google rejects the whole token
+   * request if any requested scope is not in the domain-wide delegation grant, so sites that only grant
+   * e.g. admin.directory.user.readonly can configure exactly what they granted.
+   * @param configId google external system config id
+   * @return the space separated scopes, normalized (single spaces, trimmed), never blank
+   */
+  public static String directoryScopes(String configId) {
+    return normalizeScopes(GrouperConfig.retrieveConfig().propertyValueString(
+        "grouper.googleConnector." + configId + ".directoryScopes"), DIRECTORY_SCOPES_DEFAULT);
+  }
+
+  /**
+   * scopes to request for Groups Settings API calls for this external system
+   * @param configId google external system config id
+   * @return the space separated scopes, normalized (single spaces, trimmed), never blank
+   */
+  public static String groupSettingsScopes(String configId) {
+    return normalizeScopes(GrouperConfig.retrieveConfig().propertyValueString(
+        "grouper.googleConnector." + configId + ".groupSettingsScopes"), GROUP_SETTINGS_SCOPES_DEFAULT);
+  }
+
+  /**
+   * collapse whitespace (spaces, tabs, newlines, and also commas in case someone uses a comma list) to
+   * single spaces, since the JWT scope claim is space separated
+   * @param scopes configured value, may be blank
+   * @param defaultScopes used if the configured value is blank
+   * @return normalized scopes
+   */
+  static String normalizeScopes(String scopes, String defaultScopes) {
+    if (StringUtils.isBlank(scopes)) {
+      return defaultScopes;
+    }
+    return StringUtils.join(StringUtils.split(scopes, " \t\r\n,"), " ");
+  }
+
+  /**
+   * see if a scope list grants the full read/write user scope.  Matches the exact scope only, so
+   * admin.directory.user.readonly does not count.
+   * @param scopes space separated scopes (normalized)
+   * @return true if admin.directory.user is in the list
+   */
+  public static boolean scopesIncludeDirectoryUserWrite(String scopes) {
+    if (StringUtils.isBlank(scopes)) {
+      return false;
+    }
+    for (String scope : StringUtils.split(scopes, " \t\r\n,")) {
+      if (DIRECTORY_USER_SCOPE.equals(scope)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * token cache key.  Includes the scopes so if the scopes config changes (e.g. in the UI without a
+   * restart) a new token with the new scopes is requested instead of reusing the cached one.
+   * @param configId google external system config id
+   * @param scopes scopes requested for the token
+   * @return the key
+   */
+  static String tokenCacheKey(String configId, String scopes) {
+    return configId + "|" + scopes;
+  }
 
   
   static class GoogleRsaKeyProvider implements RSAKeyProvider {
@@ -228,7 +319,11 @@ public class GrouperGoogleApiCommands {
    */
   private static String retrieveBearerTokenForGoogleConfigId(Map<String, Object> debugMap, String configId) {
 
-    String encryptedBearerToken = configKeyToExpiresOnAndBearerToken.get(configId);
+    // directory scopes are configurable, and part of the cache key so a scope change gets a new token
+    String scopes = directoryScopes(configId);
+    String cacheKey = tokenCacheKey(configId, scopes);
+
+    String encryptedBearerToken = configKeyToExpiresOnAndBearerToken.get(cacheKey);
 
     if (StringUtils.isNotBlank(encryptedBearerToken)) {
       if (debugMap != null) {
@@ -240,7 +335,7 @@ public class GrouperGoogleApiCommands {
     // synchronize to avoid multiple threads generating redundant tokens on a cache miss
     synchronized (configKeyToExpiresOnAndBearerToken) {
       // check again now that we have the lock, another thread may have populated the cache
-      encryptedBearerToken = configKeyToExpiresOnAndBearerToken.get(configId);
+      encryptedBearerToken = configKeyToExpiresOnAndBearerToken.get(cacheKey);
       if (StringUtils.isNotBlank(encryptedBearerToken)) {
         if (debugMap != null) {
           debugMap.put("googleCachedAccessToken", true);
@@ -248,11 +343,10 @@ public class GrouperGoogleApiCommands {
         return Morph.decrypt(encryptedBearerToken);
       }
 
-      Object[] accessTokenAndExpiry = generateAccessToken(debugMap, configId,
-          "https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member");
+      Object[] accessTokenAndExpiry = generateAccessToken(debugMap, configId, scopes);
 
       String accessToken = GrouperUtil.toStringSafe(accessTokenAndExpiry[0]);
-      configKeyToExpiresOnAndBearerToken.put(configId, Morph.encrypt(accessToken), tokenCacheSeconds((Integer) accessTokenAndExpiry[1]), ExpirableCache.ExpirableCacheUnit.SECOND);
+      configKeyToExpiresOnAndBearerToken.put(cacheKey, Morph.encrypt(accessToken), tokenCacheSeconds((Integer) accessTokenAndExpiry[1]), ExpirableCache.ExpirableCacheUnit.SECOND);
       return accessToken;
     }
   }
@@ -264,7 +358,11 @@ public class GrouperGoogleApiCommands {
    */
   public static String retrieveBearerTokenForGoogleSettingsConfigId(Map<String, Object> debugMap, String configId) {
 
-    String encryptedBearerToken = configKeyToExpiresOnAndSettingsToken.get(configId);
+    // group settings scopes are configurable, and part of the cache key so a scope change gets a new token
+    String scopes = groupSettingsScopes(configId);
+    String cacheKey = tokenCacheKey(configId, scopes);
+
+    String encryptedBearerToken = configKeyToExpiresOnAndSettingsToken.get(cacheKey);
 
     if (StringUtils.isNotBlank(encryptedBearerToken)) {
       if (debugMap != null) {
@@ -276,15 +374,15 @@ public class GrouperGoogleApiCommands {
     // synchronize to avoid multiple threads generating redundant tokens on a cache miss
     synchronized (configKeyToExpiresOnAndSettingsToken) {
       // check again now that we have the lock, another thread may have populated the cache
-      encryptedBearerToken = configKeyToExpiresOnAndSettingsToken.get(configId);
+      encryptedBearerToken = configKeyToExpiresOnAndSettingsToken.get(cacheKey);
       if (StringUtils.isNotBlank(encryptedBearerToken)) {
         return Morph.decrypt(encryptedBearerToken);
       }
 
-      Object[] accessTokenAndExpiry = generateAccessToken(debugMap, configId, "https://www.googleapis.com/auth/apps.groups.settings");
+      Object[] accessTokenAndExpiry = generateAccessToken(debugMap, configId, scopes);
 
       String accessToken = GrouperUtil.toStringSafe(accessTokenAndExpiry[0]);
-      configKeyToExpiresOnAndSettingsToken.put(configId, Morph.encrypt(accessToken), tokenCacheSeconds((Integer) accessTokenAndExpiry[1]), ExpirableCache.ExpirableCacheUnit.SECOND);
+      configKeyToExpiresOnAndSettingsToken.put(cacheKey, Morph.encrypt(accessToken), tokenCacheSeconds((Integer) accessTokenAndExpiry[1]), ExpirableCache.ExpirableCacheUnit.SECOND);
       return accessToken;
     }
   }
@@ -402,10 +500,10 @@ public class GrouperGoogleApiCommands {
     if (code == 401) {
       GrouperUtil.mapAddValue(debugMap, "tokenRefreshOn401", 1);
       if (useSettingsBearerToken) {
-        configKeyToExpiresOnAndSettingsToken.remove(configId);
+        configKeyToExpiresOnAndSettingsToken.remove(tokenCacheKey(configId, groupSettingsScopes(configId)));
         bearerToken = retrieveBearerTokenForGoogleSettingsConfigId(debugMap, configId);
       } else {
-        configKeyToExpiresOnAndBearerToken.remove(configId);
+        configKeyToExpiresOnAndBearerToken.remove(tokenCacheKey(configId, directoryScopes(configId)));
         bearerToken = retrieveBearerTokenForGoogleConfigId(debugMap, configId);
       }
 

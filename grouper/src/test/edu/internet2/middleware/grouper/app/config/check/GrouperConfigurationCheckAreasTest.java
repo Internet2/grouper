@@ -29,6 +29,7 @@ import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingAllo
 import edu.internet2.middleware.grouper.app.config.check.oauth.OAuthRedirectUriMisspelledConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingHostnameVerificationOffConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingTrustAllCertificatesConfigurationCheck;
+import edu.internet2.middleware.grouper.app.config.check.provisioning.GoogleDirectoryUserScopeConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.provisioning.ProvisionerTrustTargetToRelinkEntitiesConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.ui.UiAntiFramingDisabledConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.workflow.WorkflowOffWithDataConfigurationCheck;
@@ -37,6 +38,7 @@ import edu.internet2.middleware.grouper.app.config.check.ws.WsDiagnosticSendDeta
 import edu.internet2.middleware.grouper.app.config.check.ws.WsOauthAuthenticatorConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.ws.WsOidcAccessTokenUserInfoOnlyConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.ws.WsRestAllowWritesWithGetConfigurationCheck;
+import edu.internet2.middleware.grouper.app.google.GrouperGoogleProvisioner;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
@@ -610,6 +612,87 @@ public class GrouperConfigurationCheckAreasTest extends GrouperTest {
 
     override(GrouperConfig.retrieveConfig(), correct, "^https://app\\.example\\.edu/.*$");
     assertNoResults(resultsForProperty(new OAuthRedirectUriMisspelledConfigurationCheck().checkConfiguration(), correct));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Google directory scopes
+  // ---------------------------------------------------------------------------------------------
+
+  /** test google provisioner config id */
+  private static final String GOOGLE_PROVISIONER_ID = "configReviewTestGoogle";
+
+  /** test google external system config id */
+  private static final String GOOGLE_EXTERNAL_SYSTEM_ID = "configReviewTestGoogleExt";
+
+  /** directory scopes key of the test google external system */
+  private static final String GOOGLE_DIRECTORY_SCOPES_KEY = "grouper.googleConnector." + GOOGLE_EXTERNAL_SYSTEM_ID + ".directoryScopes";
+
+  /**
+   * set up a google provisioner on the test external system, with entities operated on
+   * @param directoryScopes scopes on the external system, or null for the default
+   */
+  private void googleProvisioner(String directoryScopes) {
+    String prefix = "provisioner." + GOOGLE_PROVISIONER_ID + ".";
+    override(GrouperLoaderConfig.retrieveConfig(), prefix + "class", GrouperGoogleProvisioner.class.getName());
+    override(GrouperLoaderConfig.retrieveConfig(), prefix + "googleExternalSystemConfigId", GOOGLE_EXTERNAL_SYSTEM_ID);
+    override(GrouperLoaderConfig.retrieveConfig(), prefix + "operateOnGrouperEntities", "true");
+    if (directoryScopes != null) {
+      override(GrouperConfig.retrieveConfig(), GOOGLE_DIRECTORY_SCOPES_KEY, directoryScopes);
+    }
+  }
+
+  /** read-only user scopes */
+  private static final String GOOGLE_READ_ONLY_USER_SCOPES = "https://www.googleapis.com/auth/admin.directory.group "
+      + "https://www.googleapis.com/auth/admin.directory.group.member https://www.googleapis.com/auth/admin.directory.user.readonly";
+
+  /**
+   * read-only user scope and makeChangesToEntities is a warning
+   */
+  public void testGoogleDirectoryUserScopeMakeChangesWarning() {
+    googleProvisioner(GOOGLE_READ_ONLY_USER_SCOPES);
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".makeChangesToEntities", "true");
+    List<ConfigurationCheckResult> results = new GoogleDirectoryUserScopeConfigurationCheck().checkConfiguration();
+    assertOneResultOfSeverity(resultsForProperty(results, GOOGLE_DIRECTORY_SCOPES_KEY), ConfigurationCheckSeverity.WARNING);
+  }
+
+  /**
+   * read-only user scope and customized crud with only update on is a warning
+   */
+  public void testGoogleDirectoryUserScopeCustomizedUpdateWarning() {
+    googleProvisioner(GOOGLE_READ_ONLY_USER_SCOPES);
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".customizeEntityCrud", "true");
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".updateEntities", "true");
+    List<ConfigurationCheckResult> results = new GoogleDirectoryUserScopeConfigurationCheck().checkConfiguration();
+    assertOneResultOfSeverity(resultsForProperty(results, GOOGLE_DIRECTORY_SCOPES_KEY), ConfigurationCheckSeverity.WARNING);
+  }
+
+  /**
+   * read-only user scope and a provisioner that only reads users is fine
+   */
+  public void testGoogleDirectoryUserScopeReadOnlyNoFinding() {
+    googleProvisioner(GOOGLE_READ_ONLY_USER_SCOPES);
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".makeChangesToEntities", "false");
+    List<ConfigurationCheckResult> results = new GoogleDirectoryUserScopeConfigurationCheck().checkConfiguration();
+    assertNoResults(resultsForProperty(results, GOOGLE_DIRECTORY_SCOPES_KEY));
+
+    // makeChangesToEntities, but customized crud turns all the changes off
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".makeChangesToEntities", "true");
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".customizeEntityCrud", "true");
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".insertEntities", "false");
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".updateEntities", "false");
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".deleteEntities", "false");
+    results = new GoogleDirectoryUserScopeConfigurationCheck().checkConfiguration();
+    assertNoResults(resultsForProperty(results, GOOGLE_DIRECTORY_SCOPES_KEY));
+  }
+
+  /**
+   * default scopes (which include admin.directory.user) and makeChangesToEntities is fine
+   */
+  public void testGoogleDirectoryUserScopeDefaultNoFinding() {
+    googleProvisioner(null);
+    override(GrouperLoaderConfig.retrieveConfig(), "provisioner." + GOOGLE_PROVISIONER_ID + ".makeChangesToEntities", "true");
+    List<ConfigurationCheckResult> results = new GoogleDirectoryUserScopeConfigurationCheck().checkConfiguration();
+    assertNoResults(resultsForProperty(results, GOOGLE_DIRECTORY_SCOPES_KEY));
   }
 
 }
