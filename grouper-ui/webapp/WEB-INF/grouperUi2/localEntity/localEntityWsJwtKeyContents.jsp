@@ -31,6 +31,19 @@
           <td>${guiGrouperPassword.createdString}</td>
         </tr>
         
+        <tr>
+          <td style="vertical-align: top; white-space: nowrap;"><strong><label>${textContainer.text['localEntityWsJwtKeyTypeLabel']}</label></strong></td>
+          <td>${textContainer.text['localEntityWsJwtKeyType_' += guiGrouperPassword.keyType]}</td>
+        </tr>
+
+        <tr>
+          <td style="vertical-align: top; white-space: nowrap;"><strong><label>${textContainer.text['localEntityWsJwtAllowedAlgorithmsLabel']}</label></strong></td>
+          <td>${grouper:escapeHtml(guiGrouperPassword.allowedAlgorithms)}
+            <br />
+            <span class="description">${textContainer.text['localEntityWsJwtAllowedAlgorithmsHint']}</span>
+          </td>
+        </tr>
+
        <tr>
           <td style="vertical-align: top; white-space: nowrap;"><strong><label>${textContainer.text['localEntityWsJwtExpiresOnDateLabel']}</label></strong></td>
           <td>${guiGrouperPassword.expiresAtString}</td>

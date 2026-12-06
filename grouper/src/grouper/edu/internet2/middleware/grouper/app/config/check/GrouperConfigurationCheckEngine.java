@@ -31,6 +31,7 @@ import edu.internet2.middleware.grouper.app.config.check.ws.WsDiagnosticSendDeta
 import edu.internet2.middleware.grouper.app.config.check.ws.WsOauthAuthenticatorConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.ws.WsOidcAccessTokenUserInfoOnlyConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.ws.WsRestAllowWritesWithGetConfigurationCheck;
+import edu.internet2.middleware.grouper.app.config.check.ws.WsSelfServiceJwtAlgorithmsConfigurationCheck;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
 
 /**
@@ -68,6 +69,8 @@ public class GrouperConfigurationCheckEngine {
     checks.add(new WsAllowJsonWrapperConfigurationCheck());
     checks.add(new WsRestAllowWritesWithGetConfigurationCheck());
     checks.add(new WsDiagnosticSendDetailsOutsideConfigurationCheck());
+    // self-service JWT signing algorithms and default key type (grouper.properties)
+    checks.add(new WsSelfServiceJwtAlgorithmsConfigurationCheck());
 
     // workflow
     checks.add(new WorkflowOffWithDataConfigurationCheck());

@@ -5,7 +5,21 @@
        <input type="hidden" name="sourceId" value="${grouper:escapeHtml(grouperRequestContainer.subjectContainer.guiSubject.subject.sourceId)}" />
        <table class="table table-condensed table-striped">
          <tbody>
-           
+
+          <tr>
+            <td style="vertical-align: top; white-space: nowrap;"><strong><label for="keyTypeId">${textContainer.text['localEntityWsJwtKeyTypeLabel']}</label></strong></td>
+            <td>
+              <select name="localEntityWsJwtKeyType" id="keyTypeId">
+                <c:forEach items="${grouperRequestContainer.grouperPasswordContainer.keyTypes}" var="keyType">
+                  <option value="${keyType}" ${keyType == grouperRequestContainer.grouperPasswordContainer.defaultKeyType ? 'selected="selected"' : '' }
+                    >${textContainer.text['localEntityWsJwtKeyType_' += keyType]}</option>
+                </c:forEach>
+              </select>
+              <br />
+              <span class="description">${textContainer.text['localEntityWsJwtKeyTypeHint']}</span>
+            </td>
+          </tr>
+
 				  <tr>
 				    <td style="vertical-align: top; white-space: nowrap;"><strong><label for="cidrId">${textContainer.text['localEntityWsJwtAllowedFromCidrsLabel']}</label></strong></td>
 				    <td>

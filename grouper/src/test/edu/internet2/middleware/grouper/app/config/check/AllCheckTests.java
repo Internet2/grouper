@@ -32,6 +32,7 @@ public class AllCheckTests {
     suite.addTestSuite(GrouperConfigurationCheckAreasTest.class);
     suite.addTestSuite(GrouperConfigurationCheckTest.class);
     suite.addTestSuite(MorphStringEncryptionConfigurationCheckTest.class);
+    suite.addTestSuite(WsSelfServiceJwtAlgorithmsConfigurationCheckTest.class);
     //$JUnit-END$
     return suite;
   }

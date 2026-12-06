@@ -77,7 +77,7 @@ public class GrouperLocalEntityJwtCheck {
   private static String inactiveReason(GrouperSession grouperSession, GrouperPassword grouperPassword,
       String memberId, long nowMillis) {
 
-    // ---- the credential itself must be a WS RS_2048 key for a local entity, bound to this member
+    // ---- the credential itself must be a WS public key (RSA or EC) for a local entity, bound to this member
     if (grouperPassword == null || memberId == null) {
       return "noCredential";
     }
@@ -86,8 +86,8 @@ public class GrouperLocalEntityJwtCheck {
     if (!GrouperPassword.Application.WS.name().equals(grouperPassword.getApplicationDb())) {
       return "applicationNotWs";
     }
-    if (grouperPassword.getEncryptionType() != GrouperPassword.EncryptionType.RS_2048) {
-      return "encryptionTypeNotRs2048";
+    if (grouperPassword.getEncryptionType() == null || !grouperPassword.getEncryptionType().isPublicKey()) {
+      return "encryptionTypeNotPublicKey";
     }
     if (!ENTITY_TYPE_LOCAL_ENTITY.equals(grouperPassword.getEntityType())) {
       return "entityTypeNotLocalEntity";

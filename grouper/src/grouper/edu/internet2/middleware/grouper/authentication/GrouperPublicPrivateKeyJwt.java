@@ -207,7 +207,8 @@ public class GrouperPublicPrivateKeyJwt {
         return null;
       }
 
-      boolean verified = grouperPassword.verify(decodedJwt);
+      // checks the alg header against the allow-list and the stored key type, then the signature
+      boolean verified = grouperPassword.verify(decodedJwt, debugMap);
 
       debugMap.put("verified", verified);
 

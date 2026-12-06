@@ -32,6 +32,7 @@ import edu.internet2.middleware.grouper.StemFinder;
 import edu.internet2.middleware.grouper.SubjectFinder;
 import edu.internet2.middleware.grouper.authentication.GrouperPassword;
 import edu.internet2.middleware.grouper.authentication.GrouperPasswordSave;
+import edu.internet2.middleware.grouper.authentication.GrouperSelfServiceJwtKeys;
 import edu.internet2.middleware.grouper.exception.GroupDeleteException;
 import edu.internet2.middleware.grouper.exception.GrouperSessionException;
 import edu.internet2.middleware.grouper.exception.GrouperValidationException;
@@ -1394,12 +1395,22 @@ public class UiV2LocalEntity {
         }
       });
       
-      String[] publicPrivateKey = GrouperUtil.generateRsaKeypair(2048);
-      
+      // key type from the dropdown, blank means grouper.selfService.jwt.defaultKeyType
+      GrouperPassword.EncryptionType keyType = GrouperSelfServiceJwtKeys.parseKeyType(
+          request.getParameter("localEntityWsJwtKeyType"));
+      if (keyType == null) {
+        guiResponseJs.addAction(GuiScreenAction.newValidationMessage(GuiMessageType.error,
+            "#keyTypeId",
+            TextContainer.retrieveFromRequest().getText().get("localEntityWsJwtKeyTypeInvalid")));
+        return;
+      }
+
+      String[] publicPrivateKey = GrouperSelfServiceJwtKeys.generateKeypair(keyType);
+
       new GrouperPasswordSave()
         .assignAllowedFromCidrs(allowedFromCidrs)
         .assignApplication(GrouperPassword.Application.WS)
-        .assignEncryptionType(GrouperPassword.EncryptionType.RS_2048)
+        .assignEncryptionType(keyType)
         .assignEntityType("localEntity")
         .assignExpiresAt(expiresAtLong)
         .assignMemberIdWhoSetPassword(memberIdWhoSetPassword)
@@ -1541,8 +1552,10 @@ public class UiV2LocalEntity {
       
       if (grouperPassword != null) {
        
-        String[] publicPrivateKey = GrouperUtil.generateRsaKeypair(2048);
-        
+        // same family as the current key (so client code keeps working), RSA moved up to the default size
+        String[] publicPrivateKey = GrouperSelfServiceJwtKeys.generateKeypair(
+            GrouperSelfServiceJwtKeys.replacementKeyType(grouperPassword.getEncryptionType()));
+
         new GrouperPasswordSave()
           .assignPublicKey(publicPrivateKey[0])
           .assignSaveMode(SaveMode.UPDATE)
@@ -1550,7 +1563,13 @@ public class UiV2LocalEntity {
           .assignReplaceAllSettings(false)
           .assignUuid(grouperPassword.getId())
           .save();
-        
+
+        // read it again so the page shows the new key type
+        GrouperPassword grouperPasswordAfterSave = GrouperDAOFactory.getFactory().getGrouperPassword().findById(grouperPassword.getId(), false);
+        if (grouperPasswordAfterSave != null) {
+          grouperPassword = grouperPasswordAfterSave;
+        }
+
         grouperRequestContainer.getGrouperPasswordContainer().setPrivateKey(publicPrivateKey[1]);
         GuiGrouperPassword guiGrouperPassword = GuiGrouperPassword.convertFromGrouperPassword(grouperPassword);
         grouperRequestContainer.getGrouperPasswordContainer().setGuiGrouperPassword(guiGrouperPassword);

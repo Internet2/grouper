@@ -17,6 +17,7 @@ public class AllGrouperAuthenticationTests {
     suite.addTestSuite(GrouperPasswordSaveWsJwtAuditTest.class);
     suite.addTestSuite(GrouperPublicPrivateKeyJwtDisabledEntityTest.class);
     suite.addTestSuite(GrouperPublicPrivateKeyJwtTest.class);
+    suite.addTestSuite(GrouperSelfServiceJwtKeysTest.class);
     suite.addTestSuite(GrouperTrustedJwtIssuerAudienceTest.class);
     suite.addTestSuite(GrouperTrustedJwtSubjectSourceClaimTest.class);
     suite.addTestSuite(GrouperTrustedJwtTest.class);

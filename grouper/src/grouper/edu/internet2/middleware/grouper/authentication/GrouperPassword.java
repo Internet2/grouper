@@ -12,12 +12,11 @@ import java.security.interfaces.RSAPublicKey;
 import java.security.spec.EncodedKeySpec;
 import java.security.spec.InvalidKeySpecException;
 import java.security.spec.X509EncodedKeySpec;
+import java.util.Map;
 
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.digest.DigestUtils;
 
-import com.auth0.jwt.algorithms.Algorithm;
-import com.auth0.jwt.exceptions.SignatureVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.interfaces.RSAKeyProvider;
 
@@ -511,15 +510,24 @@ public class GrouperPassword extends GrouperAPI implements Hib3GrouperVersioned,
   }
 
 
+  /**
+   * verify a self-service JWT against this public key.  The key type is read from the stored key,
+   * and the token alg header must be allowed and fit the key (see GrouperSelfServiceJwtKeys)
+   * @param decodedJwt token
+   * @return true if verified
+   */
   public boolean verify(DecodedJWT decodedJwt) {
-    
-    try {
-      Algorithm.RSA256(this).verify(decodedJwt);
-      return true;
-    } catch (SignatureVerificationException e) {
-      // not valid
-    }
-    return false;
+    return GrouperSelfServiceJwtKeys.verify(this, decodedJwt, null);
+  }
+
+  /**
+   * verify a self-service JWT against this public key
+   * @param decodedJwt token
+   * @param debugMap reasons are put here, can be null
+   * @return true if verified
+   */
+  public boolean verify(DecodedJWT decodedJwt, Map<String, Object> debugMap) {
+    return GrouperSelfServiceJwtKeys.verify(this, decodedJwt, debugMap);
   }
 
   @Override
@@ -561,9 +569,14 @@ public class GrouperPassword extends GrouperAPI implements Hib3GrouperVersioned,
 
 
 
+  /**
+   * how the_password is stored: a hashed password (SHA_256), or a public key for self-service WS JWT
+   * (RS_* and EC_*).  For public keys the name says the key family and size; it is set from the key
+   * when the key is saved.  Names fit in grouper_password.encryption_type varchar(20)
+   */
   public enum EncryptionType {
     
-    SHA_256 {
+    SHA_256(null, 0, null) {
 
       @Override
       public String generateHash(String input) {
@@ -572,7 +585,58 @@ public class GrouperPassword extends GrouperAPI implements Hib3GrouperVersioned,
       
     }, 
     
-    RS_2048 {
+    /** RSA 2048 bit public key (also legacy rows of any RSA size saved before sizes were checked) */
+    RS_2048("RSA", 2048, null) {
+
+      @Override
+      public String generateHash(String input) {
+        return null;
+      }
+      
+    },
+
+    /** RSA 3072 bit public key */
+    RS_3072("RSA", 3072, null) {
+
+      @Override
+      public String generateHash(String input) {
+        return null;
+      }
+      
+    },
+
+    /** RSA 4096 bit public key */
+    RS_4096("RSA", 4096, null) {
+
+      @Override
+      public String generateHash(String input) {
+        return null;
+      }
+      
+    },
+
+    /** EC public key on curve P-256 (ES256) */
+    EC_P256("EC", 256, "secp256r1") {
+
+      @Override
+      public String generateHash(String input) {
+        return null;
+      }
+      
+    },
+
+    /** EC public key on curve P-384 (ES384) */
+    EC_P384("EC", 384, "secp384r1") {
+
+      @Override
+      public String generateHash(String input) {
+        return null;
+      }
+      
+    },
+
+    /** EC public key on curve P-521 (ES512) */
+    EC_P521("EC", 521, "secp521r1") {
 
       @Override
       public String generateHash(String input) {
@@ -581,6 +645,54 @@ public class GrouperPassword extends GrouperAPI implements Hib3GrouperVersioned,
       
     };
     
+    /** RSA or EC for public keys, null for hashed passwords */
+    private final String keyFamily;
+
+    /** RSA modulus bits or EC curve field size bits, 0 for hashed passwords */
+    private final int keySize;
+
+    /** JCA curve name for EC keys */
+    private final String curveName;
+
+    /**
+     * @param keyFamily1 RSA or EC or null
+     * @param keySize1 bits
+     * @param curveName1 JCA curve name for EC
+     */
+    private EncryptionType(String keyFamily1, int keySize1, String curveName1) {
+      this.keyFamily = keyFamily1;
+      this.keySize = keySize1;
+      this.curveName = curveName1;
+    }
+
+    /**
+     * @return RSA or EC for public keys, null for hashed passwords
+     */
+    public String getKeyFamily() {
+      return this.keyFamily;
+    }
+
+    /**
+     * @return RSA modulus bits or EC curve field size bits, 0 for hashed passwords
+     */
+    public int getKeySize() {
+      return this.keySize;
+    }
+
+    /**
+     * @return JCA curve name for EC keys, else null
+     */
+    public String getCurveName() {
+      return this.curveName;
+    }
+
+    /**
+     * @return true if the_password holds a public key (self-service WS JWT)
+     */
+    public boolean isPublicKey() {
+      return this.keyFamily != null;
+    }
+
     public abstract String generateHash(String input);
   }
   

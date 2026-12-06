@@ -15,6 +15,7 @@ import edu.internet2.middleware.grouper.Member;
 import edu.internet2.middleware.grouper.MemberFinder;
 import edu.internet2.middleware.grouper.authentication.GrouperPassword;
 import edu.internet2.middleware.grouper.authentication.GrouperPasswordRecentlyUsed;
+import edu.internet2.middleware.grouper.authentication.GrouperSelfServiceJwtKeys;
 import edu.internet2.middleware.grouper.exception.GrouperSessionException;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiMember;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiObjectBase;
@@ -163,6 +164,19 @@ public class GuiGrouperPassword {
     
     return "Authorization: Bearer jwtUser_"+base64EncodedMemberId+"_jwt";
   }
-  
+
+  /**
+   * @return enum name of the key type, e.g. RS_2048, for the externalized label
+   */
+  public String getKeyType() {
+    return this.getGrouperPassword().getEncryptionType() == null ? null : this.getGrouperPassword().getEncryptionType().name();
+  }
+
+  /**
+   * @return allowed JWT signing algorithms that fit this key, comma separated
+   */
+  public String getAllowedAlgorithms() {
+    return GrouperSelfServiceJwtKeys.allowedAlgorithmsForKeyType(this.getGrouperPassword().getEncryptionType());
+  }
 
 }

@@ -236,7 +236,7 @@ public class GrouperPasswordSave {
    * @return true if public key row
    */
   private static boolean isPublicKeyRow(GrouperPassword grouperPassword) {
-    return grouperPassword != null && (grouperPassword.getEncryptionType() == EncryptionType.RS_2048
+    return grouperPassword != null && ((grouperPassword.getEncryptionType() != null && grouperPassword.getEncryptionType().isPublicKey())
         || StringUtils.equals("localEntity", grouperPassword.getEntityType()));
   }
 
@@ -636,7 +636,24 @@ public class GrouperPasswordSave {
             if (StringUtils.isBlank(publicKey) && replaceAllSettings) {
               throw new RuntimeException("publicKey is required when replacing all settings");
             }
-            
+
+            // the stored type comes from the key itself (RSA 2048/3072/4096, EC P-256/384/521).  An
+            // assigned type only has to be the same family, so callers that assign RS_2048 for any RSA
+            // key keep working.  An unchanged key is not checked again (rows saved before sizes were
+            // checked keep working when other settings are edited)
+            EncryptionType encryptionTypeOfKeyTemp = null;
+            if (grouperPassword != null && StringUtils.equals(publicKey, grouperPassword.getThePassword())) {
+              encryptionTypeOfKeyTemp = grouperPassword.getEncryptionType();
+            } else if (!StringUtils.isBlank(publicKey)) {
+              encryptionTypeOfKeyTemp = GrouperSelfServiceJwtKeys.encryptionTypeForKey(GrouperSelfServiceJwtKeys.parsePublicKey(publicKey));
+            }
+            final EncryptionType encryptionTypeOfKey = encryptionTypeOfKeyTemp;
+            if (encryptionTypeOfKey != null && encryptionType != null
+                && !StringUtils.equals(encryptionType.getKeyFamily(), encryptionTypeOfKey.getKeyFamily())) {
+              throw new RuntimeException("encryptionType " + encryptionType + " does not match the public key type "
+                  + encryptionTypeOfKey);
+            }
+
             if (saveMode == SaveMode.UPDATE && grouperPassword == null) {
               throw new RuntimeException("Updating grouperPassword settings but they do not exist!");
             }
@@ -677,14 +694,14 @@ public class GrouperPasswordSave {
                 throw new RuntimeException("application is required");
               }
               
-              if (null != encryptionType && encryptionType != EncryptionType.RS_2048) {
-                throw new RuntimeException("encryptionType has to be RS_2048 or blank for public keys");
+              if (null != encryptionType && !encryptionType.isPublicKey()) {
+                throw new RuntimeException("encryptionType has to be a public key type (RS_* or EC_*) or blank for public keys");
               }
-              
+
               grouperPassword = new GrouperPassword();
               grouperPassword.setApplication(application);
               grouperPassword.setUsername(username);
-              grouperPassword.setEncryptionType(GrouperPassword.EncryptionType.RS_2048);
+              grouperPassword.setEncryptionType(encryptionTypeOfKey);
               grouperPassword.setMemberId(memberId);
               grouperPassword.setEntityType("localEntity");
               grouperPassword.setThePassword(publicKey);
@@ -764,6 +781,8 @@ public class GrouperPasswordSave {
                     saveResultType = SaveResultType.UPDATE;
                   }
                   grouperPassword.setThePassword(publicKey);
+                  // a replacement key can be a different type (e.g. RSA 2048 to RSA 3072)
+                  grouperPassword.setEncryptionType(encryptionTypeOfKey);
                   grouperPassword.setMemberIdWhoSetPassword(memberIdWhoSetPassword);
                   auditInfo[0] = "Updated (new public key)";
                 }
