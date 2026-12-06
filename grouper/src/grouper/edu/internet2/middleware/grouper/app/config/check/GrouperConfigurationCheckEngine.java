@@ -13,6 +13,7 @@ import edu.internet2.middleware.grouper.app.config.check.esb.EsbXmppListenerRemo
 import edu.internet2.middleware.grouper.app.config.check.membershipRequire.MembershipRequireConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.morphString.MorphStringEncryptionConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.oauth.OAuthRedirectUriMisspelledConfigurationCheck;
+import edu.internet2.middleware.grouper.app.config.check.oauth.OAuthSigningKeyRotationConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingAllowedGroupMissingConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingHostnameVerificationOffConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingTrustAllCertificatesConfigurationCheck;
@@ -92,6 +93,9 @@ public class GrouperConfigurationCheckEngine {
 
     // OAuth (grouper.properties): misspelled redirect URI allowlist keys still in a config file
     checks.add(new OAuthRedirectUriMisspelledConfigurationCheck());
+
+    // OAuth (grouper.properties, grouper-loader.properties): signing key rotation turned off while keys exist
+    checks.add(new OAuthSigningKeyRotationConfigurationCheck());
 
     // morphString.properties: weak or example secret, original encryption format
     checks.add(new MorphStringEncryptionConfigurationCheck());

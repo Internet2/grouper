@@ -13,6 +13,7 @@ public class AllGrouperAuthenticationTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.authentication");
     //$JUnit-BEGIN$
     suite.addTestSuite(AuthenticationTest.class);
+    suite.addTestSuite(GrouperOAuthSigningKeyRotateTest.class);
     suite.addTestSuite(GrouperPasswordSaveWsJwtAuditTest.class);
     suite.addTestSuite(GrouperPublicPrivateKeyJwtDisabledEntityTest.class);
     suite.addTestSuite(GrouperPublicPrivateKeyJwtTest.class);

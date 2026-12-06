@@ -27,6 +27,7 @@ import edu.internet2.middleware.grouper.app.config.check.esb.EsbHttpListenerAuth
 import edu.internet2.middleware.grouper.app.config.check.esb.EsbXmppListenerRemovedConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingAllowedGroupMissingConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.oauth.OAuthRedirectUriMisspelledConfigurationCheck;
+import edu.internet2.middleware.grouper.app.config.check.oauth.OAuthSigningKeyRotationConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingHostnameVerificationOffConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingTrustAllCertificatesConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.provisioning.GoogleDirectoryUserScopeConfigurationCheck;
@@ -612,6 +613,31 @@ public class GrouperConfigurationCheckAreasTest extends GrouperTest {
 
     override(GrouperConfig.retrieveConfig(), correct, "^https://app\\.example\\.edu/.*$");
     assertNoResults(resultsForProperty(new OAuthRedirectUriMisspelledConfigurationCheck().checkConfiguration(), correct));
+  }
+
+  /**
+   * GRP-7652: with a signing key in config, turning rotation off (period 0 or daemon cron blank) is a
+   * warning on that key; rotation on is no finding
+   */
+  public void testOAuthSigningKeyRotation() {
+    // a signing key exists, so OAuth access tokens are in use
+    override(GrouperConfig.retrieveConfig(), "grouper.oauth.signingKey.configReviewTestKid.publicKey", "abc123");
+
+    override(GrouperConfig.retrieveConfig(), OAuthSigningKeyRotationConfigurationCheck.ROTATE_EVERY_DAYS_KEY, "0");
+    assertOneResultOfSeverity(resultsForProperty(new OAuthSigningKeyRotationConfigurationCheck().checkConfiguration(),
+        OAuthSigningKeyRotationConfigurationCheck.ROTATE_EVERY_DAYS_KEY), ConfigurationCheckSeverity.WARNING);
+
+    override(GrouperConfig.retrieveConfig(), OAuthSigningKeyRotationConfigurationCheck.ROTATE_EVERY_DAYS_KEY, "7");
+    assertNoResults(resultsForProperty(new OAuthSigningKeyRotationConfigurationCheck().checkConfiguration(),
+        OAuthSigningKeyRotationConfigurationCheck.ROTATE_EVERY_DAYS_KEY));
+
+    override(GrouperLoaderConfig.retrieveConfig(), OAuthSigningKeyRotationConfigurationCheck.DAEMON_CRON_KEY, "");
+    assertOneResultOfSeverity(resultsForProperty(new OAuthSigningKeyRotationConfigurationCheck().checkConfiguration(),
+        OAuthSigningKeyRotationConfigurationCheck.DAEMON_CRON_KEY), ConfigurationCheckSeverity.WARNING);
+
+    override(GrouperLoaderConfig.retrieveConfig(), OAuthSigningKeyRotationConfigurationCheck.DAEMON_CRON_KEY, "0 37 3 * * ?");
+    assertNoResults(resultsForProperty(new OAuthSigningKeyRotationConfigurationCheck().checkConfiguration(),
+        OAuthSigningKeyRotationConfigurationCheck.DAEMON_CRON_KEY));
   }
 
   // ---------------------------------------------------------------------------------------------
