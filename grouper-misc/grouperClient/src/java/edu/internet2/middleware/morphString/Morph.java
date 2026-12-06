@@ -20,6 +20,9 @@
  */
 package edu.internet2.middleware.morphString;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 
 /**
@@ -37,6 +40,21 @@ public class Morph {
    * 
    */
   public static final String ENCRYPT_KEY = "encrypt.key";
+
+  /**
+   * previous secrets are encrypt.previousKey.0 through encrypt.previousKey.9
+   */
+  public static final String PREVIOUS_KEY_PREFIX = "encrypt.previousKey.";
+
+  /**
+   * how many encrypt.previousKey.N settings are read
+   */
+  public static final int PREVIOUS_KEY_MAX = 10;
+
+  /**
+   * format to write, 1 (original) or 2 (AES-256-GCM)
+   */
+  public static final String WRITE_VERSION = "encrypt.writeVersion";
 
   /**
    * @param in
@@ -98,6 +116,17 @@ public class Morph {
     if (in.length() == 0) {
       return false;
     }
+    // format 2 has its own strict shape, and the GCM tag means a successful decrypt is reliable
+    if (in.startsWith(Crypto.FORMAT_2_PREFIX)) {
+      if (!Crypto.isFormat2(in)) {
+        return false;
+      }
+      try {
+        return !GrouperClientUtils.isBlank(decrypt(in));
+      } catch (RuntimeException re) {
+        return false;
+      }
+    }
     // real ciphertext is non-chunked Base64: only the Base64 alphabet plus
     // optional trailing '=' padding, and a length that is a multiple of 4.
     // Anything containing a space, comma, parenthesis, etc. (e.g. a SQL query)
@@ -127,7 +156,12 @@ public class Morph {
     //lets see if encrypted
     try {
       return decrypt(newIn);
-    } catch (Exception e) {
+    } catch (RuntimeException re) {
+      // a format 2 value which does not decrypt (wrong key, or the value was changed) is an error.
+      // Do not hand the encrypted text on as if it were the password
+      if (Crypto.isFormat2(newIn)) {
+        throw re;
+      }
       //swallow
     }
     
@@ -144,10 +178,66 @@ public class Morph {
     if (testMorphKey != null && !"".equals(testMorphKey.trim())) {
       return testMorphKey;
     }
-    String decryptKey = MorphStringConfig.retrieveConfig().propertyValueString(ENCRYPT_KEY);
+    return secret() + "w";
+  }
+
+  /**
+   * @return the configured encrypt.key secret (read from the file if it is a file name), without what
+   * {@link #key()} adds to it
+   */
+  public static String secret() {
+    if (testMorphKey != null && !"".equals(testMorphKey.trim())) {
+      return testMorphKey;
+    }
+    return retrieveSecret(ENCRYPT_KEY, true);
+  }
+
+  /**
+   * @return the keys for encrypt.previousKey.N, which are only used to decrypt values from before
+   * encrypt.key was changed.  Same form as {@link #key()}
+   */
+  public static List<String> previousKeys() {
+    List<String> previousKeys = new ArrayList<String>();
+    if (testMorphKey != null && !"".equals(testMorphKey.trim())) {
+      return previousKeys;
+    }
+    for (int i = 0; i < PREVIOUS_KEY_MAX; i++) {
+      String previousSecret = retrieveSecret(PREVIOUS_KEY_PREFIX + i, false);
+      if (!GrouperClientUtils.isBlank(previousSecret)) {
+        previousKeys.add(previousSecret + "w");
+      }
+    }
+    return previousKeys;
+  }
+
+  /**
+   * @return encrypt.writeVersion from morphString.properties, 1 if it cannot be read
+   */
+  public static int writeVersion() {
+    MorphStringConfig morphStringConfig = null;
+    try {
+      morphStringConfig = MorphStringConfig.retrieveConfig();
+    } catch (RuntimeException re) {
+      // no morphString config (e.g. some grouperClient installs), keep writing the original format
+      return 1;
+    }
+    return morphStringConfig.propertyValueInt(WRITE_VERSION, 1);
+  }
+
+  /**
+   * read a secret from morphString.properties, from the file if the value is a file name
+   * @param configKey
+   * @param required
+   * @return the secret, or null if not required and not set
+   */
+  private static String retrieveSecret(String configKey, boolean required) {
+    String decryptKey = MorphStringConfig.retrieveConfig().propertyValueString(configKey);
     
     if (GrouperClientUtils.isBlank(decryptKey)) {
-      throw new RuntimeException("You must have a decrypt key in the morphString.properties file under " + ENCRYPT_KEY);
+      if (!required) {
+        return null;
+      }
+      throw new RuntimeException("You must have a decrypt key in the morphString.properties file under " + configKey);
     }
     
     String fileNamePossibly = decryptKey;
@@ -159,11 +249,14 @@ public class Morph {
     }
 
     if (GrouperClientUtils.isBlank(decryptKey)) {
+      if (!required) {
+        return null;
+      }
       throw new RuntimeException("You must have a decrypt key in the morphString.properties file under " 
-          + ENCRYPT_KEY + " and if using external file, must have a key in the file: '" + fileNamePossibly + "'");
+          + configKey + " and if using external file, must have a key in the file: '" + fileNamePossibly + "'");
     }
 
-    return decryptKey + "w";
+    return decryptKey;
   }
 
   /**

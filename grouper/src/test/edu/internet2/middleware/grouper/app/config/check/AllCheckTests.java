@@ -31,6 +31,7 @@ public class AllCheckTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(GrouperConfigurationCheckAreasTest.class);
     suite.addTestSuite(GrouperConfigurationCheckTest.class);
+    suite.addTestSuite(MorphStringEncryptionConfigurationCheckTest.class);
     //$JUnit-END$
     return suite;
   }

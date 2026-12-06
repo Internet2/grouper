@@ -11,6 +11,7 @@ import edu.internet2.middleware.grouper.app.config.check.data.ObjectIdNotAllowed
 import edu.internet2.middleware.grouper.app.config.check.esb.EsbHttpListenerAuthFileConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.esb.EsbXmppListenerRemovedConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.membershipRequire.MembershipRequireConfigurationCheck;
+import edu.internet2.middleware.grouper.app.config.check.morphString.MorphStringEncryptionConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.oauth.OAuthRedirectUriMisspelledConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingAllowedGroupMissingConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.messaging.MessagingHostnameVerificationOffConfigurationCheck;
@@ -91,6 +92,9 @@ public class GrouperConfigurationCheckEngine {
 
     // OAuth (grouper.properties): misspelled redirect URI allowlist keys still in a config file
     checks.add(new OAuthRedirectUriMisspelledConfigurationCheck());
+
+    // morphString.properties: weak or example secret, original encryption format
+    checks.add(new MorphStringEncryptionConfigurationCheck());
 
     return checks;
   }

@@ -3,12 +3,17 @@
  */
 package edu.internet2.middleware.grouper.j2ee;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.StringTokenizer;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
@@ -167,10 +172,52 @@ public class Authentication {
   }
   
   /**
-   * system enum, user, and encrypted password
+   * system enum, user, and HMAC of the password (see {@link #passwordCacheKey(String)})
    */
   private static Map<GrouperPassword.Application, ExpirableCache<MultiKey, Boolean>> authenticationCache = 
       new HashMap<GrouperPassword.Application, ExpirableCache<MultiKey, Boolean>>();
+
+  /**
+   * random key for this JVM, for the HMAC of the password in the authentication cache key
+   */
+  private static final byte[] passwordCacheKeyHmacKey = new byte[32];
+
+  static {
+    new SecureRandom().nextBytes(passwordCacheKeyHmacKey);
+  }
+
+  /**
+   * the password part of the authentication cache key.  This used to be Morph.encrypt(password), which
+   * only works while Morph writes the same output for the same input (format 1)
+   * @param password
+   * @return HMAC-SHA256 of the password with a random key for this JVM, base64
+   */
+  private static String passwordCacheKey(String password) {
+    try {
+      Mac mac = Mac.getInstance("HmacSHA256");
+      mac.init(new SecretKeySpec(passwordCacheKeyHmacKey, "HmacSHA256"));
+      return Base64.getEncoder().encodeToString(mac.doFinal(password.getBytes(StandardCharsets.UTF_8)));
+    } catch (Exception e) {
+      throw new RuntimeException("Error computing authentication cache key", e);
+    }
+  }
+
+  /**
+   * @param generatedHash hash of the salt and the password which was sent
+   * @param storedEncryptedHash the_password from grouper_password, encrypted with Morph
+   * @return true if the stored hash decrypts to the generated hash.  Decrypts and compares rather than
+   * encrypting and comparing the ciphertext, since Morph format 2 encrypts the same value differently each time
+   */
+  private static boolean storedHashMatches(String generatedHash, String storedEncryptedHash) {
+    String storedHash = null;
+    try {
+      storedHash = Morph.decrypt(storedEncryptedHash);
+    } catch (RuntimeException re) {
+      LOG.error("Cannot decrypt the stored password hash", re);
+      return false;
+    }
+    return MessageDigest.isEqual(storedHash.getBytes(StandardCharsets.UTF_8), generatedHash.getBytes(StandardCharsets.UTF_8));
+  }
 
   /**
    * 
@@ -243,7 +290,7 @@ public class Authentication {
             
             if (authenticationCache != null) {
               
-              cacheKey = new MultiKey(application, user, Morph.encrypt(password));
+              cacheKey = new MultiKey(application, user, passwordCacheKey(password));
               Boolean result = authenticationCache.get(cacheKey);
               if (result != null && result) {
                 
@@ -290,13 +337,11 @@ public class Authentication {
             if (grouperPassword != null) {
               String generatedHash = grouperPassword.getEncryptionType().generateHash(grouperPassword.getTheSalt()+password);
               
-              String encryptedPassword = Morph.encrypt(generatedHash);
-                  
               if (StringUtils.isBlank(grouperPassword.getThePassword())) {
                 return false;
               }
               
-              correctPassword = StringUtils.equals(encryptedPassword, grouperPassword.getThePassword());
+              correctPassword = storedHashMatches(generatedHash, grouperPassword.getThePassword());
               
               // the right password is still refused (same result as a wrong password, recorded as a failed
               // attempt) when the row is expired or the request is not from one of its allowed networks,
