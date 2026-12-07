@@ -48,6 +48,7 @@ import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningSett
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningConfiguration;
 import edu.internet2.middleware.grouper.attr.AttributeDefName;
 import edu.internet2.middleware.grouper.attr.finder.AttributeDefNameFinder;
+import edu.internet2.middleware.grouper.authentication.GrouperOAuthSigningKeyRotate;
 import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderLogic;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.hibernate.HibUtils;
@@ -241,6 +242,18 @@ public class GrouperDaemonDeleteOldRecords extends OtherJobBase {
         LOG.error("Error in deleteOldDeletedPointInTime", e);
         GrouperLoaderLogger.addLogEntry(LOG_LABEL, "errorInDeletedPointInTimeDelete", ExceptionUtils.getStackTrace(e));
         jobMessage.append("\nError in deleteOldDeletedPointInTime: " +ExceptionUtils.getStackTrace(e)  + "\n");
+        error = true;
+      }
+
+      GrouperDaemonUtils.stopProcessingIfJobPaused();
+
+      // GRP-7652: history of OAuth signing key material (each key rotation adds several rows)
+      try {
+        deleteOldOAuthSigningKeyHistory(jobMessage, hib3GrouploaderLog);
+      } catch (Exception e) {
+        LOG.error("Error in deleteOldOAuthSigningKeyHistory", e);
+        GrouperLoaderLogger.addLogEntry(LOG_LABEL, "errorInOAuthSigningKeyHistoryDelete", ExceptionUtils.getStackTrace(e));
+        jobMessage.append("\nError in deleteOldOAuthSigningKeyHistory: " +ExceptionUtils.getStackTrace(e)  + "\n");
         error = true;
       }
 
@@ -1361,6 +1374,59 @@ public class GrouperDaemonDeleteOldRecords extends OtherJobBase {
 
     }
     return everythingOk;
+  }
+
+  /**
+   * GRP-7652: delete point in time config rows and config audit entries of OAuth signing key material
+   * (private key, public key and activation time of each key) which are older than
+   * loader.retain.db.oauth_signing_key_history.days (default 60, -1 keeps them forever).  The rotation
+   * daemon adds several of these each time it creates or removes a key.  Rows of keys still in config are
+   * active and are never deleted, and the history of the other signing key settings is kept.  The SQL is
+   * in GrouperOAuthSigningKeyRotate, which knows which config keys are key material.  Public for tests
+   * @param jobMessage may be null
+   * @param hib3GrouploaderLog may be null
+   * @return point in time rows plus audit entries deleted, or -1 if configured to keep them forever
+   */
+  public static int deleteOldOAuthSigningKeyHistory(StringBuilder jobMessage,
+      Hib3GrouperLoaderLog hib3GrouploaderLog) {
+
+    boolean loggerInitted = GrouperLoaderLogger.initializeThreadLocalMap(LOG_LABEL);
+
+    try {
+      int daysToKeep = GrouperLoaderConfig.retrieveConfig()
+          .propertyValueInt("loader.retain.db.oauth_signing_key_history.days", 60);
+
+      GrouperLoaderLogger.addLogEntry(LOG_LABEL, "deleteOldOAuthSigningKeyHistoryDays", daysToKeep);
+
+      // any negative number keeps the history (a negative cutoff would be in the future and delete all of it)
+      if (daysToKeep < 0) {
+        if (jobMessage != null) {
+          jobMessage.append("Configured to not delete old OAuth signing key history.\n");
+        }
+        return -1;
+      }
+
+      long cutoffMillis = System.currentTimeMillis() - daysToKeep * 24L * 60L * 60L * 1000L;
+
+      int pitRows = GrouperOAuthSigningKeyRotate.deletePitConfigHistory(cutoffMillis);
+      int auditEntries = GrouperOAuthSigningKeyRotate.deleteAuditHistory(cutoffMillis);
+
+      if (hib3GrouploaderLog != null) {
+        hib3GrouploaderLog.addDeleteCount(pitRows + auditEntries);
+      }
+      GrouperLoaderLogger.addLogEntry(LOG_LABEL, "deleteOldOAuthSigningKeyHistoryPitCount", pitRows);
+      GrouperLoaderLogger.addLogEntry(LOG_LABEL, "deleteOldOAuthSigningKeyHistoryAuditCount", auditEntries);
+
+      if (jobMessage != null) {
+        jobMessage.append("Deleted " + pitRows + " point in time config rows and " + auditEntries
+            + " audit entries of OAuth signing key material older than " + daysToKeep + " days.\n");
+      }
+      return pitRows + auditEntries;
+    } finally {
+      if (loggerInitted) {
+        GrouperLoaderLogger.doTheLogging(LOG_LABEL);
+      }
+    }
   }
 
   /**

@@ -44,9 +44,11 @@ import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
  *   has loaded it (and could publish it) before any token names it.</li>
  * <li>remove a key once a newer key has been signing for longer than the access token lifetime
  *   (grouper.oauth.accessToken.expirationSeconds) plus an hour, since every token it signed has expired.</li>
- * <li>delete point in time config rows and config audit entries of signing keys which are older than
- *   grouper.oauth.signingKey.historyRetentionDays.</li>
  * </ul>
+ * Old history of key material (point in time config rows and config audit entries) is deleted by the
+ * clean logs daemon (otherJob.cleanLogs) with {@link #deletePitConfigHistory(long)} and
+ * {@link #deleteAuditHistory(long)}, see loader.retain.db.oauth_signing_key_history.days in
+ * grouper-loader.properties, so all retention lives in one daemon.
  * Nothing is stored about the daemon's own runs: each key's state comes from its activation time, so a
  * missed run just catches up on the next one.
  *
@@ -97,9 +99,6 @@ public class GrouperOAuthSigningKeyRotate {
   /** remove every key except the new one right away; requires activateImmediately */
   private boolean removeOldKeysImmediately = false;
 
-  /** delete old point in time config rows and audit entries of signing keys */
-  private boolean cleanupHistory = true;
-
   /** current time, can be set for tests */
   private Long nowMillis = null;
 
@@ -137,17 +136,6 @@ public class GrouperOAuthSigningKeyRotate {
   }
 
   /**
-   * delete point in time config rows and config audit entries of signing keys older than
-   * grouper.oauth.signingKey.historyRetentionDays (default true)
-   * @param theCleanupHistory
-   * @return this for chaining
-   */
-  public GrouperOAuthSigningKeyRotate assignCleanupHistory(boolean theCleanupHistory) {
-    this.cleanupHistory = theCleanupHistory;
-    return this;
-  }
-
-  /**
    * for tests: the time to treat as now
    * @param theNowMillis
    * @return this for chaining
@@ -172,13 +160,6 @@ public class GrouperOAuthSigningKeyRotate {
   }
 
   /**
-   * @return grouper.oauth.signingKey.historyRetentionDays, 0 or less means do not delete history
-   */
-  static int historyRetentionDays() {
-    return GrouperConfig.retrieveConfig().propertyValueInt("grouper.oauth.signingKey.historyRetentionDays", 60);
-  }
-
-  /**
    * @return the access token lifetime in millis, same config and default as when tokens are signed
    */
   static long tokenLifetimeMillis() {
@@ -186,7 +167,7 @@ public class GrouperOAuthSigningKeyRotate {
   }
 
   /**
-   * rotate (if due or forced), remove retired keys, and clean up history.  Runs as root.
+   * rotate (if due or forced) and remove retired keys.  Runs as root.
    * @return what was done
    */
   public GrouperOAuthSigningKeyRotateResult execute() {
@@ -249,16 +230,6 @@ public class GrouperOAuthSigningKeyRotate {
       GrouperOAuthSigningKey.deleteKey(key);
       result.getRemovedKids().add(key.label());
       LOG.info("Removed OAuth signing key " + key.label());
-    }
-
-    // ---- history of key material older than the retention
-    if (this.cleanupHistory) {
-      int retentionDays = historyRetentionDays();
-      if (retentionDays > 0) {
-        long cutoffMillis = now - retentionDays * 24L * 60L * 60L * 1000L;
-        result.setPitConfigRowsDeleted(deletePitConfigHistory(cutoffMillis));
-        result.setAuditEntriesDeleted(deleteAuditHistory(cutoffMillis));
-      }
     }
 
     // ---- this JVM uses the new keys right away; others pick them up from the config change notification
@@ -342,11 +313,12 @@ public class GrouperOAuthSigningKeyRotate {
    * delete inactive point in time config rows of signing key material from before the cutoff.  Rows of
    * keys still in config are active and are kept.  A config delete leaves two inactive rows: the row it
    * ended (end time set) and a marker row for the delete itself, which has no end time and carries the
-   * deleted value as its previous value.  Both go, the marker by its start time.
+   * deleted value as its previous value.  Both go, the marker by its start time.  Called by the clean
+   * logs daemon (GrouperDaemonDeleteOldRecords), which is in another package, so this is public.
    * @param cutoffMillis
    * @return rows deleted
    */
-  static int deletePitConfigHistory(long cutoffMillis) {
+  public static int deletePitConfigHistory(long cutoffMillis) {
     // point in time start and end times are in micros
     long cutoffMicros = cutoffMillis * 1000L;
     return new GcDbAccess().sql("delete from grouper_pit_config where config_file_name = ? and active = 'F' "
@@ -363,11 +335,12 @@ public class GrouperOAuthSigningKeyRotate {
 
   /**
    * delete config add / update / delete audit entries of signing key material created before the
-   * cutoff.  The private key value is already masked in these, but each rotation adds several.
+   * cutoff.  The private key value is already masked in these, but each rotation adds several.  Called
+   * by the clean logs daemon (GrouperDaemonDeleteOldRecords).
    * @param cutoffMillis
    * @return entries deleted
    */
-  static int deleteAuditHistory(long cutoffMillis) {
+  public static int deleteAuditHistory(long cutoffMillis) {
     int deleted = 0;
     AuditTypeBuiltin[] auditTypeBuiltins = new AuditTypeBuiltin[] {
         AuditTypeBuiltin.CONFIGURATION_ADD, AuditTypeBuiltin.CONFIGURATION_UPDATE, AuditTypeBuiltin.CONFIGURATION_DELETE};

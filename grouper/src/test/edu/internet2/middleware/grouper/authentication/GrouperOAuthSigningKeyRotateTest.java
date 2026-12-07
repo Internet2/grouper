@@ -20,6 +20,8 @@ import java.util.Set;
 import com.auth0.jwt.JWT;
 
 import edu.internet2.middleware.grouper.GrouperSession;
+import edu.internet2.middleware.grouper.app.loader.GrouperDaemonDeleteOldRecords;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
 import edu.internet2.middleware.grouper.audit.AuditTypeBuiltin;
 import edu.internet2.middleware.grouper.authentication.GrouperOAuthSigningKey.SigningKey;
 import edu.internet2.middleware.grouper.authentication.GrouperOAuthSigningKey.SigningKeySet;
@@ -281,19 +283,20 @@ public class GrouperOAuthSigningKeyRotateTest extends GrouperTest {
   }
 
   /**
-   * old point in time config rows and audit entries of key material are deleted; those of other
-   * signing key settings, and recent ones, are kept
+   * the clean logs daemon (otherJob.cleanLogs) deletes old point in time config rows and audit entries of
+   * key material; those of other signing key settings, and recent ones, are kept.  -1 keeps everything
    */
   public void testHistoryCleanup() {
     String materialKey = GrouperOAuthSigningKey.CONFIG_PREFIX + "testHistoryKid.publicKey";
-    String settingKey = "grouper.oauth.signingKey.historyRetentionDays";
+    String settingKey = "grouper.oauth.signingKey.publishDelayHours";
+    String retentionKey = "loader.retain.db.oauth_signing_key_history.days";
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
       // each add and delete writes a point in time row (ended by the delete) and audit entries
       GrouperOAuthSigningKey.saveConfigValue(materialKey, "abc");
       GrouperOAuthSigningKey.deleteConfigValue(materialKey);
-      GrouperOAuthSigningKey.saveConfigValue(settingKey, "60");
+      GrouperOAuthSigningKey.saveConfigValue(settingKey, "24");
       GrouperOAuthSigningKey.deleteConfigValue(settingKey);
     } finally {
       GrouperSession.stopQuietly(grouperSession);
@@ -301,11 +304,9 @@ public class GrouperOAuthSigningKeyRotateTest extends GrouperTest {
     reloadKeys();
 
     long now = System.currentTimeMillis();
-    long cutoff = now - 60 * DAY_MILLIS;
 
-    // nothing is old yet
-    GrouperOAuthSigningKeyRotate.deletePitConfigHistory(cutoff);
-    GrouperOAuthSigningKeyRotate.deleteAuditHistory(cutoff);
+    // nothing is old yet (default retention, 60 days)
+    GrouperDaemonDeleteOldRecords.deleteOldOAuthSigningKeyHistory(null, null);
     assertTrue(pitCount(materialKey) > 0);
 
     // age both keys' history past the cutoff by shifting every time back 61 days.  Shift, not set: the
@@ -324,11 +325,24 @@ public class GrouperOAuthSigningKeyRotateTest extends GrouperTest {
     new GcDbAccess().sql("update grouper_audit_entry set created_on = ? where " + keyField + " in (?, ?)")
       .addBindVar(old).addBindVar(materialKey).addBindVar(settingKey).executeSql();
     int settingAuditsBefore = auditCount(keyField, settingKey);
+    int materialPitBefore = pitCount(materialKey);
 
-    int pitDeleted = GrouperOAuthSigningKeyRotate.deletePitConfigHistory(cutoff);
-    GrouperOAuthSigningKeyRotate.deleteAuditHistory(cutoff);
+    // -1 keeps the history even though it is old
+    GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put(retentionKey, "-1");
+    try {
+      StringBuilder jobMessage = new StringBuilder();
+      assertEquals(-1, GrouperDaemonDeleteOldRecords.deleteOldOAuthSigningKeyHistory(jobMessage, null));
+      assertTrue(jobMessage.toString(), jobMessage.toString().contains("not delete old OAuth signing key history"));
+      assertEquals(materialPitBefore, pitCount(materialKey));
+    } finally {
+      GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().remove(retentionKey);
+    }
 
-    assertTrue(pitDeleted > 0);
+    StringBuilder jobMessage = new StringBuilder();
+    int deleted = GrouperDaemonDeleteOldRecords.deleteOldOAuthSigningKeyHistory(jobMessage, null);
+
+    assertTrue(jobMessage.toString(), deleted > 0);
+    assertTrue(jobMessage.toString(), jobMessage.toString().contains("OAuth signing key material older than 60 days"));
     assertEquals(0, pitCount(materialKey));
     assertEquals(0, auditCount(keyField, materialKey));
     assertTrue("setting history is kept", pitCount(settingKey) > 0);

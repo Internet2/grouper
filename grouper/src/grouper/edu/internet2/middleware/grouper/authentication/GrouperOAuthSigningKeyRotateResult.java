@@ -39,12 +39,6 @@ public class GrouperOAuthSigningKeyRotateResult {
   /** kid of the key which signs after this run ("legacy" for the key with no kid), or null if none */
   private String signingKid;
 
-  /** point in time config rows deleted by the history cleanup */
-  private int pitConfigRowsDeleted;
-
-  /** config audit entries deleted by the history cleanup */
-  private int auditEntriesDeleted;
-
   /**
    * @return kid of the key created by this run, or null if none was created
    */
@@ -109,34 +103,6 @@ public class GrouperOAuthSigningKeyRotateResult {
   }
 
   /**
-   * @return point in time config rows deleted by the history cleanup
-   */
-  public int getPitConfigRowsDeleted() {
-    return this.pitConfigRowsDeleted;
-  }
-
-  /**
-   * @param pitConfigRowsDeleted1
-   */
-  public void setPitConfigRowsDeleted(int pitConfigRowsDeleted1) {
-    this.pitConfigRowsDeleted = pitConfigRowsDeleted1;
-  }
-
-  /**
-   * @return config audit entries deleted by the history cleanup
-   */
-  public int getAuditEntriesDeleted() {
-    return this.auditEntriesDeleted;
-  }
-
-  /**
-   * @param auditEntriesDeleted1
-   */
-  public void setAuditEntriesDeleted(int auditEntriesDeleted1) {
-    this.auditEntriesDeleted = auditEntriesDeleted1;
-  }
-
-  /**
    * one line summary for GSH and the daemon log
    */
   @Override
@@ -149,9 +115,7 @@ public class GrouperOAuthSigningKeyRotateResult {
       result.append("No key created: ").append(this.notRotatedReason).append(". ");
     }
     result.append("Removed keys: ").append(this.removedKids.isEmpty() ? "none" : this.removedKids.toString()).append(". ");
-    result.append("Signing key: ").append(this.signingKid == null ? "none" : this.signingKid).append(". ");
-    result.append("History deleted: ").append(this.pitConfigRowsDeleted).append(" point in time config rows, ")
-      .append(this.auditEntriesDeleted).append(" audit entries.");
+    result.append("Signing key: ").append(this.signingKid == null ? "none" : this.signingKid).append(".");
     return result.toString();
   }
 }
