@@ -1063,6 +1063,21 @@ public abstract class GrouperProvisioner {
     
     GcGrouperSyncHeartbeat.endAndWaitForThread(this.gcGrouperSyncHeartbeat);
 
+    // let the target DAO release connections (e.g. external logout) now that the run is over.
+    // The base DAO disconnect() is a no-op; DAOs override it to do their cleanup.
+    // This is called on every run, including incrementals with nothing to process, so an override
+    // must do nothing if it never connected.
+    // The null check is for runs which failed before the DAO was created
+    if (this.grouperProvisioningTargetDaoAdapter != null) {
+      try {
+        this.grouperProvisioningTargetDaoAdapter.getWrappedDao().disconnect();
+      } catch (RuntimeException re) {
+        LOG.error(this.retrieveGrouperProvisioningLog().prefixLogLinesWithInstanceId(
+            "Error disconnecting target dao, " + GrouperClientUtils.getFullStackTrace(re)));
+        debugMap.put("disconnectException", GrouperClientUtils.getFullStackTrace(re));
+      }
+    }
+
     // job is done; clear the live progress labels so the final job_message does not show a stale
     // "inserting entities: N of N" / "retrieving..." line
     this.assignProgressLabelTarget(null);
