@@ -145,10 +145,6 @@ public class CCureProvisionerTest extends GrouperProvisioningBaseTest {
 
   /**
    * A freshly authenticated external system.
-   *
-   * <p>Deliberately NOT {@code CCureApiCommands.retrieveExternalSystem(configId)}: that caches the
-   * external system (and its session) in a static map keyed by configId, so a test that changes the
-   * config would keep talking to the previous session.  Tests build their own.
    */
   private CCureExternalSystem ccureExternalSystem() {
     return ccureExternalSystem(CCureProvisionerTestUtils.EXTERNAL_SYSTEM_CONFIG_ID);
