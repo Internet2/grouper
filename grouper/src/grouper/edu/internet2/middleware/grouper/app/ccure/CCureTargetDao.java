@@ -68,7 +68,7 @@ public class CCureTargetDao extends GrouperProvisionerTargetDaoBase {
    * logout of CCure when the provisioner run ends (called by GrouperProvisioner for full and incremental)
    */
   @Override
-  public void disconnect() {
+  public synchronized void disconnect() {
     if (this.ccureExternalSystem == null) {
       // never logged in during this run
       return;
@@ -83,7 +83,11 @@ public class CCureTargetDao extends GrouperProvisionerTargetDaoBase {
     }
   }
 
-public CCureExternalSystem retrieveCcureExternalSystem() {
+  /**
+   * Log in on first use and share that session for the rest of the run.  Synchronized since the provisioner
+   * calls the dao from parallel threads, and disconnect() can only log out the one session held here
+   */
+  public synchronized CCureExternalSystem retrieveCcureExternalSystem() {
     if (this.ccureExternalSystem == null) {
       CCureConfiguration ccureConfiguration = (CCureConfiguration) this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration();
       CCureExternalSystem externalSystem = new CCureExternalSystem();
