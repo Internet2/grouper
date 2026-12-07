@@ -42,6 +42,15 @@ public abstract class GrouperProvisionerTargetDaoBase {
     return null;
   }
 
+  /**
+   * called once at the end of every provisioner run (full or incremental, success or failure) so the
+   * dao can release resources, e.g. make an external logout call.  Default does nothing.  Implementations should be
+   * idempotent; exceptions are logged and do not fail the run.
+   * Called even if the run never connected to the target, so implementations must not connect just to disconnect.
+   */
+  public void disconnect() {
+  }
+
   private GrouperProvisionerDaoCapabilities grouperProvisionerDaoCapabilities = new GrouperProvisionerDaoCapabilities();
   
   
