@@ -12,14 +12,12 @@ import edu.internet2.middleware.grouper.app.ccure.CCureTargetDao.CCureMembership
 import edu.internet2.middleware.grouper.util.GrouperHttpClient;
 import edu.internet2.middleware.grouper.util.GrouperHttpThrottlingCallback;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
-import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,35 +29,6 @@ public class CCureApiCommands {
     private static final Log LOG = GrouperUtil.getLog(CCureApiCommands.class);
 
     private static int INFINITELOOP_MAX = 10000000;
-    private static Map<String, CCureExternalSystem> externalSystems = new HashMap<>();
-
-    public static CCureExternalSystem retrieveExternalSystem(String configId) {
-        if (externalSystems.containsKey(configId)) {
-            return externalSystems.get(configId);
-        } else {
-            CCureExternalSystem externalSystem = new CCureExternalSystem();
-            externalSystem.setConfigId(configId);
-
-            Map<String, Object> debugMap = new LinkedHashMap<>();
-
-            debugMap.put("method", "retrieveExternalSystem");
-
-            try {
-                externalSystem.authenticate();
-                externalSystems.put(configId, externalSystem);
-                return externalSystem;
-            } catch (RuntimeException re) {
-                debugMap.put("exception", GrouperClientUtils.getFullStackTrace(re));
-                try {
-                    externalSystem.logout();
-                } catch (Exception e) {
-                    // no error, just be nice and clean up
-                    throw re;
-                }
-            }
-        }
-        return null;
-    }
 
     public static List<CCureGroup> retrieveGroups(CCureExternalSystem externalSystem) {
         Map<String, Object> debugMap = new LinkedHashMap<>();
