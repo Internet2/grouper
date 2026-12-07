@@ -20,6 +20,8 @@ import edu.internet2.middleware.grouper.StemFinder;
 import edu.internet2.middleware.grouper.SubjectFinder;
 import edu.internet2.middleware.grouper.audit.AuditEntry;
 import edu.internet2.middleware.grouper.audit.AuditType;
+import edu.internet2.middleware.grouper.cfg.dbConfig.ConfigFileName;
+import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperConfigHibernate;
 import edu.internet2.middleware.grouper.changeLog.ChangeLogTempToEntity;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.hibernate.HibernateSession;
@@ -29,6 +31,8 @@ import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.pit.PITGroup;
 import edu.internet2.middleware.grouper.pit.PITMembership;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
+import edu.internet2.middleware.morphString.Morph;
 
 
 /**
@@ -588,5 +592,142 @@ public class GrouperDaemonDeleteOldRecordsTest extends GrouperTest {
     }
   }
 
-  
+  /**
+   * old point in time history of encrypted config settings: inactive rows are deleted and the previous
+   * value of the active row is masked once older than loader.retain.db.encrypted_config_history.days.
+   * Current values, recent history, and history of settings which are not encrypted are kept.  -1 keeps
+   * everything, and a second run changes nothing
+   */
+  public void testDeleteOldEncryptedConfigHistory() {
+
+    String changedKey = "testEncryptedConfigHistory.changed.pass";
+    String deletedKey = "testEncryptedConfigHistory.deleted.pass";
+    String plainKey = "testEncryptedConfigHistory.plain";
+    String retentionKey = "loader.retain.db.encrypted_config_history.days";
+    long dayMicros = 24L * 60L * 60L * 1000L * 1000L;
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    try {
+      // changed: an encrypted value replaced by another, so an ended row and an active row with a previous value
+      saveTestConfig(changedKey, "firstSecret", true);
+      saveTestConfig(changedKey, "secondSecret", true);
+      // deleted: an encrypted value which was removed, so only inactive rows
+      saveTestConfig(deletedKey, "goneSecret", true);
+      deleteTestConfig(deletedKey);
+      // plain: not encrypted, its history is never touched
+      saveTestConfig(plainKey, "a", false);
+      saveTestConfig(plainKey, "b", false);
+
+      String currentValue = pitValue(changedKey, "T", "config_value");
+      String previousValue = pitValue(changedKey, "T", "prev_config_value");
+      assertTrue(previousValue, Morph.isEncrypted(previousValue));
+
+      // nothing is old yet (default retention, 60 days)
+      GrouperDaemonDeleteOldRecords.deleteOldEncryptedConfigHistory(null, null);
+      assertEquals(1, pitCount(changedKey, "F"));
+      assertEquals(previousValue, pitValue(changedKey, "T", "prev_config_value"));
+      assertTrue(pitCount(deletedKey, "F") > 0);
+
+      // age every row of these keys 61 days.  Shift, not set: (start_time, source_id) is unique
+      new GcDbAccess().sql("update grouper_pit_config set start_time = start_time - ?, end_time = end_time - ? "
+          + "where config_key in (?, ?, ?)")
+        .addBindVar(61 * dayMicros).addBindVar(61 * dayMicros)
+        .addBindVar(changedKey).addBindVar(deletedKey).addBindVar(plainKey).executeSql();
+      int plainInactiveBefore = pitCount(plainKey, "F");
+      String plainPreviousBefore = pitValue(plainKey, "T", "prev_config_value");
+
+      // -1 keeps the history even though it is old
+      GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put(retentionKey, "-1");
+      try {
+        StringBuilder jobMessage = new StringBuilder();
+        assertEquals(-1, GrouperDaemonDeleteOldRecords.deleteOldEncryptedConfigHistory(jobMessage, null));
+        assertTrue(jobMessage.toString(), jobMessage.toString().contains("not delete old encrypted config history"));
+        assertEquals(1, pitCount(changedKey, "F"));
+        assertEquals(previousValue, pitValue(changedKey, "T", "prev_config_value"));
+      } finally {
+        GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().remove(retentionKey);
+      }
+
+      StringBuilder jobMessage = new StringBuilder();
+      int changed = GrouperDaemonDeleteOldRecords.deleteOldEncryptedConfigHistory(jobMessage, null);
+      assertTrue(jobMessage.toString(), changed > 0);
+      assertTrue(jobMessage.toString(), jobMessage.toString().contains("older than 60 days"));
+
+      // old encrypted history is gone, the current value is untouched and the previous value is masked
+      assertEquals(0, pitCount(changedKey, "F"));
+      assertEquals(1, pitCount(changedKey, "T"));
+      assertEquals(currentValue, pitValue(changedKey, "T", "config_value"));
+      assertEquals(GrouperConfigHibernate.ESCAPED_PASSWORD, pitValue(changedKey, "T", "prev_config_value"));
+      assertEquals(0, pitCount(deletedKey, "F") + pitCount(deletedKey, "T"));
+
+      // history of a setting which is not encrypted is kept
+      assertEquals(plainInactiveBefore, pitCount(plainKey, "F"));
+      assertEquals(plainPreviousBefore, pitValue(plainKey, "T", "prev_config_value"));
+
+      // a second run finds nothing left to do
+      assertEquals(0, GrouperDaemonDeleteOldRecords.deleteOldEncryptedConfigHistory(null, null));
+
+    } finally {
+      deleteTestConfig(changedKey);
+      deleteTestConfig(plainKey);
+      new GcDbAccess().sql("delete from grouper_pit_config where config_key in (?, ?, ?)")
+        .addBindVar(changedKey).addBindVar(deletedKey).addBindVar(plainKey).executeSql();
+      GrouperSession.stopQuietly(grouperSession);
+    }
+  }
+
+  /**
+   * save a grouper.properties database config value the way the config editor does, encrypted if asked
+   * @param configKey
+   * @param value
+   * @param encrypted
+   */
+  private static void saveTestConfig(String configKey, String value, boolean encrypted) {
+    Set<GrouperConfigHibernate> existing = GrouperDAOFactory.getFactory().getConfig()
+        .findAll(ConfigFileName.GROUPER_PROPERTIES, null, configKey);
+    boolean addNew = GrouperUtil.length(existing) == 0;
+    GrouperConfigHibernate grouperConfigHibernate = addNew ? new GrouperConfigHibernate() : existing.iterator().next();
+    if (addNew) {
+      grouperConfigHibernate.setConfigFileHierarchyDb("INSTITUTION");
+      grouperConfigHibernate.setConfigFileNameDb(ConfigFileName.GROUPER_PROPERTIES.getConfigFileName());
+      grouperConfigHibernate.setConfigKey(configKey);
+    }
+    grouperConfigHibernate.setConfigEncrypted(encrypted);
+    grouperConfigHibernate.setValueToSave(encrypted ? Morph.encrypt(value) : value);
+    grouperConfigHibernate.saveOrUpdate(addNew);
+  }
+
+  /**
+   * delete a grouper.properties database config value if it is there
+   * @param configKey
+   */
+  private static void deleteTestConfig(String configKey) {
+    Set<GrouperConfigHibernate> existing = GrouperDAOFactory.getFactory().getConfig()
+        .findAll(ConfigFileName.GROUPER_PROPERTIES, null, configKey);
+    for (GrouperConfigHibernate grouperConfigHibernate : GrouperUtil.nonNull(existing)) {
+      grouperConfigHibernate.delete();
+    }
+  }
+
+  /**
+   * @param configKey
+   * @param active T or F
+   * @return point in time config rows of the key with that active flag
+   */
+  private static int pitCount(String configKey, String active) {
+    return new GcDbAccess().sql("select count(1) from grouper_pit_config where config_key = ? and active = ?")
+        .addBindVar(configKey).addBindVar(active).select(int.class);
+  }
+
+  /**
+   * @param configKey
+   * @param active T or F, there must be one row
+   * @param column config_value or prev_config_value (a fixed name, not user input)
+   * @return the column of the one point in time row of the key with that active flag
+   */
+  private static String pitValue(String configKey, String active, String column) {
+    return new GcDbAccess().sql("select " + column + " from grouper_pit_config where config_key = ? and active = ?")
+        .addBindVar(configKey).addBindVar(active).select(String.class);
+  }
+
 }

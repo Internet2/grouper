@@ -51,6 +51,7 @@ import edu.internet2.middleware.grouper.attr.finder.AttributeDefNameFinder;
 import edu.internet2.middleware.grouper.authentication.GrouperOAuthSigningKeyRotate;
 import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderLogic;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
+import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperConfigHibernate;
 import edu.internet2.middleware.grouper.hibernate.HibUtils;
 import edu.internet2.middleware.grouper.hibernate.HibernateSession;
 import edu.internet2.middleware.grouper.instrumentation.InstrumentationDataInstance;
@@ -254,6 +255,18 @@ public class GrouperDaemonDeleteOldRecords extends OtherJobBase {
         LOG.error("Error in deleteOldOAuthSigningKeyHistory", e);
         GrouperLoaderLogger.addLogEntry(LOG_LABEL, "errorInOAuthSigningKeyHistoryDelete", ExceptionUtils.getStackTrace(e));
         jobMessage.append("\nError in deleteOldOAuthSigningKeyHistory: " +ExceptionUtils.getStackTrace(e)  + "\n");
+        error = true;
+      }
+
+      GrouperDaemonUtils.stopProcessingIfJobPaused();
+
+      // old values of encrypted (password) config settings in point in time config history
+      try {
+        deleteOldEncryptedConfigHistory(jobMessage, hib3GrouploaderLog);
+      } catch (Exception e) {
+        LOG.error("Error in deleteOldEncryptedConfigHistory", e);
+        GrouperLoaderLogger.addLogEntry(LOG_LABEL, "errorInEncryptedConfigHistoryDelete", ExceptionUtils.getStackTrace(e));
+        jobMessage.append("\nError in deleteOldEncryptedConfigHistory: " +ExceptionUtils.getStackTrace(e)  + "\n");
         error = true;
       }
 
@@ -1422,6 +1435,79 @@ public class GrouperDaemonDeleteOldRecords extends OtherJobBase {
             + " audit entries of OAuth signing key material older than " + daysToKeep + " days.\n");
       }
       return pitRows + auditEntries;
+    } finally {
+      if (loggerInitted) {
+        GrouperLoaderLogger.doTheLogging(LOG_LABEL);
+      }
+    }
+  }
+
+  /**
+   * Old values of encrypted (password) config settings are kept in grouper_pit_config: in rows which are
+   * no longer active, and as the previous value of the active row.  The config history screen masks them,
+   * so they only matter as stored secrets nobody needs.  Once they are older than
+   * loader.retain.db.encrypted_config_history.days (default 60, -1 keeps them forever):
+   * <ul>
+   *   <li>inactive point in time rows of encrypted settings are deleted.  A config delete leaves a marker
+   *   row with no end time, which goes by its start time</li>
+   *   <li>the previous value of an active row whose value was set before the cutoff is replaced with the
+   *   masked placeholder (the screen shows the same thing), and the current value is not touched</li>
+   * </ul>
+   * Audit entries are kept: they record who changed what and when, and their values are already masked.
+   * Public for tests
+   * @param jobMessage may be null
+   * @param hib3GrouploaderLog may be null
+   * @return rows deleted plus rows masked, or -1 if configured to keep them forever
+   */
+  public static int deleteOldEncryptedConfigHistory(StringBuilder jobMessage,
+      Hib3GrouperLoaderLog hib3GrouploaderLog) {
+
+    boolean loggerInitted = GrouperLoaderLogger.initializeThreadLocalMap(LOG_LABEL);
+
+    try {
+      int daysToKeep = GrouperLoaderConfig.retrieveConfig()
+          .propertyValueInt("loader.retain.db.encrypted_config_history.days", 60);
+
+      GrouperLoaderLogger.addLogEntry(LOG_LABEL, "deleteOldEncryptedConfigHistoryDays", daysToKeep);
+
+      // any negative number keeps the history (a negative cutoff would be in the future and delete all of it)
+      if (daysToKeep < 0) {
+        if (jobMessage != null) {
+          jobMessage.append("Configured to not delete old encrypted config history.\n");
+        }
+        return -1;
+      }
+
+      // point in time start and end times are in micros
+      long cutoffMicros = (System.currentTimeMillis() - daysToKeep * 24L * 60L * 60L * 1000L) * 1000L;
+
+      int deleted = new GcDbAccess().sql("delete from grouper_pit_config where config_encrypted = 'T' and active = 'F' "
+          + "and ((end_time is not null and end_time < ?) or (end_time is null and start_time < ?))")
+        .addBindVar(cutoffMicros)
+        .addBindVar(cutoffMicros)
+        .executeSql();
+
+      // only rows which still hold a real previous value, so a second run changes nothing
+      int masked = new GcDbAccess().sql("update grouper_pit_config set prev_config_value = ?, prev_config_value_clob = null "
+          + "where config_encrypted = 'T' and active = 'T' and start_time < ? "
+          + "and (prev_config_value_clob is not null or (prev_config_value is not null and prev_config_value <> ?))")
+        .addBindVar(GrouperConfigHibernate.ESCAPED_PASSWORD)
+        .addBindVar(cutoffMicros)
+        .addBindVar(GrouperConfigHibernate.ESCAPED_PASSWORD)
+        .executeSql();
+
+      if (hib3GrouploaderLog != null) {
+        hib3GrouploaderLog.addDeleteCount(deleted);
+        hib3GrouploaderLog.addUpdateCount(masked);
+      }
+      GrouperLoaderLogger.addLogEntry(LOG_LABEL, "deleteOldEncryptedConfigHistoryDeleteCount", deleted);
+      GrouperLoaderLogger.addLogEntry(LOG_LABEL, "deleteOldEncryptedConfigHistoryMaskCount", masked);
+
+      if (jobMessage != null) {
+        jobMessage.append("Deleted " + deleted + " and masked the previous value of " + masked
+            + " point in time config rows of encrypted settings older than " + daysToKeep + " days.\n");
+      }
+      return deleted + masked;
     } finally {
       if (loggerInitted) {
         GrouperLoaderLogger.doTheLogging(LOG_LABEL);
