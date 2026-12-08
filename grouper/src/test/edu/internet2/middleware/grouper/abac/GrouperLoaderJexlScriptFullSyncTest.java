@@ -36,6 +36,8 @@ import edu.internet2.middleware.grouper.dataField.GrouperDataProviderDao;
 import edu.internet2.middleware.grouper.dataField.GrouperDataProviderFullSyncJob;
 import edu.internet2.middleware.grouper.dataField.GrouperDataRowAssign;
 import edu.internet2.middleware.grouper.dataField.GrouperDataRowAssignDao;
+import edu.internet2.middleware.grouper.dataField.GrouperDataFieldConfiguration;
+import edu.internet2.middleware.grouper.dataField.GrouperDataRowConfiguration;
 import edu.internet2.middleware.grouper.dataField.GrouperDataRowDao;
 import edu.internet2.middleware.grouper.dataField.GrouperDataRowFieldAssign;
 import edu.internet2.middleware.grouper.dataField.GrouperDataRowFieldAssignDao;
@@ -1057,6 +1059,91 @@ public class GrouperLoaderJexlScriptFullSyncTest extends GrouperTest {
     // rows still pointed at it.  It should succeed now.
     testGroupC.delete();
     assertNull(GroupFinder.findByName(grouperSession, "test:GroupC", false));
+  }
+
+  /**
+   * GRP-7660: same defect as GRP-7061 but for data rows and data fields.  After a scripted group that
+   * used a data row / data field is deleted, its grouper_sql_cache_dependency rows are left behind and
+   * the dependency views return depen_group_name null.  Deleting the data row / field used to fail with
+   * "referenced by: scripted group 'null'".  The row / field may still be blocked by other real
+   * references (data provider queries, data rows), so this only asserts on the scripted group part.
+   */
+  public void testDeleteDataRowAndFieldReferencedByDeletedScriptedGroup() {
+    GrouperAbacTestHelper.setupDataFields();
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    // scripted group that depends on the 'affiliation' data row and the 'org' data field
+    Group scriptedGroup = createScriptedGroup(grouperSession, "test:scriptedRowField",
+        "entity.hasRow('affiliation', 'affiliationCode==staff') || entity.hasAttribute('org', '123')");
+
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+    GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
+
+    // the dependencies from the scripted group to the row and field should exist
+    assertTrue(new GcDbAccess().sql("select owner_data_row_config_id from grouper_sql_dependency_row_v where depen_group_name = ?")
+        .addBindVar(scriptedGroup.getName()).selectList(String.class).contains("affiliation"));
+    assertTrue(new GcDbAccess().sql("select owner_data_field_config_id from grouper_sql_dependency_attr_v where depen_group_name = ?")
+        .addBindVar(scriptedGroup.getName()).selectList(String.class).contains("org"));
+
+    // while the scripted group exists, it must be named as a blocker of both deletes
+    String rowMessage = deleteDataRowMessage("affiliation");
+    assertNotNull("row delete should be blocked by the scripted group", rowMessage);
+    assertTrue(rowMessage, rowMessage.contains("scripted group '" + scriptedGroup.getName() + "'"));
+
+    String fieldMessage = deleteDataFieldMessage("org");
+    assertNotNull("field delete should be blocked by the scripted group", fieldMessage);
+    assertTrue(fieldMessage, fieldMessage.contains("scripted group '" + scriptedGroup.getName() + "'"));
+
+    // delete the scripted group - this leaves the dependency rows orphaned (dependent group gone)
+    scriptedGroup.delete();
+
+    // prove the orphan rows really exist, otherwise this test is not exercising the bug
+    int orphanRowDeps = new GcDbAccess().sql("select count(1) from grouper_sql_dependency_row_v where owner_data_row_config_id = ? and depen_group_name is null")
+        .addBindVar("affiliation").select(int.class);
+    int orphanFieldDeps = new GcDbAccess().sql("select count(1) from grouper_sql_dependency_attr_v where owner_data_field_config_id = ? and depen_group_name is null")
+        .addBindVar("org").select(int.class);
+    assertTrue("expected orphan row dependencies", orphanRowDeps > 0);
+    assertTrue("expected orphan field dependencies", orphanFieldDeps > 0);
+
+    // GRP-7660: the deleted scripted group must no longer block either delete
+    rowMessage = deleteDataRowMessage("affiliation");
+    assertTrue(rowMessage, rowMessage == null || !rowMessage.contains("scripted group"));
+
+    fieldMessage = deleteDataFieldMessage("org");
+    assertTrue(fieldMessage, fieldMessage == null || !fieldMessage.contains("scripted group"));
+  }
+
+  /**
+   * try to delete a data row config
+   * @param configId
+   * @return the referential integrity message if the delete was blocked, or null if it was deleted
+   */
+  private static String deleteDataRowMessage(String configId) {
+    GrouperDataRowConfiguration grouperDataRowConfiguration = new GrouperDataRowConfiguration();
+    grouperDataRowConfiguration.setConfigId(configId);
+    try {
+      grouperDataRowConfiguration.deleteConfig(false);
+      return null;
+    } catch (GrouperReferentialIntegrityException e) {
+      return e.getMessage();
+    }
+  }
+
+  /**
+   * try to delete a data field config
+   * @param configId
+   * @return the referential integrity message if the delete was blocked, or null if it was deleted
+   */
+  private static String deleteDataFieldMessage(String configId) {
+    GrouperDataFieldConfiguration grouperDataFieldConfiguration = new GrouperDataFieldConfiguration();
+    grouperDataFieldConfiguration.setConfigId(configId);
+    try {
+      grouperDataFieldConfiguration.deleteConfig(false);
+      return null;
+    } catch (GrouperReferentialIntegrityException e) {
+      return e.getMessage();
+    }
   }
 
   public void testJexlIncrementalDependencies() {

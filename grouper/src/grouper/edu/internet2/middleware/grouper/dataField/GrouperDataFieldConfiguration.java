@@ -168,7 +168,11 @@ public class GrouperDataFieldConfiguration extends GrouperConfigurationModuleBas
     }
 
     // check if this data field is used by any scripted groups (ABAC)
-    List<String> dependentGroupNames = new GcDbAccess().sql("select distinct depen_group_name from grouper_sql_dependency_attr_v where owner_data_field_config_id = ?").addBindVar(configId).selectList(String.class);
+    // GRP-7660: only block on dependencies whose dependent (scripted) group still exists (same as GRP-7061 for groups).
+    // The dependency view is built with outer joins, so when a scripted group is deleted but its
+    // grouper_sql_cache_dependency rows are not cleaned up, depen_group_name comes back null and
+    // the delete would be blocked by "scripted group 'null'".  Filter those dangling rows out.
+    List<String> dependentGroupNames = new GcDbAccess().sql("select distinct depen_group_name from grouper_sql_dependency_attr_v where owner_data_field_config_id = ? and depen_group_name is not null").addBindVar(configId).selectList(String.class);
     for (String groupName : GrouperUtil.nonNull(dependentGroupNames)) {
       referencingConfigs.add("scripted group '" + groupName + "'");
     }
