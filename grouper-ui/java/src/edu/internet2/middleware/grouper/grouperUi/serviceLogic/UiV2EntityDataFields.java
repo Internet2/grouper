@@ -2834,7 +2834,10 @@ public class UiV2EntityDataFields {
       if ("individuals".equals(fieldDataAssignableTo)) {
         guiField.setJexlSnippet("entity.hasAttribute('" + firstAlias + "')");
       } else if ("global".equals(fieldDataAssignableTo)) {
-        guiField.setJexlSnippet("grouperDataEngine.getFieldValue('" + firstAlias + "')");
+        // global fields are values assigned to the etc:abacGlobal group, read in scripts with
+        // globalAttributeValue('alias'), or globalAttributeValues('alias') (a list) for multi-valued fields
+        String globalFunction = dataFieldConfig.isFieldMultiValued() ? "globalAttributeValues" : "globalAttributeValue";
+        guiField.setJexlSnippet(globalFunction + "('" + firstAlias + "')");
       } else if ("groups".equals(fieldDataAssignableTo)) {
         guiField.setJexlSnippet("group.hasAttribute('" + firstAlias + "')");
       }
