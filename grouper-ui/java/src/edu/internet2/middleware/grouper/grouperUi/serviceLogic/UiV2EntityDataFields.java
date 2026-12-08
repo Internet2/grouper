@@ -28,6 +28,9 @@ import edu.internet2.middleware.grouper.dataField.GrouperDataEngine;
 import edu.internet2.middleware.grouper.dataField.GrouperDataFieldConfig;
 import edu.internet2.middleware.grouper.dataField.GrouperDataFieldConfiguration;
 import edu.internet2.middleware.grouper.dataField.GrouperDataFieldType;
+import edu.internet2.middleware.grouper.dataField.GrouperDataField;
+import edu.internet2.middleware.grouper.dataField.GrouperDataFieldDao;
+import edu.internet2.middleware.grouper.abac.GrouperAbac;
 import edu.internet2.middleware.grouper.dataField.GrouperDataProviderChangeLogQueryConfiguration;
 import edu.internet2.middleware.grouper.dataField.GrouperDataProviderConfiguration;
 import edu.internet2.middleware.grouper.dataField.GrouperDataProviderQueryConfiguration;
@@ -2838,6 +2841,8 @@ public class UiV2EntityDataFields {
         // globalAttributeValue('alias'), or globalAttributeValues('alias') (a list) for multi-valued fields
         String globalFunction = dataFieldConfig.isFieldMultiValued() ? "globalAttributeValues" : "globalAttributeValue";
         guiField.setJexlSnippet(globalFunction + "('" + firstAlias + "')");
+        // GRP-7662: show the current value(s) to users who can read the field
+        populateGlobalValues(guiField, dataFieldConfig);
       } else if ("groups".equals(fieldDataAssignableTo)) {
         guiField.setJexlSnippet("group.hasAttribute('" + firstAlias + "')");
       }
@@ -2906,7 +2911,69 @@ public class UiV2EntityDataFields {
   /**
    * Populate a GuiDataFieldRowDictionary from a GrouperDataFieldConfig.
    */
-  private GuiDataFieldRowDictionary populateGuiField(GrouperDataEngine grouperDataEngine, 
+  /**
+   * GRP-7662: populate the current value(s) of a global data field (a data field assigned to the
+   * etc:abacGlobal group) on the dictionary bean.  Only shown when the logged in user's privacy realm
+   * access for the field is read or update; view-only users just see the definition.  The values come
+   * from the same cached single query that ABAC scripts use (GrouperAbac), so this is cheap.  Values
+   * are read-only here since a data provider owns them.  Multi-valued fields are sorted and capped at
+   * grouper.abac.globalAttributeValuesDictionaryMax (default 20).
+   * @param guiField already populated by populateGuiField (privilege is set)
+   * @param dataFieldConfig
+   */
+  @SuppressWarnings("unchecked")
+  private void populateGlobalValues(GuiDataFieldRowDictionary guiField, GrouperDataFieldConfig dataFieldConfig) {
+
+    // only users who can read the value (not just view the definition)
+    String privilege = guiField.getPrivilege();
+    if (!StringUtils.equals(privilege, "read") && !StringUtils.equals(privilege, "update")) {
+      return;
+    }
+    guiField.setShowGlobalValues(true);
+
+    // the cached global values are keyed by data field internal id
+    GrouperDataField grouperDataField = GrouperDataFieldDao.selectByText(dataFieldConfig.getConfigId());
+    if (grouperDataField == null) {
+      return;
+    }
+    List<Object> rawValues = GrouperAbac.globalAttributeValueByDataFieldInternalId().get(grouperDataField.getInternalId());
+    if (GrouperUtil.length(rawValues) == 0) {
+      return;
+    }
+
+    // copy and sort so the shown values are stable across page loads.  Within one field the values are
+    // all Strings or all Longs, so natural ordering works (numeric for integer/timestamp/bool)
+    List<Object> sortedValues = new ArrayList<Object>(rawValues);
+    sortedValues.removeIf(value -> value == null);
+    try {
+      Collections.sort(sortedValues, (a, b) -> ((Comparable<Object>)a).compareTo(b));
+    } catch (RuntimeException re) {
+      // mixed types should not happen, but do not fail the dictionary over sort order
+    }
+
+    int max = GrouperConfig.retrieveConfig().propertyValueInt("grouper.abac.globalAttributeValuesDictionaryMax", 20);
+    if (max < 1) {
+      max = 20;
+    }
+
+    // convert to UI friendly strings (e.g. True/False for bool, date for timestamp)
+    GrouperDataFieldType grouperDataFieldType = dataFieldConfig.getFieldDataType();
+    List<String> displayValues = new ArrayList<String>();
+    for (Object value : sortedValues) {
+      if (displayValues.size() >= max) {
+        break;
+      }
+      Long valueInteger = value instanceof Long ? (Long)value : null;
+      String valueString = value instanceof String ? (String)value : null;
+      displayValues.add(grouperDataFieldType == null ? GrouperUtil.stringValue(value)
+          : grouperDataFieldType.convertToUiFriendlyString(valueInteger, valueString));
+    }
+
+    guiField.setGlobalValues(displayValues);
+    guiField.setGlobalValuesTotalCount(sortedValues.size());
+  }
+
+  private GuiDataFieldRowDictionary populateGuiField(GrouperDataEngine grouperDataEngine,
       GrouperDataFieldConfig dataFieldConfig, Subject loggedInSubject) {
     
     GuiDataFieldRowDictionary guiField = new GuiDataFieldRowDictionary();

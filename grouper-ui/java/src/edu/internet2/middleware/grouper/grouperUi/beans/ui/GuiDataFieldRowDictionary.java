@@ -43,7 +43,78 @@ public class GuiDataFieldRowDictionary {
   
   private String dataRowHowToGetAccess;
 
-  
+  /**
+   * GRP-7662: true if this is a global data field and the logged in user can read its value
+   * (privacy realm access read or update), so the dictionary shows the current value(s)
+   */
+  private boolean showGlobalValues;
+
+  /**
+   * GRP-7662: the current values of a global data field (assigned to etc:abacGlobal), UI friendly,
+   * sorted, and capped at grouper.abac.globalAttributeValuesDictionaryMax.  Not html escaped.
+   */
+  private java.util.List<String> globalValues = new java.util.ArrayList<String>();
+
+  /**
+   * GRP-7662: the total number of values of the global data field, which may be more than
+   * the number in globalValues if the list was capped
+   */
+  private int globalValuesTotalCount;
+
+  /**
+   * GRP-7662: true if this is a global data field and the logged in user can read its value
+   * @return true to show the values
+   */
+  public boolean isShowGlobalValues() {
+    return this.showGlobalValues;
+  }
+
+  /**
+   * @param showGlobalValues1
+   */
+  public void setShowGlobalValues(boolean showGlobalValues1) {
+    this.showGlobalValues = showGlobalValues1;
+  }
+
+  /**
+   * GRP-7662: the current (possibly capped) values of a global data field, not html escaped
+   * @return the values
+   */
+  public java.util.List<String> getGlobalValues() {
+    return this.globalValues;
+  }
+
+  /**
+   * @param globalValues1
+   */
+  public void setGlobalValues(java.util.List<String> globalValues1) {
+    this.globalValues = globalValues1;
+  }
+
+  /**
+   * GRP-7662: total number of values of the global data field
+   * @return the count
+   */
+  public int getGlobalValuesTotalCount() {
+    return this.globalValuesTotalCount;
+  }
+
+  /**
+   * @param globalValuesTotalCount1
+   */
+  public void setGlobalValuesTotalCount(int globalValuesTotalCount1) {
+    this.globalValuesTotalCount = globalValuesTotalCount1;
+  }
+
+  /**
+   * GRP-7662: how many values were left off because the list was capped
+   * @return the number of values not shown
+   */
+  public int getGlobalValuesNotShownCount() {
+    return Math.max(0, this.globalValuesTotalCount - (this.globalValues == null ? 0 : this.globalValues.size()));
+  }
+
+
   public String getDataFieldAliases() {
     return dataFieldAliases;
   }
