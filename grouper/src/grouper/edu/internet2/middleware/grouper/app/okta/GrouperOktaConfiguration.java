@@ -18,9 +18,32 @@ public class GrouperOktaConfiguration extends GrouperProvisioningConfiguration {
   }
   
 
+  /**
+   * if true, add fields=id to the skinny_users member retrieval so Okta returns only user ids.
+   * Okta has to enable this per tenant, so it is opt-in (default false)
+   */
+  private boolean skinnyUsersFieldsIdOnly = false;
+
+  /**
+   * if true, add fields=id to the skinny_users member retrieval so Okta returns only user ids
+   * @return true if only ids should be requested
+   */
+  public boolean isSkinnyUsersFieldsIdOnly() {
+    return this.skinnyUsersFieldsIdOnly;
+  }
+
+  /**
+   * if true, add fields=id to the skinny_users member retrieval so Okta returns only user ids
+   * @param skinnyUsersFieldsIdOnly
+   */
+  public void setSkinnyUsersFieldsIdOnly(boolean skinnyUsersFieldsIdOnly) {
+    this.skinnyUsersFieldsIdOnly = skinnyUsersFieldsIdOnly;
+  }
+
   @Override
   public void configureSpecificSettings() {
     this.oktaExternalSystemConfigId = this.retrieveConfigString("oktaExternalSystemConfigId", true);
+    this.skinnyUsersFieldsIdOnly = GrouperUtil.booleanValue(this.retrieveConfigBoolean("skinnyUsersFieldsIdOnly", false), false);
   }
   
   @Override

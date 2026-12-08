@@ -711,14 +711,25 @@ public class OktaMockServiceHandler extends MockServiceHandler {
 
     ArrayNode valueNode = GrouperUtil.jsonJacksonArrayNode();
 
+    // fields=id is an opt-in Okta feature: each member is just {"id": "..."} instead of the whole user.
+    // Note: the next link above intentionally does not carry fields=id, so the client has to re-add it
+    String fields = mockServiceRequest.getHttpServletRequest().getParameter("fields");
+    boolean idOnly = StringUtils.equals("id", fields);
+
     for (GrouperOktaUser grouperOktaUser : grouperOktaUsers) {
-      valueNode.add(toUserJson(grouperOktaUser));
+      if (idOnly) {
+        ObjectNode idNode = GrouperUtil.jsonJacksonNode();
+        GrouperUtil.jsonJacksonAssignString(idNode, "id", grouperOktaUser.getId());
+        valueNode.add(idNode);
+      } else {
+        valueNode.add(toUserJson(grouperOktaUser));
+      }
     }
 
     mockServiceResponse.setResponseCode(200);
     mockServiceResponse.setContentType("application/json");
     mockServiceResponse.setResponseBody(GrouperUtil.jsonJacksonToString(valueNode));
-    
+
   }
 
   /**

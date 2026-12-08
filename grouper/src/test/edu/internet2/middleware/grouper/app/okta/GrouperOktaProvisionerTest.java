@@ -456,6 +456,85 @@ public class GrouperOktaProvisionerTest extends GrouperProvisioningBaseTest {
   }
 
   /**
+   * addSkinnyUsersFieldsId adds fields=id once, with ? or &, and leaves it alone when present
+   */
+  public void testSkinnyUsersFieldsIdOnlyUrl() {
+    // first request: no query string yet
+    assertEquals("groups/abc/skinny_users?fields=id",
+        GrouperOktaApiCommands.addSkinnyUsersFieldsId("groups/abc/skinny_users"));
+    // pagination next link that dropped fields: re-add it with &
+    assertEquals("https://x.okta.com/api/v1/groups/abc/skinny_users?after=u1&limit=1000&fields=id",
+        GrouperOktaApiCommands.addSkinnyUsersFieldsId("https://x.okta.com/api/v1/groups/abc/skinny_users?after=u1&limit=1000"));
+    // next link that kept fields: leave it alone
+    assertEquals("https://x.okta.com/api/v1/groups/abc/skinny_users?after=u1&fields=id",
+        GrouperOktaApiCommands.addSkinnyUsersFieldsId("https://x.okta.com/api/v1/groups/abc/skinny_users?after=u1&fields=id"));
+  }
+
+  /**
+   * skinnyUsersFieldsIdOnly=true: the member retrieval adds fields=id so the (mock) Okta returns only
+   * {"id": ...} per member.  Full sync must still read the memberships correctly (no spurious adds) and
+   * still remove a membership that was removed in Grouper.
+   */
+  public void testFullSyncSkinnyUsersFieldsIdOnly() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    OktaProvisionerTestUtils.setupOktaExternalSystem();
+    OktaProvisionerTestUtils.configureOktaProvisioner(new OktaProvisionerTestConfigInput()
+        .addExtraConfig("skinnyUsersFieldsIdOnly", "true"));
+
+    GrouperStartup.startup();
+
+    if (startTomcat) {
+      CommandLineExec commandLineExec = tomcatStart();
+    }
+
+    String configId = "myOktaProvisioner";
+
+    // this creates the mock tables
+    GrouperOktaApiCommands.retrieveOktaGroups("myOkta", null, null);
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_okta_membership").executeSql();
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_okta_group").executeSql();
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_okta_user").executeSql();
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+    testGroup.addMember(SubjectTestHelper.SUBJ1, false);
+
+    assignOktaProvisioningToStem(configId, stem);
+
+    fullProvision(configId);
+
+    GcGrouperSync gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, configId);
+    String groupTargetId = gcGrouperSync.getGcGrouperSyncGroupDao().groupRetrieveByGroupId(testGroup.getId()).getGroupAttributeValueCache2();
+    assertNotNull(groupTargetId);
+
+    // id-only and full payloads give the same member ids
+    Set<String> idOnlyMembers = GrouperOktaApiCommands.retrieveOktaGroupMembers("myOkta", groupTargetId, true);
+    Set<String> fullMembers = GrouperOktaApiCommands.retrieveOktaGroupMembers("myOkta", groupTargetId, false);
+    assertEquals(2, idOnlyMembers.size());
+    assertEquals(fullMembers, idOnlyMembers);
+
+    // a second full sync reads memberships with fields=id: nothing should change
+    fullProvision(configId);
+    assertEquals(2, GrouperOktaApiCommands.retrieveOktaGroupMembers("myOkta", groupTargetId, true).size());
+
+    // remove one in Grouper, full sync removes it from the target
+    testGroup.deleteMember(SubjectTestHelper.SUBJ1, false);
+    fullProvision(configId);
+    assertEquals(1, GrouperOktaApiCommands.retrieveOktaGroupMembers("myOkta", groupTargetId, true).size());
+
+    Map<String, Object> debugMap = GrouperProvisioner.retrieveInternalLastProvisioner().getDebugMap();
+    assertNotNull("full sync should have iterated group members via skinny_users",
+        debugMap.get("oktaRetrieveMembershipsApiCall"));
+  }
+
+  /**
    * GRP-7052: when a user's target id changes (the target account is recreated out of band with a
    * new id), incremental must recalc and re-send ALL of that user's memberships to the recreated
    * target object rather than waiting for a full sync.

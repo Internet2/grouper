@@ -770,16 +770,45 @@ public class GrouperOktaApiCommands {
   
 
   /**
-   * return user ids in the group
+   * return user ids in the group (full skinny_users payload, no fields=id)
    * @param configId
    * @param groupId
    * @return user ids
    */
   public static Set<String> retrieveOktaGroupMembers(String configId, String groupId)  {
+    return retrieveOktaGroupMembers(configId, groupId, false);
+  }
+
+  /**
+   * add fields=id to a skinny_users url if it is not already there.  Used on the first request and
+   * on each pagination "next" link, since we cannot count on Okta carrying the param into the next link
+   * @param url url or url suffix
+   * @return the url with fields=id
+   */
+  static String addSkinnyUsersFieldsId(String url) {
+    if (url.matches("^.*[?&]fields=[^&]*.*$")) {
+      return url;
+    }
+    return url + (url.contains("?") ? "&" : "?") + "fields=id";
+  }
+
+  /**
+   * return user ids in the group
+   * @param configId
+   * @param groupId
+   * @param fieldsIdOnly if true, add fields=id so Okta only returns the user id of each member.  This
+   * is an Okta feature that must be enabled per tenant, so it is opt-in (provisioner config skinnyUsersFieldsIdOnly).
+   * Only the id is read from the response either way
+   * @return user ids
+   */
+  public static Set<String> retrieveOktaGroupMembers(String configId, String groupId, boolean fieldsIdOnly)  {
 
     Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
 
     debugMap.put("method", "retrieveOktaGroupMembers");
+    if (fieldsIdOnly) {
+      debugMap.put("fieldsIdOnly", true);
+    }
 
     long startTime = System.nanoTime();
 
@@ -805,7 +834,12 @@ public class GrouperOktaApiCommands {
         
         firstRequest = false;
         String urlSuffix = nextPageUrl != null ? nextPageUrl : urlSuffixConstant;
-        
+
+        // put fields=id on every page, not just the first, in case Okta's next link drops it
+        if (fieldsIdOnly) {
+          urlSuffix = addSkinnyUsersFieldsId(urlSuffix);
+        }
+
         JsonNode jsonNode = executeGetMethod(debugMap, "retrieveOktaGroupMembers", configId, urlSuffix);
         numberOfCalls++;
         if (jsonNode == null) {

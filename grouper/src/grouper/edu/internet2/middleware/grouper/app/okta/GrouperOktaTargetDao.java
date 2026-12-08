@@ -231,7 +231,8 @@ public class GrouperOktaTargetDao extends GrouperProvisionerTargetDaoBase {
               @Override
               public void processItem(GrouperOktaGroup grouperOktaGroup) {
                 Set<String> groupMemberIds = GrouperOktaApiCommands.retrieveOktaGroupMembers(
-                    oktaConfigurationFinal.getOktaExternalSystemConfigId(), grouperOktaGroup.getId());
+                    oktaConfigurationFinal.getOktaExternalSystemConfigId(), grouperOktaGroup.getId(),
+                    oktaConfigurationFinal.isSkinnyUsersFieldsIdOnly());
 
                 List<ProvisioningMembership> membershipsForGroup = new ArrayList<ProvisioningMembership>(groupMemberIds.size());
                 for (String groupMemberId : groupMemberIds) {
@@ -580,7 +581,8 @@ public class GrouperOktaTargetDao extends GrouperProvisionerTargetDaoBase {
         return new TargetDaoRetrieveMembershipsByGroupResponse(new ArrayList<ProvisioningMembership>());
       }
       
-      Set<String> groupMembers = GrouperOktaApiCommands.retrieveOktaGroupMembers(oktaConfiguration.getOktaExternalSystemConfigId(), targetGroupId);
+      Set<String> groupMembers = GrouperOktaApiCommands.retrieveOktaGroupMembers(oktaConfiguration.getOktaExternalSystemConfigId(), targetGroupId,
+          oktaConfiguration.isSkinnyUsersFieldsIdOnly());
       
       List<ProvisioningMembership> provisioningMemberships = new ArrayList<ProvisioningMembership>(); 
       
