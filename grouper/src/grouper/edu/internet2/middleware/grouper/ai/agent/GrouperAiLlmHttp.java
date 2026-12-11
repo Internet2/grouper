@@ -142,7 +142,7 @@ public class GrouperAiLlmHttp {
     }
 
     // the key goes in the header the external system is configured for: Authorization: Bearer for
-    // OpenAI, x-api-key with no prefix for Anthropic
+    // OpenAI and Bedrock, x-api-key with no prefix for Anthropic
     WsBearerTokenExternalSystem.attachAuthenticationToHttpClient(grouperHttpClient,
         externalSystemConfigId);
 
@@ -220,8 +220,8 @@ public class GrouperAiLlmHttp {
   }
 
   /** response headers the request id is read from, in order, when grouper.ai.agent.requestIdHeaders
-   * is blank: Anthropic's, OpenAI's, then a LiteLLM gateway's own call id */
-  static final String REQUEST_ID_HEADERS_DEFAULT = "request-id, x-request-id, x-litellm-call-id";
+   * is blank: Anthropic's, OpenAI's, a LiteLLM gateway's own call id, then Amazon Bedrock's */
+  static final String REQUEST_ID_HEADERS_DEFAULT = "request-id, x-request-id, x-litellm-call-id, x-amzn-requestid";
 
   /**
    * the response headers a request id is read from, first found wins:

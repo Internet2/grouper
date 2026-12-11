@@ -145,6 +145,20 @@ public class GrouperAiAnthropicClient implements GrouperAiLlmClient {
    * @return the body
    */
   static ObjectNode buildRequestBody(GrouperAiLlmRequest request, boolean serverSideFallback) {
+    return buildRequestBody(request, serverSideFallback, PROVIDER);
+  }
+
+  /**
+   * build the request body.  Amazon Bedrock takes the same body for Claude models, with a few
+   * changes made by {@link GrouperAiBedrockClient}
+   * @param request what to send
+   * @param serverSideFallback if the provider should rerun a declined request on a fallback model
+   * @param provider the provider name whose raw assistant output is replayed verbatim; others are
+   * rebuilt from their text and tool calls
+   * @return the body
+   */
+  static ObjectNode buildRequestBody(GrouperAiLlmRequest request, boolean serverSideFallback,
+      String provider) {
 
     ObjectNode body = objectMapper.createObjectNode();
     body.put("model", request.getModel());
@@ -193,7 +207,7 @@ public class GrouperAiAnthropicClient implements GrouperAiLlmClient {
       } else if (message.getRole() == GrouperAiAgentMessage.Role.assistant) {
 
         messageNode.put("role", "assistant");
-        messageNode.set("content", assistantContent(message));
+        messageNode.set("content", assistantContent(message, provider));
 
       } else {
 
@@ -219,11 +233,12 @@ public class GrouperAiAnthropicClient implements GrouperAiLlmClient {
    * the content of an assistant turn: the model's own output verbatim if it came from this
    * provider, otherwise rebuilt from the text and tool calls
    * @param message the assistant turn
+   * @param provider the provider name whose raw output is replayed verbatim
    * @return the content blocks
    */
-  private static ArrayNode assistantContent(GrouperAiAgentMessage message) {
+  private static ArrayNode assistantContent(GrouperAiAgentMessage message, String provider) {
 
-    if (StringUtils.equals(PROVIDER, message.getRawProvider())
+    if (StringUtils.equals(provider, message.getRawProvider())
         && !StringUtils.isBlank(message.getRawJson())) {
       JsonNode raw = readJson(message.getRawJson());
       // a response can come back with no content, e.g. on a refusal, and an assistant turn with no
@@ -265,6 +280,17 @@ public class GrouperAiAnthropicClient implements GrouperAiLlmClient {
    * @return the response
    */
   static GrouperAiLlmResponse parseResponse(String responseBody) {
+    return parseResponse(responseBody, PROVIDER);
+  }
+
+  /**
+   * read the response body
+   * @param responseBody the JSON the provider sent back
+   * @param provider the provider name recorded on the assistant turn, so its raw output is only
+   * replayed to the provider which produced it
+   * @return the response
+   */
+  static GrouperAiLlmResponse parseResponse(String responseBody, String provider) {
 
     JsonNode root = readJson(responseBody);
 
@@ -312,7 +338,7 @@ public class GrouperAiAnthropicClient implements GrouperAiLlmClient {
     }
 
     GrouperAiAgentMessage assistantMessage = GrouperAiAgentMessage.assistant(
-        text.length() == 0 ? null : text.toString(), toolCalls, content.toString(), PROVIDER);
+        text.length() == 0 ? null : text.toString(), toolCalls, content.toString(), provider);
 
     GrouperAiLlmResponse response = new GrouperAiLlmResponse(assistantMessage, stopReason);
 
@@ -334,6 +360,15 @@ public class GrouperAiAnthropicClient implements GrouperAiLlmClient {
    * @see GrouperAiLlmClient#stripReasoningForEditedHistory(String)
    */
   public String stripReasoningForEditedHistory(String rawJson) {
+    return stripThinkingBlocks(rawJson);
+  }
+
+  /**
+   * drop thinking and redacted thinking blocks.  text, tool calls and anything else stay
+   * @param rawJson the content blocks of an assistant turn
+   * @return the content to replay, or null to rebuild the turn from its text and tool calls
+   */
+  static String stripThinkingBlocks(String rawJson) {
 
     if (StringUtils.isBlank(rawJson)) {
       return rawJson;

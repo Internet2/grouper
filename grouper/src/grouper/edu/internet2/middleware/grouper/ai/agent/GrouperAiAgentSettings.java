@@ -28,7 +28,7 @@ public class GrouperAiAgentSettings {
   /** if the agent is on */
   private boolean enabled = false;
 
-  /** anthropic or openai */
+  /** anthropic, openai or bedrock */
   private String provider = GrouperAiAnthropicClient.PROVIDER;
 
   /** the bearer token external system with the endpoint and key */
@@ -338,8 +338,12 @@ public class GrouperAiAgentSettings {
       return new GrouperAiOpenAiClient(this.externalSystemConfigId, this.openAiIncludeReasoningContent,
           this.httpTimeoutMillis);
     }
+    if (StringUtils.equals(GrouperAiBedrockClient.PROVIDER, this.provider)) {
+      return new GrouperAiBedrockClient(this.externalSystemConfigId, this.httpTimeoutMillis);
+    }
     throw new RuntimeException("grouper.ai.agent.provider must be '" + GrouperAiAnthropicClient.PROVIDER
-        + "' or '" + GrouperAiOpenAiClient.PROVIDER + "': '" + this.provider + "'");
+        + "', '" + GrouperAiOpenAiClient.PROVIDER + "' or '" + GrouperAiBedrockClient.PROVIDER + "': '"
+        + this.provider + "'");
   }
 
   /**
@@ -357,14 +361,14 @@ public class GrouperAiAgentSettings {
   }
 
   /**
-   * @return anthropic or openai
+   * @return anthropic, openai or bedrock
    */
   public String getProvider() {
     return this.provider;
   }
 
   /**
-   * @param provider1 anthropic or openai
+   * @param provider1 anthropic, openai or bedrock
    */
   public void setProvider(String provider1) {
     this.provider = provider1;

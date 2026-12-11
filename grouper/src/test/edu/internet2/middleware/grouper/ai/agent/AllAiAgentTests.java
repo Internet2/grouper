@@ -33,6 +33,7 @@ public class AllAiAgentTests {
     suite.addTestSuite(GrouperAiAgentTest.class);
     suite.addTestSuite(GrouperAiAgentToolCompactionTest.class);
     suite.addTestSuite(GrouperAiAnthropicClientTest.class);
+    suite.addTestSuite(GrouperAiBedrockClientTest.class);
     suite.addTestSuite(GrouperAiOpenAiClientTest.class);
     suite.addTestSuite(GrouperToolConfirmationSummariesTest.class);
     suite.addTestSuite(GrouperToolExecutorPageSizeTest.class);
