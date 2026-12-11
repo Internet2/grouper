@@ -261,7 +261,9 @@ public class WsSubject implements Comparable<WsSubject> {
        Subject subject = null;
        try {
          String subjectId = pitMember.getSubjectId();
-         subject = SubjectFinder.findById(subjectId, true);
+         // look up in the member's own source: by id alone, the same id in two sources throws
+         // SubjectNotUniqueException, which is not caught here and fails the whole request
+         subject = SubjectFinder.findByIdAndSource(subjectId, pitMember.getSubjectSourceId(), true);
        } catch (SubjectNotFoundException snfe) {
          // I guess just ignore if not found, fields will be null
          if (snfe.getCause() instanceof SubjectNotUniqueException) {
@@ -271,6 +273,10 @@ public class WsSubject implements Comparable<WsSubject> {
          } else {
            this.assignResultCode(WsSubjectResultCode.UNRESOLVABLE);
          }
+         return;
+       } catch (SourceUnavailableException sue) {
+         // the member's source was removed since (thrown directly, not wrapped): return the other rows
+         this.assignResultCode(WsSubjectResultCode.SOURCE_UNAVAILABLE);
          return;
        }
        this.assignSubjectData(subject, subjectAttributeNames);

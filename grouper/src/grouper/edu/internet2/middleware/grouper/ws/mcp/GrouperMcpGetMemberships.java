@@ -16,6 +16,8 @@
 package edu.internet2.middleware.grouper.ws.mcp;
 
 import java.sql.Timestamp;
+import java.util.HashMap;
+import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
@@ -34,10 +36,12 @@ import edu.internet2.middleware.grouper.ws.coresoap.WsGroupLookup;
 import edu.internet2.middleware.grouper.ws.coresoap.WsMembership;
 import edu.internet2.middleware.grouper.ws.coresoap.WsGetMembershipsResults;
 import edu.internet2.middleware.grouper.ws.coresoap.WsStemLookup;
+import edu.internet2.middleware.grouper.ws.coresoap.WsSubject;
 import edu.internet2.middleware.grouper.ws.coresoap.WsSubjectLookup;
 import edu.internet2.middleware.grouper.ws.member.WsMemberFilter;
 import edu.internet2.middleware.grouper.ws.query.StemScope;
 import edu.internet2.middleware.grouper.ws.util.GrouperServiceUtils;
+import edu.internet2.middleware.grouperClient.collections.MultiKey;
 
 /**
  * MCP tool handler for retrieving memberships from Grouper.
@@ -66,6 +70,8 @@ public class GrouperMcpGetMemberships {
         + "start date (startTime), end date (endTime), membership type, and list name. "
         + "Can query by group names, subjectIdOrIdentifiers, stem names, and/or attribute "
         + "definition names. Supports point-in-time queries for historical membership data. "
+        + "Can also return the subject name and subject attributes on each membership "
+        + "(includeSubjectDetail, subjectAttributeNames). "
         + "Use this tool when you need membership dates or detailed membership/privilege information.");
 
     ObjectNode inputSchema = objectMapper.createObjectNode();
@@ -231,6 +237,8 @@ public class GrouperMcpGetMemberships {
     pageNumberProp.put("default", 1);
     properties.set("pageNumber", pageNumberProp);
 
+    GrouperMcpSubjectUtils.addSubjectAttributeProperties(properties);
+
     inputSchema.set("properties", properties);
 
     // no required fields - user can query by groups, subjects, or both
@@ -338,6 +346,8 @@ public class GrouperMcpGetMemberships {
         ? arguments.get("pageSize").asInt() : 50;
     Integer pageNumber = arguments != null && arguments.has("pageNumber")
         ? arguments.get("pageNumber").asInt() : 1;
+    boolean includeSubjectDetail = GrouperMcpSubjectUtils.parseIncludeSubjectDetail(arguments);
+    String[] subjectAttributeNames = GrouperMcpSubjectUtils.parseSubjectAttributeNames(arguments);
 
     // need at least one query parameter
     if (wsGroupLookups == null && wsSubjectLookups == null
@@ -376,6 +386,12 @@ public class GrouperMcpGetMemberships {
         wsStemLookup.setStemName(scope);
       }
 
+      // getMemberships passes the attribute names straight through (the other WS methods add the
+      // configured default and detail attributes themselves), so work out the list here, only if asked
+      boolean returnSubjectData = includeSubjectDetail || subjectAttributeNames != null;
+      String[] subjectAttributeNamesToRetrieve = returnSubjectData
+          ? GrouperServiceUtils.calculateSubjectAttributes(subjectAttributeNames, includeSubjectDetail) : null;
+
       // delegate to the WS service logic
       WsGetMembershipsResults wsResults = GrouperServiceLogic.getMemberships(
           GrouperVersion.currentVersion(),
@@ -384,8 +400,8 @@ public class GrouperMcpGetMemberships {
           wsMemberFilter,
           null,   // actAsSubjectLookup - uses REMOTE_USER
           field,
-          false,  // includeSubjectDetail
-          null,   // subjectAttributeNames
+          includeSubjectDetail,
+          subjectAttributeNamesToRetrieve,
           false,  // includeGroupDetail
           null,   // params
           sourceIds,
@@ -433,6 +449,17 @@ public class GrouperMcpGetMemberships {
       WsMembership[] memberships = wsResults.getWsMemberships();
       ArrayNode membershipsArray = objectMapper.createArrayNode();
 
+      // the WS returns each subject once (wsSubjects), index them by source id and subject id so
+      // each membership can carry its subject's name and attributes
+      Map<MultiKey, WsSubject> sourceIdSubjectIdToWsSubject = new HashMap<MultiKey, WsSubject>();
+      if (returnSubjectData && wsResults.getWsSubjects() != null) {
+        for (WsSubject wsSubject : wsResults.getWsSubjects()) {
+          sourceIdSubjectIdToWsSubject.put(new MultiKey(wsSubject.getSourceId(), wsSubject.getId()), wsSubject);
+        }
+      }
+      // the attribute names in the same order as each subject's attribute values
+      String[] resultAttributeNames = wsResults.getSubjectAttributeNames();
+
       if (memberships != null) {
         for (WsMembership membership : memberships) {
           ObjectNode membershipNode = objectMapper.createObjectNode();
@@ -453,6 +480,14 @@ public class GrouperMcpGetMemberships {
           }
           if (StringUtils.isNotBlank(membership.getSubjectSourceId())) {
             membershipNode.put("subjectSourceId", membership.getSubjectSourceId());
+          }
+          if (returnSubjectData) {
+            WsSubject wsSubject = sourceIdSubjectIdToWsSubject.get(
+                new MultiKey(membership.getSubjectSourceId(), membership.getSubjectId()));
+            if (wsSubject != null && StringUtils.isNotBlank(wsSubject.getName())) {
+              membershipNode.put("subjectName", wsSubject.getName());
+            }
+            GrouperMcpSubjectUtils.addSubjectAttributesToJson(membershipNode, wsSubject, resultAttributeNames);
           }
           if (StringUtils.isNotBlank(membership.getListName())) {
             membershipNode.put("listName", membership.getListName());

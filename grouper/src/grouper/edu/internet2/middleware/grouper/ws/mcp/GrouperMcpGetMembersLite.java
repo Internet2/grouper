@@ -56,6 +56,8 @@ public class GrouperMcpGetMembersLite {
         "Get members of a Grouper group. "
         + "Returns subjects that are members of the specified group. "
         + "Supports filtering by membership type, field, source IDs, and paging. "
+        + "Can also return subject attributes of each member (subjectAttributeNames), "
+        + "so there is no need to look each member up with entity_get. "
         + "Defaults to page size 50 and page number 1 to prevent returning too many results.");
 
     ObjectNode inputSchema = objectMapper.createObjectNode();
@@ -124,6 +126,8 @@ public class GrouperMcpGetMembersLite {
     pageNumberProp.put("default", 1);
     properties.set("pageNumber", pageNumberProp);
 
+    GrouperMcpSubjectUtils.addSubjectAttributeProperties(properties);
+
     inputSchema.set("properties", properties);
 
     ArrayNode required = objectMapper.createArrayNode();
@@ -158,6 +162,8 @@ public class GrouperMcpGetMembersLite {
         ? arguments.get("pageSize").asInt() : 50;
     Integer pageNumber = arguments != null && arguments.has("pageNumber")
         ? arguments.get("pageNumber").asInt() : 1;
+    boolean includeSubjectDetail = GrouperMcpSubjectUtils.parseIncludeSubjectDetail(arguments);
+    String[] subjectAttributeNames = GrouperMcpSubjectUtils.parseSubjectAttributeNames(arguments);
 
     if (StringUtils.isBlank(groupName)) {
       return buildErrorResult("groupName is required.");
@@ -184,8 +190,9 @@ public class GrouperMcpGetMembersLite {
           null, null, null,  // actAs
           field,
           false,  // includeGroupDetail
-          false,  // includeSubjectDetail
-          null,   // subjectAttributeNames
+          includeSubjectDetail,
+          // the lite WS method takes the names comma separated
+          subjectAttributeNames == null ? null : GrouperUtil.join(subjectAttributeNames, ','),
           null, null, null, null,  // params
           sourceIdsString,
           null, null,  // pointInTime
@@ -209,10 +216,16 @@ public class GrouperMcpGetMembersLite {
       responseNode.put("pageSize", pageSize);
       responseNode.put("pageNumber", pageNumber);
 
+      // the attribute names in the same order as each subject's attribute values.  The WS adds the
+      // configured default attributes (ws.subject.result.attribute.names) even when the caller asked for
+      // none: only return attributes if asked, as before GRP-6747
+      boolean returnSubjectData = includeSubjectDetail || subjectAttributeNames != null;
+      String[] resultAttributeNames = returnSubjectData ? wsResult.getSubjectAttributeNames() : null;
+
       ArrayNode subjectsArray = objectMapper.createArrayNode();
       if (GrouperUtil.length(wsSubjects) > 0) {
         for (WsSubject wsSubject : wsSubjects) {
-          subjectsArray.add(convertWsSubjectToJson(wsSubject));
+          subjectsArray.add(convertWsSubjectToJson(wsSubject, resultAttributeNames));
         }
       }
       responseNode.set("subjects", subjectsArray);
@@ -231,15 +244,17 @@ public class GrouperMcpGetMembersLite {
   /**
    * convert a WsSubject to a clean JSON object for MCP consumption.
    * @param wsSubject the WS subject
+   * @param attributeNames the attribute names corresponding to the attributeValues array
    * @return clean JSON object
    */
-  private static ObjectNode convertWsSubjectToJson(WsSubject wsSubject) {
+  private static ObjectNode convertWsSubjectToJson(WsSubject wsSubject, String[] attributeNames) {
     ObjectNode subjectNode = objectMapper.createObjectNode();
     subjectNode.put("subjectId", wsSubject.getId());
     if (StringUtils.isNotBlank(wsSubject.getName())) {
       subjectNode.put("name", wsSubject.getName());
     }
     subjectNode.put("sourceId", wsSubject.getSourceId());
+    GrouperMcpSubjectUtils.addSubjectAttributesToJson(subjectNode, wsSubject, attributeNames);
     return subjectNode;
   }
 

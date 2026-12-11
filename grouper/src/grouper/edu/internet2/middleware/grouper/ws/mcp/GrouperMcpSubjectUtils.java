@@ -15,13 +15,20 @@
  ******************************************************************************/
 package edu.internet2.middleware.grouper.ws.mcp;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.apache.commons.lang3.StringUtils;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouper.ws.coresoap.WsSubject;
 import edu.internet2.middleware.grouper.ws.coresoap.WsSubjectLookup;
+import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 
 /**
  * Shared utility methods for MCP tools that deal with subject parameters.
@@ -187,5 +194,104 @@ public class GrouperMcpSubjectUtils {
     addSubjectIdOrIdentifierProperty(subjectProperties, null);
     addSubjectIdTypeProperty(subjectProperties);
     addSourceIdProperty(subjectProperties, null);
+  }
+
+  /**
+   * add the includeSubjectDetail and subjectAttributeNames properties to a JSON properties node
+   * for tool definitions, so a tool which returns subjects can return their attributes too
+   * (GRP-6747).  The attributes come from the WS logic (WsSubject), so the subject customizer
+   * and requireGroupNameForView apply as they do everywhere else
+   * @param properties the properties node to add to
+   */
+  public static void addSubjectAttributeProperties(ObjectNode properties) {
+    ObjectNode includeSubjectDetailProp = objectMapper.createObjectNode();
+    includeSubjectDetailProp.put("type", "boolean");
+    includeSubjectDetailProp.put("description",
+        "If true, also return the configured detail attributes (by default name and description)");
+    includeSubjectDetailProp.put("default", false);
+    properties.set("includeSubjectDetail", includeSubjectDetailProp);
+
+    ObjectNode subjectAttributeNamesProp = objectMapper.createObjectNode();
+    subjectAttributeNamesProp.put("type", "array");
+    ObjectNode itemsNode = objectMapper.createObjectNode();
+    itemsNode.put("type", "string");
+    subjectAttributeNamesProp.set("items", itemsNode);
+    subjectAttributeNamesProp.put("description",
+        "List any subject attributes you need by name. Grouper also requests its configured "
+        + "default attributes. Set includeSubjectDetail to true to add the configured detail "
+        + "attributes. Only populated values appear in the response.");
+    properties.set("subjectAttributeNames", subjectAttributeNamesProp);
+  }
+
+  /**
+   * read the includeSubjectDetail argument
+   * @param arguments the tool arguments, may be null
+   * @return true if includeSubjectDetail is true
+   */
+  public static boolean parseIncludeSubjectDetail(JsonNode arguments) {
+    return arguments != null && arguments.has("includeSubjectDetail")
+        && arguments.get("includeSubjectDetail").asBoolean(false);
+  }
+
+  /**
+   * read the subjectAttributeNames argument, skipping blank names
+   * @param arguments the tool arguments, may be null
+   * @return the attribute names, or null if none were given
+   */
+  public static String[] parseSubjectAttributeNames(JsonNode arguments) {
+    if (arguments == null || !arguments.has("subjectAttributeNames")
+        || !arguments.get("subjectAttributeNames").isArray()) {
+      return null;
+    }
+    JsonNode attrArray = arguments.get("subjectAttributeNames");
+    List<String> attributeNames = new ArrayList<String>();
+    for (int i = 0; i < attrArray.size(); i++) {
+      String attributeName = StringUtils.trimToNull(attrArray.get(i).asText());
+      if (attributeName != null) {
+        attributeNames.add(attributeName);
+      }
+    }
+    if (attributeNames.size() == 0) {
+      return null;
+    }
+    return attributeNames.toArray(new String[attributeNames.size()]);
+  }
+
+  /**
+   * add the subject's attribute values to a JSON node as an "attributes" map.  Only populated
+   * values are added, a multivalued attribute is an array, and nothing is added if there are none
+   * @param subjectNode the node to add the attributes to
+   * @param wsSubject the WS subject, may be null
+   * @param attributeNames the attribute names, in the same order as wsSubject.getAttributeValues()
+   */
+  public static void addSubjectAttributesToJson(ObjectNode subjectNode, WsSubject wsSubject,
+      String[] attributeNames) {
+    if (wsSubject == null) {
+      return;
+    }
+    String[] attributeValues = wsSubject.getAttributeValues();
+    if (GrouperUtil.length(attributeNames) == 0 || GrouperUtil.length(attributeValues) == 0) {
+      return;
+    }
+    ObjectNode attributesNode = objectMapper.createObjectNode();
+    for (int i = 0; i < attributeNames.length && i < attributeValues.length; i++) {
+      if (StringUtils.isNotBlank(attributeValues[i])) {
+        // GRP-5430: MCP calls the WS logic with the current version, so values are encoded (all values of a
+        // multivalued attribute joined with ", ", a comma in a value is U+002C).  Decode so the AI client gets
+        // clean values: a string for one value, an array for several
+        List<String> values = GrouperClientUtils.wsSubjectAttributeValuesDecode(attributeValues[i]);
+        if (values.size() == 1) {
+          attributesNode.put(attributeNames[i], values.get(0));
+        } else if (values.size() > 1) {
+          ArrayNode valuesNode = attributesNode.putArray(attributeNames[i]);
+          for (String value : values) {
+            valuesNode.add(value);
+          }
+        }
+      }
+    }
+    if (attributesNode.size() > 0) {
+      subjectNode.set("attributes", attributesNode);
+    }
   }
 }

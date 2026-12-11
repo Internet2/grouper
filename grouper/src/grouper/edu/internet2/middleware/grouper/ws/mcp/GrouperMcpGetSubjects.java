@@ -15,8 +15,6 @@
  ******************************************************************************/
 package edu.internet2.middleware.grouper.ws.mcp;
 
-import java.util.List;
-
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 
@@ -35,7 +33,6 @@ import edu.internet2.middleware.grouper.ws.coresoap.WsSubject;
 import edu.internet2.middleware.grouper.ws.coresoap.WsSubjectLookup;
 import edu.internet2.middleware.grouper.ws.member.WsMemberFilter;
 import edu.internet2.middleware.grouper.ws.util.GrouperServiceUtils;
-import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 
 /**
  * MCP tool handler for looking up Grouper subjects.
@@ -133,23 +130,7 @@ public class GrouperMcpGetSubjects {
         + "Use this to find subjects who have a specific privilege on the group.");
     properties.set("privilegeListName", privilegeListNameProp);
 
-    ObjectNode includeSubjectDetailProp = objectMapper.createObjectNode();
-    includeSubjectDetailProp.put("type", "boolean");
-    includeSubjectDetailProp.put("description",
-        "If true, also return the configured detail attributes (by default name and description)");
-    includeSubjectDetailProp.put("default", false);
-    properties.set("includeSubjectDetail", includeSubjectDetailProp);
-
-    ObjectNode subjectAttributeNamesProp = objectMapper.createObjectNode();
-    subjectAttributeNamesProp.put("type", "array");
-    ObjectNode itemsNode = objectMapper.createObjectNode();
-    itemsNode.put("type", "string");
-    subjectAttributeNamesProp.set("items", itemsNode);
-    subjectAttributeNamesProp.put("description",
-        "List any subject attributes you need by name. Grouper also requests its configured "
-        + "default attributes. Set includeSubjectDetail to true to add the configured detail "
-        + "attributes. Only populated values appear in the response.");
-    properties.set("subjectAttributeNames", subjectAttributeNamesProp);
+    GrouperMcpSubjectUtils.addSubjectAttributeProperties(properties);
 
     inputSchema.set("properties", properties);
 
@@ -175,18 +156,8 @@ public class GrouperMcpGetSubjects {
         ? arguments.get("subjectIdType").asText() : null;
     String searchString = arguments != null && arguments.has("searchString")
         ? arguments.get("searchString").asText() : null;
-    boolean includeSubjectDetail = arguments != null && arguments.has("includeSubjectDetail")
-        && arguments.get("includeSubjectDetail").asBoolean(false);
-
-    String[] subjectAttributeNames = null;
-    if (arguments != null && arguments.has("subjectAttributeNames")
-        && arguments.get("subjectAttributeNames").isArray()) {
-      JsonNode attrArray = arguments.get("subjectAttributeNames");
-      subjectAttributeNames = new String[attrArray.size()];
-      for (int i = 0; i < attrArray.size(); i++) {
-        subjectAttributeNames[i] = attrArray.get(i).asText();
-      }
-    }
+    boolean includeSubjectDetail = GrouperMcpSubjectUtils.parseIncludeSubjectDetail(arguments);
+    String[] subjectAttributeNames = GrouperMcpSubjectUtils.parseSubjectAttributeNames(arguments);
 
     String[] sourceIds = null;
     if (arguments != null && arguments.has("sourceIds")
@@ -326,29 +297,7 @@ public class GrouperMcpGetSubjects {
     subjectNode.put("sourceId", wsSubject.getSourceId());
 
     // include attributes as a map if present
-    String[] attributeValues = wsSubject.getAttributeValues();
-    if (GrouperUtil.length(attributeNames) > 0 && GrouperUtil.length(attributeValues) > 0) {
-      ObjectNode attributesNode = objectMapper.createObjectNode();
-      for (int i = 0; i < attributeNames.length && i < attributeValues.length; i++) {
-        if (StringUtils.isNotBlank(attributeValues[i])) {
-          // GRP-5430: MCP calls the WS logic with the current version, so values are encoded (all values of a
-          // multivalued attribute joined with ", ", a comma in a value is U+002C).  Decode so the AI client gets
-          // clean values: a string for one value, an array for several
-          List<String> values = GrouperClientUtils.wsSubjectAttributeValuesDecode(attributeValues[i]);
-          if (values.size() == 1) {
-            attributesNode.put(attributeNames[i], values.get(0));
-          } else if (values.size() > 1) {
-            ArrayNode valuesNode = attributesNode.putArray(attributeNames[i]);
-            for (String value : values) {
-              valuesNode.add(value);
-            }
-          }
-        }
-      }
-      if (attributesNode.size() > 0) {
-        subjectNode.set("attributes", attributesNode);
-      }
-    }
+    GrouperMcpSubjectUtils.addSubjectAttributesToJson(subjectNode, wsSubject, attributeNames);
 
     return subjectNode;
   }

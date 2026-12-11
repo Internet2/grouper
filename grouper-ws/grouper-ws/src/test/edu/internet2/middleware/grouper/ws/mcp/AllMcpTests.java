@@ -46,6 +46,7 @@ public class AllMcpTests {
     suite.addTestSuite(GrouperMcpInstitutionalToolsOwnerScopeTest.class);
     suite.addTestSuite(GrouperMcpLdapFilterExpressionTest.class);
     suite.addTestSuite(GrouperMcpReplaceAllSubjectScopeTest.class);
+    suite.addTestSuite(GrouperMcpSubjectAttributesTest.class);
     suite.addTestSuite(GrouperMcpSubjectSourceScopeTest.class);
     suite.addTestSuite(GrouperMcpToolNamesTest.class);
     suite.addTestSuite(GrouperMcpRecipeToolTest.class);
