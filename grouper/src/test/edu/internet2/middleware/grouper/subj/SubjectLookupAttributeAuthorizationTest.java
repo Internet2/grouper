@@ -1,6 +1,7 @@
 package edu.internet2.middleware.grouper.subj;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -18,6 +19,7 @@ import edu.internet2.middleware.subject.Source;
 import edu.internet2.middleware.subject.Subject;
 import edu.internet2.middleware.subject.provider.BaseSourceAdapter;
 import edu.internet2.middleware.subject.provider.SourceManager;
+import edu.internet2.middleware.subject.provider.SubjectImpl;
 import junit.textui.TestRunner;
 
 /**
@@ -29,6 +31,8 @@ import junit.textui.TestRunner;
  *   SubjectFinder.filterSubjects(Map) and used to skip the attribute filter
  * - a single lookup after a bulk lookup (the caller-scoped cache must not hold an unfiltered subject)
  * - WS exact lookups with a source id (WsSubjectLookup used to call the source adapter directly)
+ * - translated (virtual) attributes, which must not be computed again for a denied caller, also on a
+ *   copy of the filtered subject
  * The subject customizer must also apply to those paths, and identifier-keyed bulk maps keep their keys.
  *
  * The restriction is set on the jdbc test source by assigning the adapter's cached
@@ -48,7 +52,7 @@ public class SubjectLookupAttributeAuthorizationTest extends GrouperTest {
    * @param args
    */
   public static void main(String[] args) {
-    TestRunner.run(new SubjectLookupAttributeAuthorizationTest("testBulkLookupsDenied"));
+    TestRunner.run(new SubjectLookupAttributeAuthorizationTest("testTranslatedAttributeDenied"));
   }
 
   /**
@@ -237,6 +241,70 @@ public class SubjectLookupAttributeAuthorizationTest extends GrouperTest {
     wsSubjectLookup = new WsSubjectLookup(null, "jdbc", SubjectTestHelper.SUBJ3_IDENTIFIER);
     assertNull(wsSubjectLookup.retrieveSubject());
     assertFalse(wsSubjectLookup.retrieveSubjectFindResult().isSuccess());
+  }
+
+  /** translated (virtual) attribute added to the jdbc test source by testTranslatedAttributeDenied */
+  private static final String RESTRICTED_TRANSLATED_ATTRIBUTE = "restrictedTranslated";
+
+  /** value of the translated attribute */
+  private static final String RESTRICTED_TRANSLATED_VALUE = "restrictedTranslatedValue";
+
+  /**
+   * the cache of translated (virtual) attributes by source id (new style subject source config)
+   * @return the cache
+   */
+  @SuppressWarnings({ "rawtypes" })
+  private static ExpirableCache virtualAttributeForSourceCache() {
+    return (ExpirableCache)GrouperUtil.fieldValue(BaseSourceAdapter.class, null,
+        "virtualAttributeForSource", false, true, false);
+  }
+
+  /**
+   * a restricted attribute which is a translation (computed by the source config) must be removed for
+   * a caller outside the viewer group, like a stored attribute.  Today the filter removes it and then
+   * marks the subject's attributes for recalculation, so the next read computes the translation again
+   * and the caller gets the value
+   */
+  @SuppressWarnings({ "unchecked" })
+  public void testTranslatedAttributeDenied() {
+    ExpirableCache<String, Map<String, String>> virtualAttributeCache = virtualAttributeForSourceCache();
+    try {
+      // the jdbc test source gets a translated attribute (a constant here, normally computed from source attributes)
+      Map<String, String> virtualAttributes = new LinkedHashMap<String, String>();
+      virtualAttributes.put(RESTRICTED_TRANSLATED_ATTRIBUTE, "${'" + RESTRICTED_TRANSLATED_VALUE + "'}");
+      virtualAttributeCache.put(SourceManager.getInstance().getSource("jdbc").getId(), virtualAttributes);
+
+      // and it is restricted to the viewer group, like loginid
+      Map<String, String> attributeNameToViewerGroupName = new HashMap<String, String>();
+      attributeNameToViewerGroupName.put(RESTRICTED_ATTRIBUTE, VIEWER_GROUP_NAME);
+      attributeNameToViewerGroupName.put(RESTRICTED_TRANSLATED_ATTRIBUTE, VIEWER_GROUP_NAME);
+      assignViewerGroupMap(attributeNameToViewerGroupName);
+      SubjectFinder.flushCache();
+
+      // root sees it, so the translated attribute is really configured
+      GrouperSession.startRootSession();
+      assertEquals(RESTRICTED_TRANSLATED_VALUE, SubjectFinder.findByIdAndSource(SubjectTestHelper.SUBJ2_ID, "jdbc", true)
+          .getAttributeValue(RESTRICTED_TRANSLATED_ATTRIBUTE));
+
+      // a caller outside the viewer group must not, on a single or a bulk lookup
+      GrouperSession.start(SubjectTestHelper.SUBJ0);
+      Subject subject = SubjectFinder.findByIdAndSource(SubjectTestHelper.SUBJ2_ID, "jdbc", true);
+      // the stored restricted attribute is removed (control)
+      assertNull(restrictedValue(subject));
+      assertNull(subject.getAttributeValue(RESTRICTED_TRANSLATED_ATTRIBUTE));
+
+      // a copy of the filtered subject recalculates its attributes, the hidden one must stay hidden
+      Subject clonedSubject = SubjectImpl.cloneSubject(subject);
+      assertNull(clonedSubject.getAttributeValue(RESTRICTED_TRANSLATED_ATTRIBUTE));
+
+      // bulk lookup of a subject not looked up yet by this caller (so not answered from the caller cache)
+      subject = SubjectFinder.findByIds(GrouperUtil.toSet(SubjectTestHelper.SUBJ4_ID), "jdbc").get(SubjectTestHelper.SUBJ4_ID);
+      assertNotNull(subject);
+      assertNull(subject.getAttributeValue(RESTRICTED_TRANSLATED_ATTRIBUTE));
+    } finally {
+      // the source config is read again
+      virtualAttributeCache.clear();
+    }
   }
 
   /**

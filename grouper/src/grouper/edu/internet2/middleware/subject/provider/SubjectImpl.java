@@ -22,6 +22,7 @@ See doc/license.txt in this distribution.
  */
 package edu.internet2.middleware.subject.provider;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -212,6 +213,11 @@ public class SubjectImpl implements Subject {
         clonedSubject.attributes =
             new SubjectCaseInsensitiveMapImpl<String, Set<String>>(GrouperUtil.nonNull(source.attributes));
         clonedSubject.translationMap = new CaseInsensitiveMap(GrouperUtil.nonNull(source.translationMap));
+        // a copy of a filtered subject stays filtered: without this the recalculation below computes a hidden
+        // translated attribute again.  Only filtered subjects have hidden names (caches copy unfiltered ones)
+        if (source.attributeNamesHidden != null) {
+          clonedSubject.attributeNamesHidden = new SubjectCaseInsensitiveSetImpl<String>(source.attributeNamesHidden);
+        }
       }
       clonedSubject.attributesInitted = false;
       return clonedSubject;
@@ -289,7 +295,12 @@ public class SubjectImpl implements Subject {
     
     //do these in order of config
     for (String virtualAttributeName : virtualAttributes.keySet()) {
-      
+
+      // hidden from the caller: do not compute it (later translations do not see a value either)
+      if (this.attributeNameHidden(virtualAttributeName)) {
+        continue;
+      }
+
       String translation = virtualAttributes.get(virtualAttributeName);
       
       String value = runScriptStatic(translation, this.translationMap);
@@ -416,6 +427,49 @@ public class SubjectImpl implements Subject {
 
   /** if we have initted the attributes */
   private boolean attributesInitted = false;
+
+  /**
+   * attribute names hidden from the caller (requireGroupNameForView): never returned, and translated
+   * (virtual) attributes with these names are not computed again when the attributes are recalculated
+   */
+  private Set<String> attributeNamesHidden = null;
+
+  /**
+   * hide attributes from the caller: remove them, and recalculate the translated (virtual) attributes
+   * without them, so a translation cannot compute a hidden attribute again, and translations which use a
+   * hidden attribute do not see its value
+   * @param attributeNames names to hide
+   */
+  public void attributeNamesHide(Collection<String> attributeNames) {
+    if (GrouperUtil.length(attributeNames) == 0) {
+      return;
+    }
+    synchronized (this) {
+      // make sure the attributes are there first, so the recalculation below starts from a known state
+      this.initAttributesIfNeeded();
+      if (this.attributeNamesHidden == null) {
+        this.attributeNamesHidden = new SubjectCaseInsensitiveSetImpl<String>();
+      }
+      this.attributeNamesHidden.addAll(attributeNames);
+      for (String attributeName : attributeNames) {
+        this.attributes.remove(attributeName);
+        if (this.translationMap != null) {
+          this.translationMap.remove("subject_attribute__" + attributeName.toLowerCase());
+        }
+      }
+      // recalculate the translated attributes, which skips the hidden ones
+      this.attributesInittedClear();
+      this.initAttributesIfNeeded();
+    }
+  }
+
+  /**
+   * @param attributeName
+   * @return true if the attribute is hidden from the caller
+   */
+  private boolean attributeNameHidden(String attributeName) {
+    return this.attributeNamesHidden != null && this.attributeNamesHidden.contains(attributeName);
+  }
   
   /**
    * 
@@ -512,7 +566,12 @@ public class SubjectImpl implements Subject {
     
     //take each attribute and init it
     for (String attributeName : virtualAttributes.keySet()) {
-      
+
+      // hidden from the caller: do not compute it
+      if (this.attributeNameHidden(attributeName)) {
+        continue;
+      }
+
       String el = virtualAttributes.get(attributeName);
 
       String value =  GrouperUtil.substituteExpressionLanguage(el, variableMap, true, true, true);
