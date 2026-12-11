@@ -65,7 +65,8 @@ public class GrouperMcpAdminRunDaemonJob {
         "Trigger a daemon job to run on the daemon server. "
         + "The job is triggered asynchronously via the Quartz scheduler and runs "
         + "on the daemon container/server. The job must be enabled (not paused). "
-        + "Use admin_daemon_names to find job names first. "
+        + "Use admin_daemon_names to find job names first, and admin_daemon_status to check "
+        + "the job is enabled. "
         + "Use admin_daemon_logs to check job status afterward.");
 
     ObjectNode inputSchema = objectMapper.createObjectNode();

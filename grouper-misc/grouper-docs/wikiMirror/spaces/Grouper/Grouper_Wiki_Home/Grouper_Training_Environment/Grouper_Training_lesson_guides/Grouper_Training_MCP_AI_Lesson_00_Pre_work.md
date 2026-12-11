@@ -197,7 +197,8 @@ The first time, Claude Code asks you to sign in with your Claude account, then a
   group_has_member, recipe, sql_get_schema,
   sql_select, admin_external_system_get,
   admin_daemon_job_message, admin_daemon_logs,
-  admin_config_search, admin_daemon_names, and ldap.
+  admin_config_search, admin_daemon_names,
+  admin_daemon_status, and ldap.
   Tool names look like
   mcp__grouper-gte-local__group_find.  Do not add
   any write tools.  Show me the result.

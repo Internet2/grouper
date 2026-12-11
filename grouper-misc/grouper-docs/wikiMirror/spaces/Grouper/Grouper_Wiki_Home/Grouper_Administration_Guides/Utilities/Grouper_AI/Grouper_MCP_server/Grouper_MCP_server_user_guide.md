@@ -188,6 +188,28 @@ Search for daemon job names in the Grouper loader log. Takes a search string tha
 
 **Response:** Returns a JSON object with `jobNameCount` and a `jobNames` array of distinct job name strings. If more than 200 results are found, the list is truncated with a `truncated` flag and `message`.
 
+### admin_daemon_status
+
+Get whether daemon jobs are enabled or disabled, and their schedule (v7.11.0+). Use this to check that a daemon is disabled before a data load and enabled again afterward, or that a job is enabled before running it with `admin_daemon_job_run`. Requires membership in the MCP admin readonly group. For OAuth users, the `admin_readonly` consent scope must also be granted.
+
+A daemon can be turned off two ways. Config can stop the daemon from scheduling it at all, and disabling a daemon in the UI pauses its Quartz trigger. This tool reports both, and `enabled` is true only if config does not turn the job off and Quartz has a trigger for it that is not paused. The daemon applies config to Quartz when it schedules its jobs (e.g. when it starts), so the two can disagree for a while; when they do, a warning says so.
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `jobName` | string | No* | Exact job name, e.g. `CHANGE_LOG_consumer_grouperLoaderJexlScriptIncremental`. At least one of `jobName` or `searchString` is required. |
+| `searchString` | string | No* | Search string for job names, matched against jobs scheduled in Quartz and jobs configured in grouper-loader config. Split by whitespace into terms, all of which must match (case-insensitive). Use `%` as a wildcard; a term without `%` matches anywhere in the name. |
+
+**Response:** Returns a JSON object with `currentTime`, `jobCount`, and a `jobs` array (up to 100 jobs; if more match, `truncated` and `message` are set). Times are server time in the format `yyyy/MM/dd HH:mm:ss`. Each job has:
+
+- `jobName`
+- `enabled` — true if config does not turn the job off and Quartz has a trigger for it which is not paused
+- `configEnabled` — whether grouper-loader config turns the job on: for `OTHER_JOB_` jobs, `otherJob.<name>.class` and `otherJob.<name>.quartzCron` are set; for `CHANGE_LOG_consumer_` jobs, `changeLog.consumer.<name>.class` is set; for `MESSAGE_LISTENER_` jobs, `messaging.listener.<name>.class` is set; for `CHANGE_LOG_changeLogTempToChangeLog`, `changeLog.changeLogTempToChangeLog.enable` is true. `null` for jobs config does not turn on or off, such as group loader jobs. Config is read on the server answering the call.
+- `quartzEnabled` — Quartz has a trigger for the job which is not paused
+- `running`, `runningSince` — whether the job is running now, and since when
+- `nextFireTime` (null if nothing would fire), `previousFireTime`
+- `triggers` — for each trigger: `triggerName`, `triggerState` (`NORMAL`, `PAUSED`, `BLOCKED` (running), or `ERROR`), `type` (`CRON` with `cronExpression`, `INTERVAL` with `intervalSeconds`, or `ONE_TIME` with `startTime`), `nextFireTime`, `previousFireTime`
+- `warnings` — only if there are any: config turns the job off but its trigger is still active (so it may still run), config turns the job on but it is not scheduled in Quartz, a trigger is in the `ERROR` state, or the job is disabled while a run is still in progress
+
 ### admin_external_system_get
 
 Look up users in external systems (Azure, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, AssetSonar, Smartsheet) configured in Grouper. This tool is useful for troubleshooting provisioning issues by verifying what a user looks like in an external system. Requires membership in the MCP admin readonly group. For OAuth users, the `admin_readonly` consent scope must also be granted.

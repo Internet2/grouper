@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAddMember;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminDaemonStatus;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminExternalSystemGet;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminGetDaemonJobMessage;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpAdminGetDaemonJobs;
@@ -866,6 +867,20 @@ public class GrouperToolRegistration {
       }
       public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
         return GrouperMcpAdminSearchDaemons.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("admin_daemon_status",
+        GrouperToolCategory.admin_readonly) {
+      public GrouperToolResultBound resultBound() {
+        // a set number of jobs
+        return GrouperToolResultBound.cappedInTool;
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpAdminDaemonStatus.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpAdminDaemonStatus.execute(arguments, authUser);
       }
     });
 

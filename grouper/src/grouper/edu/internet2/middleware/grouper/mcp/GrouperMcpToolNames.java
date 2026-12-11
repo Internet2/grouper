@@ -99,6 +99,7 @@ public class GrouperMcpToolNames {
     toolNames.add("admin_daemon_logs");
     toolNames.add("admin_config_search");
     toolNames.add("admin_daemon_names");
+    toolNames.add("admin_daemon_status");
     toolNames.add("ldap");
     toolNames.add("admin_daemon_job_run");
 

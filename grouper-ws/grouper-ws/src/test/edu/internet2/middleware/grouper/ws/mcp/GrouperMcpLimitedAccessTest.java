@@ -241,6 +241,15 @@ public class GrouperMcpLimitedAccessTest extends GrouperTest {
     assertFalse("only the opened tool", GrouperToolAccess.isAllowed(configSearch,
         GrouperToolCategory.admin_readonly, limitedUser));
 
+    // admin_daemon_status is opened per tool like admin_daemon_logs (GRP-7655)
+    GrouperTool daemonStatus = GrouperToolRegistry.find("admin_daemon_status");
+    assertFalse(GrouperToolAccess.isAllowed(daemonStatus, GrouperToolCategory.admin_readonly,
+        limitedUser));
+    overrideConfig("grouper.mcp.tool.admin_daemon_status.limitedAccessGroup",
+        mcpGroup("testDaemonLogsUsers"));
+    assertTrue(GrouperToolAccess.isAllowed(daemonStatus, GrouperToolCategory.admin_readonly,
+        limitedUser));
+
     // ldap is opened per LDAP system rather than per tool
     overrideConfig("grouper.mcp.ldap.mcpLimitedLdapA.baseDn", "dc=a,dc=edu");
     overrideConfig("grouper.mcp.ldap.mcpLimitedLdapB.baseDn", "dc=b,dc=edu");

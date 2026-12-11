@@ -170,6 +170,10 @@ public class GrouperAiAgentToolSummaries {
     summary("admin_daemon_names", "Find daemon job names.  Each word is matched anywhere in the "
         + "name, all must match, and % is a wildcard.");
 
+    summary("admin_daemon_status", "Get whether daemon jobs are enabled or disabled, from config "
+        + "and the Quartz trigger state, with their schedule, next and previous run, and whether "
+        + "they are running.  Give jobName or searchString.");
+
     summary("ldap", "Search an LDAP directory configured in Grouper: action "
         + "'listExternalSystems' first, then 'filter' with an LDAP filter.");
 
