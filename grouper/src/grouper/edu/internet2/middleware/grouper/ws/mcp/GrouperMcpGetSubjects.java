@@ -136,7 +136,7 @@ public class GrouperMcpGetSubjects {
     ObjectNode includeSubjectDetailProp = objectMapper.createObjectNode();
     includeSubjectDetailProp.put("type", "boolean");
     includeSubjectDetailProp.put("description",
-        "If true, return extended subject attributes");
+        "If true, also return the configured detail attributes (by default name and description)");
     includeSubjectDetailProp.put("default", false);
     properties.set("includeSubjectDetail", includeSubjectDetailProp);
 
@@ -146,8 +146,9 @@ public class GrouperMcpGetSubjects {
     itemsNode.put("type", "string");
     subjectAttributeNamesProp.set("items", itemsNode);
     subjectAttributeNamesProp.put("description",
-        "Specific attribute names to return (if includeSubjectDetail is true "
-        + "and this is empty, all configured attributes are returned)");
+        "List any subject attributes you need by name. Grouper also requests its configured "
+        + "default attributes. Set includeSubjectDetail to true to add the configured detail "
+        + "attributes. Only populated values appear in the response.");
     properties.set("subjectAttributeNames", subjectAttributeNamesProp);
 
     inputSchema.set("properties", properties);
