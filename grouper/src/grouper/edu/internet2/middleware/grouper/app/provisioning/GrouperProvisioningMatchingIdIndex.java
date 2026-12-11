@@ -685,11 +685,16 @@ public class GrouperProvisioningMatchingIdIndex {
             
             if (count > 1) {
               ProvisioningGroupWrapper provisioningGroupWrapper = grouperTargetGroup.getProvisioningGroupWrapper();
+              // GRP-7664: every grouper group that matches this target group gets the error code, not just the 2nd and later
+              // ones, otherwise the first is left unlinked with no error and could be inserted as a duplicate
+              provisioningGroupWrapper.setErrorCode(GcGrouperSyncErrorCode.MAT);
               GcGrouperSyncGroup gcGrouperSyncGroup = provisioningGroupWrapper.getGcGrouperSyncGroup();
               
               if (gcGrouperSyncGroup != null) {
                 ProvisioningUpdatableAttributeAndValue provisioningUpdatableAttributeAndValue = grouperTargetGroupToTargetId.get(grouperTargetGroup);
+                gcGrouperSyncGroup.setErrorCode(GcGrouperSyncErrorCode.MAT);
                 gcGrouperSyncGroup.setErrorMessage("Matching ID " + provisioningUpdatableAttributeAndValue.toString() + " matches " + count + " grouper groups");
+                gcGrouperSyncGroup.setErrorTimestamp(this.grouperProvisioner.retrieveGrouperProvisioningSyncDao().groupErrorTimestamp(gcGrouperSyncGroup));
               }
               
               matchingIdToMultipleGrouperTargetGroups++;
@@ -1385,11 +1390,16 @@ public class GrouperProvisioningMatchingIdIndex {
             
             if (count > 1) {
               ProvisioningEntityWrapper provisioningEntityWrapper = grouperTargetEntity.getProvisioningEntityWrapper();
+              // GRP-7664: every grouper entity that matches this target entity gets the error code, not just the 2nd and later
+              // ones, otherwise the first is left unlinked with no error and could be inserted as a duplicate
+              provisioningEntityWrapper.setErrorCode(GcGrouperSyncErrorCode.MAT);
               GcGrouperSyncMember gcGrouperSyncEntity = provisioningEntityWrapper.getGcGrouperSyncMember();
               
               if (gcGrouperSyncEntity != null) {
                 ProvisioningUpdatableAttributeAndValue provisioningUpdatableAttributeAndValue = grouperTargetEntityToTargetId.get(grouperTargetEntity);
+                gcGrouperSyncEntity.setErrorCode(GcGrouperSyncErrorCode.MAT);
                 gcGrouperSyncEntity.setErrorMessage("Matching ID " + provisioningUpdatableAttributeAndValue.toString() + " matches " + count + " grouper entities");
+                gcGrouperSyncEntity.setErrorTimestamp(this.grouperProvisioner.retrieveGrouperProvisioningSyncDao().entityErrorTimestamp(gcGrouperSyncEntity));
               }
               
               matchingIdToMultipleGrouperTargetEntities++;
