@@ -106,6 +106,9 @@ public class GrouperAiAgent {
       + "get the same effect another way.\n"
       + "- Look things up before changing them, so a change names exact groups, folders and subjects.  "
       + "If a name could mean more than one thing, ask.\n"
+      + "- If the recipe tool lists a recipe which covers the task, read it with action 'get' before "
+      + "acting: it is how this institution wants the task done, which is not always the tool which "
+      + "looks closest.\n"
       + "- Be concise.  Give full names and ids where they help the user act.";
 
   /**
