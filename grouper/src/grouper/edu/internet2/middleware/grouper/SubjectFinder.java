@@ -2276,25 +2276,23 @@ public class SubjectFinder implements CheckboxValueDriver {
           continue;
         }
         
-        boolean clearedAnAttribute = false;
+        List<String> attributeNamesToHide = new ArrayList<String>();
         for (String attributeName : attributeNameToGroupName.keySet()) {
-          
+
           String groupName = attributeNameToGroupName.get(attributeName);
           // user is in group, leave it alone
           if (userInGroupName.containsKey(groupName) && userInGroupName.get(groupName)) {
             continue;
           }
-          
-          //user is not in group, clear out the value
-          subject.getAttributes(false).remove(attributeName);
-          subject.getTranslationMap().remove("subject_attribute__" + attributeName.toLowerCase());
-          clearedAnAttribute = true;
+
+          //user is not in group, hide the value
+          attributeNamesToHide.add(attributeName);
         }
-        
-        if (clearedAnAttribute) {
-          // we need to recalc all attributes
-          ((SubjectImpl)subject).attributesInittedClear();
-        }
+
+        // remove them and recalculate the translated attributes without them.  Only removing them and
+        // marking the attributes for recalculation computed a hidden translated attribute again on the
+        // next read
+        ((SubjectImpl)subject).attributeNamesHide(attributeNamesToHide);
       }      
     }
     
