@@ -153,7 +153,7 @@ public class SqlProvisionerTest extends GrouperProvisioningBaseTest {
 
     GrouperStartup.startup();
     // testSimpleGroupLdapPa
-    TestRunner.run(new SqlProvisionerTest("testFullSyncFailsIfFullSyncAlreadyRunning"));
+    TestRunner.run(new SqlProvisionerTest("testSimpleGroupLdapPaDuplicateTargetEntityMatchingError"));
 //    TestRunner.run(new SqlProvisionerTest("testSimpleGroupLdapPa"));
     
   }
@@ -5526,6 +5526,100 @@ public class SqlProvisionerTest extends GrouperProvisioningBaseTest {
 //    assertEquals(0, GrouperUtil.intValue(grouperProvisioner.getDebugMap().get("messageCountForProvisioner"), 0));
     
   
+  }
+
+  /**
+   * GRP-7664: an entity whose matching id matches two target entities gets a MAT error in the full sync.  The
+   * incremental retries the error and must keep it, not clear it and link one of the two target entities
+   */
+  public void testSimpleGroupLdapPaDuplicateTargetEntityMatchingError() {
+    
+    configureLdapPaTestCase();
+
+    new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName("provisioner.sqlProvTest.scoreConvertToFullSyncThreshold").value("200").store();
+
+    fullProvision();
+    incrementalProvision();
+
+    Stem stem = new StemSave(this.grouperSession).assignName("test").save();
+    
+    Group testGroup = new GroupSave(this.grouperSession).assignName("test:testGroup").save();
+    
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+    testGroup.addMember(SubjectTestHelper.SUBJ1, false);
+    
+    Member member0 = MemberFinder.findBySubject(this.grouperSession, SubjectTestHelper.SUBJ0, true);
+    Member member1 = MemberFinder.findBySubject(this.grouperSession, SubjectTestHelper.SUBJ1, true);
+    
+    final GrouperProvisioningAttributeValue attributeValue = new GrouperProvisioningAttributeValue();
+    attributeValue.setDirectAssignment(true);
+    attributeValue.setDoProvision("sqlProvTest");
+    attributeValue.setTargetName("sqlProvTest");
+    attributeValue.setStemScopeString("sub");
+  
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(attributeValue, stem);
+  
+    // add some entities
+    for (int i=0;i<10;i++) {
+      String uuid = GrouperUuid.getUuid();
+      String dn = "dn_test.subject." + i;
+      new GcDbAccess().sql("insert into testgrouper_prov_ldap_entity (entity_uuid) values (?)").addBindVar(uuid).executeSql();
+      new GcDbAccess().sql("insert into testgrouper_pro_dap_entity_attr (entity_uuid, entity_attribute_name, entity_attribute_value) values (?,?,?)")
+        .addBindVar(uuid).addBindVar("dn").addBindVar(dn).executeSql();
+      new GcDbAccess().sql("insert into testgrouper_pro_dap_entity_attr (entity_uuid, entity_attribute_name, entity_attribute_value) values (?,?,?)")
+        .addBindVar(uuid).addBindVar("employeeId").addBindVar("test.subject." + i).executeSql();
+    }
+    
+    // test.subject.0 is in the target twice
+    {
+      String uuid = GrouperUuid.getUuid();
+      new GcDbAccess().sql("insert into testgrouper_prov_ldap_entity (entity_uuid) values (?)").addBindVar(uuid).executeSql();
+      new GcDbAccess().sql("insert into testgrouper_pro_dap_entity_attr (entity_uuid, entity_attribute_name, entity_attribute_value) values (?,?,?)")
+        .addBindVar(uuid).addBindVar("dn").addBindVar("dn_test.subject.0_duplicate").executeSql();
+      new GcDbAccess().sql("insert into testgrouper_pro_dap_entity_attr (entity_uuid, entity_attribute_name, entity_attribute_value) values (?,?,?)")
+        .addBindVar(uuid).addBindVar("employeeId").addBindVar("test.subject.0").executeSql();
+    }
+    
+    fullProvision("sqlProvTest", true);
+    
+    GcGrouperSync gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, "sqlProvTest");
+    {
+      GcGrouperSyncMember gcGrouperSyncMember0 = gcGrouperSync.getGcGrouperSyncMemberDao().memberRetrieveByMemberId(member0.getId());
+      assertEquals(GcGrouperSyncErrorCode.MAT, gcGrouperSyncMember0.getErrorCode());
+      assertTrue(gcGrouperSyncMember0.getErrorMessage(), gcGrouperSyncMember0.getErrorMessage().contains("matches 2 target entities"));
+      GcGrouperSyncMember gcGrouperSyncMember1 = gcGrouperSync.getGcGrouperSyncMemberDao().memberRetrieveByMemberId(member1.getId());
+      assertNull(gcGrouperSyncMember1.getErrorCode());
+    }
+    
+    String memberSql = "select attribute_value from testgrouper_pro_ldap_group_attr where group_uuid = ? and attribute_name = 'member'";
+    
+    Set<String> membersInTarget = new HashSet<String>(new GcDbAccess().sql(memberSql).addBindVar("test:testGroup").selectList(String.class));
+    assertEquals(GrouperUtil.toStringForLog(membersInTarget), 1, membersInTarget.size());
+    assertTrue(membersInTarget.contains("dn_test.subject.1"));
+
+    // this retries the error, which is still there
+    Hib3GrouperLoaderLog hib3GrouperLoaderLog = incrementalProvision(defaultConfigId(), true, true, true);
+    assertEquals("ERROR", hib3GrouperLoaderLog.getStatus());
+    
+    GrouperProvisioner grouperProvisioner = GrouperProvisioner.retrieveInternalLastProvisioner();
+    assertTrue(GrouperUtil.intValue(grouperProvisioner.getDebugMap().get("addErrorsToQueue"), 0) > 0);
+    assertTrue(GrouperUtil.intValue(grouperProvisioner.getDebugMap().get("retrieveEntitiesAmbiguousSearchValue"), 0) > 0);
+
+    gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, "sqlProvTest");
+    {
+      GcGrouperSyncMember gcGrouperSyncMember0 = gcGrouperSync.getGcGrouperSyncMemberDao().memberRetrieveByMemberId(member0.getId());
+      assertEquals(GcGrouperSyncErrorCode.MAT, gcGrouperSyncMember0.getErrorCode());
+    }
+
+    // neither target entity for test.subject.0 was linked and added to the group
+    membersInTarget = new HashSet<String>(new GcDbAccess().sql(memberSql).addBindVar("test:testGroup").selectList(String.class));
+    assertEquals(GrouperUtil.toStringForLog(membersInTarget), 1, membersInTarget.size());
+    assertTrue(membersInTarget.contains("dn_test.subject.1"));
+    
+    // both target entities are still there
+    int duplicateCount = new GcDbAccess().sql("select count(1) from testgrouper_pro_dap_entity_attr where entity_attribute_name = 'employeeId' and entity_attribute_value = ?")
+        .addBindVar("test.subject.0").select(int.class);
+    assertEquals(2, duplicateCount);
   }
 
   public void testSimpleMembershipGroupNameSubjectIdDeleteLogDaemon() {
