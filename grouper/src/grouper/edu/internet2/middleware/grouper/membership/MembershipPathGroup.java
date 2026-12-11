@@ -25,6 +25,7 @@ import java.util.TreeSet;
 
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import edu.internet2.middleware.grouper.Composite;
 import edu.internet2.middleware.grouper.Field;
@@ -1025,7 +1026,9 @@ public class MembershipPathGroup {
           Field memberField = null;
           
           if (isGroup && StringUtils.equals(currentGroupSet.getMemberGroupId(), this.ownerGroup.getId())) {
-            memberField = field;
+            // the owner group can also be on the path as a member of itself, e.g. a group with UPDATE granted to
+            // its own members, so take the field from the group set, not from the group id
+            memberField = Strings.CS.equals(currentGroupSet.getMemberFieldId(), field.getId()) ? field : Group.getDefaultList();
             memberGroup = this.ownerGroup;
           } else {
             //else its a member of a group
@@ -1033,7 +1036,8 @@ public class MembershipPathGroup {
             memberField = Group.getDefaultList();
             allowed = allowed && groupsSecure.contains(memberGroup);
           }
-          if (memberGroup.hasComposite()) {
+          // a composite only makes the members list, so a privilege on a composite group is not a composite step
+          if (memberGroup.hasComposite() && Strings.CS.equals(memberField.getId(), Group.getDefaultList().getId())) {
     
             Composite composite = memberGroup.getComposite(true);
             CompositeType compositeType = composite.getType();
@@ -1084,7 +1088,9 @@ public class MembershipPathGroup {
         
       }
       
-      if (memberGroup != null && memberGroup.hasComposite()) {
+      // only a membership in the composite comes from its factors, not a privilege on it
+      if (memberGroup != null && memberGroup.hasComposite()
+          && Strings.CS.equals(groupSet.getMemberFieldId(), Group.getDefaultList().getId())) {
         
         //lets analyze each factor
         Composite composite = memberGroup.getComposite(true);

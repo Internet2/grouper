@@ -75,9 +75,10 @@ public class MembershipPathGroupTest extends GrouperTest {
    * 
    */
   public void testCompositePrivilege() {
-    runCompositeMembershipChangeLogConsumer();
-
     GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    // the first run of the consumer starts at the end of the change log, so run it before making changes
+    runCompositeMembershipChangeLogConsumer();
 
     Group g0 = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths2:privGroup").save();
     Group g1 = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths2:endGroup").save();
@@ -145,6 +146,94 @@ public class MembershipPathGroupTest extends GrouperTest {
 //    test.subject.0 (fields: optins):  -> test:mpaths2:factor2 -> test:mpaths2:endGroup (composite intersection in test:mpaths2:factor1 and in test:mpaths2:factor2) -> test:mpaths2:privGroup
 
 
+  }
+
+  /**
+   * a privilege on a composite group comes from who it is granted to, not from the composite's factors
+   */
+  public void testPrivilegeOnCompositeGroup() {
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    // the first run of the consumer starts at the end of the change log, so run it before making changes
+    runCompositeMembershipChangeLogConsumer();
+
+    Group adminGroup = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths3:adminGroup").save();
+    Group compositeGroup = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths3:compositeGroup").save();
+    Group factor1 = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths3:factor1").save();
+    Group factor2 = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths3:factor2").save();
+    Subject s0 = SubjectFinder.findById("test.subject.0", true);
+
+    // subject 0 is in the composite through factor1, and has admin on it through adminGroup
+    compositeGroup.addCompositeMember(CompositeType.COMPLEMENT, factor1, factor2);
+    factor1.addMember(s0);
+    adminGroup.addMember(s0);
+    compositeGroup.grantPriv(adminGroup.toSubject(), AccessPrivilege.ADMIN);
+    runCompositeMembershipChangeLogConsumer();
+
+    MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(compositeGroup, s0);
+    List<MembershipPath> membershipPaths = new ArrayList<MembershipPath>(membershipPathGroup.getMembershipPaths());
+    String membershipPathGroupString = membershipPathGroup.toString();
+
+    // only the path through adminGroup, none through factor1
+    assertEquals(membershipPathGroupString, 1, membershipPaths.size());
+    MembershipPath membershipPath = membershipPaths.get(0);
+    assertTrue(membershipPathGroupString, membershipPath.isPathAllowed());
+    assertEquals(membershipPathGroupString, 2, membershipPath.getMembershipPathNodes().size());
+    assertEquals(membershipPathGroupString, "test:mpaths3:adminGroup", membershipPath.getMembershipPathNodes().get(0).getOwnerGroup().getName());
+    assertEquals(membershipPathGroupString, "test:mpaths3:compositeGroup", membershipPath.getMembershipPathNodes().get(1).getOwnerGroup().getName());
+
+    // the privilege step is not a composite step
+    assertFalse(membershipPathGroupString, membershipPath.getMembershipPathNodes().get(1).isComposite());
+    assertEquals(membershipPathGroupString, 1, membershipPath.getFields().size());
+    assertEquals(membershipPathGroupString, "admins", membershipPath.getFields().iterator().next().getName());
+
+    // the membership trace of the composite still goes through its factor
+    membershipPathGroup = MembershipPathGroup.analyze(compositeGroup, s0, Group.getDefaultList());
+    membershipPaths = new ArrayList<MembershipPath>(membershipPathGroup.getMembershipPaths());
+    membershipPathGroupString = membershipPathGroup.toString();
+    assertEquals(membershipPathGroupString, 1, membershipPaths.size());
+    assertEquals(membershipPathGroupString, "test:mpaths3:factor1", membershipPaths.get(0).getMembershipPathNodes().get(0).getOwnerGroup().getName());
+    assertTrue(membershipPathGroupString, membershipPaths.get(0).getMembershipPathNodes().get(1).isComposite());
+  }
+
+  /**
+   * a composite group can grant a privilege to its own members: the path is the factor, then the membership in
+   * the composite, then the privilege on that same composite
+   */
+  public void testCompositePrivilegeOnItself() {
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    // the first run of the consumer starts at the end of the change log, so run it before making changes
+    runCompositeMembershipChangeLogConsumer();
+
+    Group compositeGroup = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths4:compositeGroup").save();
+    Group factor1 = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths4:factor1").save();
+    Group factor2 = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test:mpaths4:factor2").save();
+    Subject s0 = SubjectFinder.findById("test.subject.0", true);
+
+    compositeGroup.addCompositeMember(CompositeType.COMPLEMENT, factor1, factor2);
+    factor1.addMember(s0);
+    compositeGroup.grantPriv(compositeGroup.toSubject(), AccessPrivilege.UPDATE);
+    runCompositeMembershipChangeLogConsumer();
+
+    MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(compositeGroup, s0);
+    List<MembershipPath> membershipPaths = new ArrayList<MembershipPath>(membershipPathGroup.getMembershipPaths());
+    String membershipPathGroupString = membershipPathGroup.toString();
+
+    assertEquals(membershipPathGroupString, 1, membershipPaths.size());
+    List<MembershipPathNode> nodes = membershipPaths.get(0).getMembershipPathNodes();
+    assertEquals(membershipPathGroupString, 3, nodes.size());
+
+    // the factor
+    assertEquals(membershipPathGroupString, "test:mpaths4:factor1", nodes.get(0).getOwnerGroup().getName());
+
+    // the membership in the composite
+    assertEquals(membershipPathGroupString, "test:mpaths4:compositeGroup", nodes.get(1).getOwnerGroup().getName());
+    assertTrue(membershipPathGroupString, nodes.get(1).isComposite());
+    assertEquals(membershipPathGroupString, "test:mpaths4:factor2", nodes.get(1).getOtherFactor().getName());
+
+    // the privilege on the same composite
+    assertEquals(membershipPathGroupString, "test:mpaths4:compositeGroup", nodes.get(2).getOwnerGroup().getName());
+    assertFalse(membershipPathGroupString, nodes.get(2).isComposite());
+    assertEquals(membershipPathGroupString, "updaters", membershipPaths.get(0).getFields().iterator().next().getName());
   }
   
   /**
