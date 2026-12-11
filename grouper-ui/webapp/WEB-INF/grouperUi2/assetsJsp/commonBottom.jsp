@@ -41,7 +41,7 @@
   }
 %>
 </script>
-<script src="../../grouperExternal/public/assets/js/grouperUiUrlOperationGuard.js?updated=20261127"></script>
+<script src="../../grouperExternal/public/assets/js/grouperUiUrlOperationGuard.js?updated=20261211"></script>
 
 <script src="../../grouperExternal/public/assets/js/jquery.blockUI.js"></script>
 <script src="../../grouperExternal/public/assets/nifty/niftycube.js"></script>

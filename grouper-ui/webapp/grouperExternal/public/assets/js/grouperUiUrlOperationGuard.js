@@ -65,12 +65,15 @@
    * emailed invite link (it registers the logged in invitee for their own invites).  Left out here because
    * their handler acts in these releases (open them from the menus, which go through guiV2link):
    *   UiV2ProvisionerConfiguration.diagnostics: runs diagnostics (creates the test group, adds the test subject) when provisionerInitted=true
-   *   UiV2Admin.daemonJobs: runs, disables, enables or failsafe-approves a daemon when action and jobName are given
    *   UiV2Provisioning.provisioningToOnGroup: saves the provisioning assignment at once when the target has no group metadata (4.26.0, 5.8.0-7.8.0)
+   * UiV2Admin.daemonJobs is listed: in releases with GRP-7503 its handler only displays from the URL (the job actions
+   * are in daemonJobsSubmit), and people refresh and bookmark that screen.  In releases before GRP-7503 it runs,
+   * disables, enables or failsafe-approves a daemon when action and jobName are given, so take it out of this list there
    */
   var allowedOperationList = [
     'Logout.logout',
     'UiV2Admin.addDaemon',
+    'UiV2Admin.daemonJobs',
     'UiV2Admin.editDaemon',
     'UiV2Admin.instrumentation',
     'UiV2Admin.jobHistoryChart',
