@@ -68,6 +68,7 @@ public class GrouperMcpToolNames {
     toolNames.add("entity_get");
     toolNames.add("entity_whoami");
     toolNames.add("group_has_member");
+    toolNames.add("membership_trace");
     toolNames.add("institutional_tools");
     toolNames.add("recipe");
     // get is a read, the other actions are writes (GRP-7607)

@@ -80,6 +80,9 @@ public class GrouperAiAgentToolSummaries {
     summary("group_has_member", "Check whether subjects are members of a group, now or at a "
         + "point in time.");
 
+    summary("membership_trace", "Explain why a subject is a member of a group, or has a "
+        + "privilege on it: the paths through nested groups and composites, in one call.");
+
     summary("institutional_tools", "Run this institution's own tools (GSH templates): action "
         + "'schema' with a template's configId gives its inputs, then 'execute' runs it.");
     keptFrom("institutional_tools", GrouperMcpInstitutionalTools.AVAILABLE_TEMPLATES);

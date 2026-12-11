@@ -48,6 +48,7 @@ import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpGroupSave;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpHasMember;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpInstitutionalTools;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpLdapSearch;
+import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpMembershipTrace;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpRecipeTool;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpSqlGetSchema;
 import edu.internet2.middleware.grouper.ws.mcp.GrouperMcpSqlSelect;
@@ -331,6 +332,20 @@ public class GrouperToolRegistration {
       }
       public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
         return GrouperMcpHasMember.execute(arguments, authUser);
+      }
+    });
+
+    GrouperToolRegistry.register(new GrouperToolLegacyAdapter("membership_trace",
+        GrouperToolCategory.readonly) {
+      public GrouperToolResultBound resultBound() {
+        // one group and subject, paths capped at GrouperMcpMembershipTrace.MAX_PATHS
+        return GrouperToolResultBound.cappedInTool;
+      }
+      public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {
+        return GrouperMcpMembershipTrace.toolDefinition();
+      }
+      public ObjectNode execute(JsonNode arguments, GrouperMcpAuthUser authUser) {
+        return GrouperMcpMembershipTrace.execute(arguments, authUser);
       }
     });
 

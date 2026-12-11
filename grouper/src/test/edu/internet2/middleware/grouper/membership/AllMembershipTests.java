@@ -31,6 +31,7 @@ public class AllMembershipTests {
         "Test for edu.internet2.middleware.grouper.membership");
     //$JUnit-BEGIN$
     suite.addTestSuite(MembershipDateChangeAuditTest.class);
+    suite.addTestSuite(MembershipTraceTest.class);
     suite.addTestSuite(MembershipWriteAuthorizationTest.class);
     suite.addTestSuite(TestMembership1.class);
     suite.addTestSuite(TestMembership12.class);

@@ -89,10 +89,11 @@ public class MembershipPathNode implements Comparable<MembershipPathNode> {
    * @param theOwnerGroup
    */
   public MembershipPathNode(Field field, Group theOwnerGroup) {
-    if (field.isGroupListField()) {
-      this.setMembershipOwnerType(MembershipOwnerType.list);
-    } else if (field.isGroupAccessField()) {
+    // isGroupListField() is also true for access fields, so check for a privilege first
+    if (field.isGroupAccessField()) {
       this.setMembershipOwnerType(MembershipOwnerType.groupPrivilege);
+    } else if (field.isGroupListField()) {
+      this.setMembershipOwnerType(MembershipOwnerType.list);
     } else {
       throw new RuntimeException("Not expecting field type: " + field);
     }
