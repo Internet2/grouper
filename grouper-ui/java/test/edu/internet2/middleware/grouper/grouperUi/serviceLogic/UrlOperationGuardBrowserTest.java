@@ -262,11 +262,12 @@ public class UrlOperationGuardBrowserTest extends TestCase {
 
   /**
    * 2026-11-11: screens whose handler acts when a request parameter selects another branch are no longer allowed from
-   * the browser URL.  A crafted daemon jobs link with action=runNow and a crafted provisioner diagnostics link with
-   * provisionerInitted=true are refused (message shown, console warning names the operation).  The job and provisioner
-   * names do not exist, so even without the guard nothing would run (the handler would just error), but the refusal
-   * message only comes from the guard.  The daemon jobs screen still opens from an in-page link (guiV2link, what the
-   * menus call).
+   * the browser URL.  A crafted provisioner diagnostics link with provisionerInitted=true is refused (message shown,
+   * console warning names the operation).  The provisioner name does not exist, so even without the guard nothing
+   * would run (the handler would just error), but the refusal message only comes from the guard.  The daemon jobs
+   * screen is allowed from the URL (its handler only displays there, the job actions are in daemonJobsSubmit), so a
+   * daemon jobs link, even with action=runNow, loads the screen and is not refused.  It also still opens from an
+   * in-page link (guiV2link, what the menus call).
    * @throws Exception
    */
   public void testActingScreenLinksRefusedMenuStillWorks() throws Exception {
@@ -290,7 +291,6 @@ public class UrlOperationGuardBrowserTest extends TestCase {
       login(page, baseUrl);
 
       String[][] craftedLinks = new String[][] {
-          {"UiV2Admin.daemonJobs", "&action=runNow&jobName=secPatch52NoSuchJob"},
           {"UiV2ProvisionerConfiguration.diagnostics", "&provisionerConfigId=secPatch52NoSuchProvisioner"
               + "&provisionerInitted=true&diagnosticsGroupNameName=test%3AsecPatch52Diagnostics"
               + "&diagnosticsSubjectIdOrIdentifierName=" + SUBJECT_ID},
@@ -304,6 +304,16 @@ public class UrlOperationGuardBrowserTest extends TestCase {
           warned = warned || warning.contains(craftedLink[0]);
         }
         assertTrue("guard must refuse " + craftedLink[0] + " from the URL: " + consoleWarnings, warned);
+      }
+
+      // the daemon jobs screen loads from the URL (refresh, bookmark), and the action params do not make it refused
+      consoleWarnings.clear();
+      page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=UiV2Admin.daemonJobs&action=runNow&jobName=secPatch52NoSuchJob");
+      page.locator("#daemonJobsResultsId").waitFor(new com.microsoft.playwright.Locator.WaitForOptions()
+          .setState(com.microsoft.playwright.options.WaitForSelectorState.ATTACHED));
+      assertEquals("daemon jobs from the URL must not be refused", 0, page.getByText(NOT_ALLOWED_TEXT).count());
+      for (String warning : consoleWarnings) {
+        assertFalse("guard must not refuse daemon jobs: " + warning, warning.contains("UiV2Admin.daemonJobs"));
       }
 
       // the menu way in: an in-page link (guiV2link) to the daemon jobs screen still loads it
