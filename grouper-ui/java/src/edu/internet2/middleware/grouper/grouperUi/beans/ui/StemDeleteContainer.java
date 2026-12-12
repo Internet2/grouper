@@ -120,6 +120,69 @@ public class StemDeleteContainer {
   }
 
   /**
+   * if should obliterate local entities
+   */
+  private boolean obliterateEntities;
+
+  /**
+   * if should obliterate local entities
+   * @return the obliterateEntities
+   */
+  public boolean isObliterateEntities() {
+    return this.obliterateEntities;
+  }
+
+  /**
+   * if should obliterate local entities
+   * @param obliterateEntities1 the obliterateEntities to set
+   */
+  public void setObliterateEntities(boolean obliterateEntities1) {
+    this.obliterateEntities = obliterateEntities1;
+  }
+
+  /**
+   * local entity count
+   */
+  private int entityCount;
+
+  /**
+   * local entity count
+   * @return the entityCount
+   */
+  public int getEntityCount() {
+    return this.entityCount;
+  }
+
+  /**
+   * local entity count
+   * @param entityCount1 the entityCount to set
+   */
+  public void setEntityCount(int entityCount1) {
+    this.entityCount = entityCount1;
+  }
+
+  /**
+   * local entity count total (even ones not allowed to delete)
+   */
+  private int entityCountTotal;
+
+  /**
+   * local entity count total (even ones not allowed to delete)
+   * @return the entityCountTotal
+   */
+  public int getEntityCountTotal() {
+    return this.entityCountTotal;
+  }
+
+  /**
+   * local entity count total (even ones not allowed to delete)
+   * @param entityCountTotal1 the entityCountTotal to set
+   */
+  public void setEntityCountTotal(int entityCountTotal1) {
+    this.entityCountTotal = entityCountTotal1;
+  }
+
+  /**
    * obliterate only one level 
    */
   private boolean obliterateStemScopeOne;
@@ -365,7 +428,7 @@ public class StemDeleteContainer {
    * @return the obliterate count
    */
   public int getObliterateCount() {
-    return this.attributeDefCountTotal + this.attributeDefNameCountTotal + this.stemCountTotal + this.groupCountTotal;
+    return this.attributeDefCountTotal + this.attributeDefNameCountTotal + this.stemCountTotal + this.groupCountTotal + this.entityCountTotal;
   }
   
   /**

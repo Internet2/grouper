@@ -52,6 +52,7 @@ import edu.internet2.middleware.grouper.attr.finder.AttributeDefNameFinder;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.GrouperHibernateConfig;
 import edu.internet2.middleware.grouper.changeLog.ChangeLogTempToEntity;
+import edu.internet2.middleware.grouper.entity.EntitySave;
 import edu.internet2.middleware.grouper.exception.GrantPrivilegeException;
 import edu.internet2.middleware.grouper.exception.GrouperSessionException;
 import edu.internet2.middleware.grouper.exception.InsufficientPrivilegeException;
@@ -106,7 +107,7 @@ public class TestStem extends GrouperTest {
    * @param args String[]
    */
   public static void main(String[] args) {
-    TestRunner.run(new TestStem("testStemObliterate2AttributeDef3"));
+    TestRunner.run(new TestStem("testDeleteEntities"));
     //TestRunner.run(TestStem.class);
     //stemObliterate2setup();
     //loadLotsOfData(3, 3, 3, 3, 3);
@@ -697,6 +698,53 @@ public class TestStem extends GrouperTest {
     
     assertNull(stem);
     
+  }
+  
+  /**
+   * obliterate a folder that only has local entities in it
+   */
+  public void testObliterateLocalEntities() {
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    Stem stem = new StemSave(grouperSession).assignName("test:entityFolder").assignCreateParentStemsIfNotExist(true).save();
+    new EntitySave(grouperSession).assignName("test:entityFolder:entity1").save();
+    new EntitySave(grouperSession).assignName("test:entityFolder:entity2").save();
+
+    assertNotNull(GroupFinder.findByName(grouperSession, "test:entityFolder:entity1", false, new QueryOptions().secondLevelCache(false)));
+    assertFalse(stem.isEmpty());
+    assertTrue(stem.isCanObliterate(Scope.SUB));
+    
+    Stem.StemObliterateResults stemObliterateResults = Stem.retrieveObliterateResults();
+    assertEquals(0, stemObliterateResults.getGroupCount());
+    assertEquals(2, stemObliterateResults.getEntityCount());
+    assertEquals(2, stemObliterateResults.getEntityCountTotal());
+    assertEquals(2, GrouperUtil.length(stemObliterateResults.getEntities()));
+    
+    stem.obliterate(false, false);
+    
+    stemObliterateResults = Stem.retrieveObliterateResults();
+    assertEquals(0, stemObliterateResults.getGroupCount());
+    assertEquals(2, stemObliterateResults.getEntityCount());
+    assertEquals(1, stemObliterateResults.getStemCount());
+    
+    assertNull(StemFinder.findByName(grouperSession, "test:entityFolder", false, new QueryOptions().secondLevelCache(false)));
+    assertNull(GroupFinder.findByName(grouperSession, "test:entityFolder:entity1", false, new QueryOptions().secondLevelCache(false)));
+    assertNull(GroupFinder.findByName(grouperSession, "test:entityFolder:entity2", false, new QueryOptions().secondLevelCache(false)));
+  }
+  
+  /**
+   * delete only local entities from a folder, groups stay
+   */
+  public void testDeleteEntities() {
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    Stem stem = new StemSave(grouperSession).assignName("test:entityFolder").assignCreateParentStemsIfNotExist(true).save();
+    new EntitySave(grouperSession).assignName("test:entityFolder:entity1").save();
+    new GroupSave(grouperSession).assignName("test:entityFolder:group1").save();
+
+    assertNotNull(GroupFinder.findByName(grouperSession, "test:entityFolder:entity1", false, new QueryOptions().secondLevelCache(false)));
+    assertEquals(1, stem.deleteEntities(false, false, Scope.ONE).size());
+    
+    assertNull(GroupFinder.findByName(grouperSession, "test:entityFolder:entity1", false, new QueryOptions().secondLevelCache(false)));
+    assertNotNull(GroupFinder.findByName(grouperSession, "test:entityFolder:group1", false, new QueryOptions().secondLevelCache(false)));
   }
   
   /**

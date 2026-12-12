@@ -5383,9 +5383,68 @@ public class Stem extends GrouperAPI implements GrouperHasContext, Owner,
       this.attributeDefNameCount = attributeDefNameCount1;
     }
 
+    /**
+     * local entity count total (even ones not allowed to delete)
+     */
+    private int entityCountTotal;
+
+    /**
+     * local entity count total (even ones not allowed to delete)
+     * @return the entityCountTotal
+     */
+    public int getEntityCountTotal() {
+      return this.entityCountTotal;
+    }
+
+    /**
+     * local entity count total (even ones not allowed to delete)
+     * @param entityCountTotal1 the entityCountTotal to set
+     */
+    public void setEntityCountTotal(int entityCountTotal1) {
+      this.entityCountTotal = entityCountTotal1;
+    }
+
+    /**
+     * local entity count
+     */
+    private int entityCount;
+
+    /**
+     * local entity count
+     * @return the entityCount
+     */
+    public int getEntityCount() {
+      return this.entityCount;
+    }
+
+    /**
+     * local entity count
+     * @param entityCount1 the entityCount to set
+     */
+    public void setEntityCount(int entityCount1) {
+      this.entityCount = entityCount1;
+    }
+
     private Set<AttributeDef> attributeDefs;
     private Set<Stem> stems;
     private Set<Group> groups;
+    private Set<Group> entities;
+
+    /**
+     * local entities to be deleted
+     * @return the entities
+     */
+    public Set<Group> getEntities() {
+      return this.entities;
+    }
+
+    /**
+     * local entities to be deleted
+     * @param entities1 the entities to set
+     */
+    public void setEntities(Set<Group> entities1) {
+      this.entities = entities1;
+    }
 
     
     public Set<AttributeDef> getAttributeDefs() {
@@ -5462,6 +5521,12 @@ public class Stem extends GrouperAPI implements GrouperHasContext, Owner,
       Set<Group> groups = deleteGroups(printOutput, testOnly, Scope.ONE);
   
       stemObliterateResults.setGroupCount(stemObliterateResults.getGroupCount() + GrouperUtil.length(groups));
+    }
+    
+    {
+      Set<Group> entities = deleteEntities(printOutput, testOnly, Scope.ONE);
+  
+      stemObliterateResults.setEntityCount(stemObliterateResults.getEntityCount() + GrouperUtil.length(entities));
     }
     
     {
@@ -5572,6 +5637,13 @@ public class Stem extends GrouperAPI implements GrouperHasContext, Owner,
     stemObliterateResults.setGroups(groups);
 
     queryOptions = new QueryOptions().retrieveCount(true).retrieveResults(true);
+    Set<Group> entities = new GroupFinder().assignStemScope(scope).assignParentStemId(this.uuid)
+        .assignPrivileges(AccessPrivilege.ADMIN_PRIVILEGES).addTypeOfGroup(TypeOfGroup.entity)
+        .assignQueryOptions(queryOptions).findGroups();
+    stemObliterateResults.setEntityCount(GrouperUtil.intValue(queryOptions.getCount(), -1));
+    stemObliterateResults.setEntities(entities);
+
+    queryOptions = new QueryOptions().retrieveCount(true).retrieveResults(true);
     Set<Stem> stems = new StemFinder().assignStemScope(scope).assignParentStemId(this.uuid)
         .assignPrivileges(NamingPrivilege.ADMIN_PRIVILEGES)
         .assignQueryOptions(queryOptions).findStems();
@@ -5591,6 +5663,7 @@ public class Stem extends GrouperAPI implements GrouperHasContext, Owner,
       stemObliterateResults.setAttributeDefNameCountTotal(stemObliterateResults.getAttributeDefNameCount());
       stemObliterateResults.setStemCountTotal(stemObliterateResults.getStemCount());
       stemObliterateResults.setGroupCountTotal(stemObliterateResults.getGroupCount());
+      stemObliterateResults.setEntityCountTotal(stemObliterateResults.getEntityCount());
       return true;
     }
 
@@ -5613,6 +5686,11 @@ public class Stem extends GrouperAPI implements GrouperHasContext, Owner,
         Set<Group> groups2 = new GroupFinder().assignStemScope(scope).assignParentStemId(Stem.this.uuid)
             .assignQueryOptions(queryOptions).findGroups();
         stemObliterateResults.setGroupCountTotal(GrouperUtil.intValue(queryOptions.getCount(), -1));
+
+        queryOptions = new QueryOptions().retrieveCount(true).retrieveResults(true);
+        new GroupFinder().assignStemScope(scope).assignParentStemId(Stem.this.uuid)
+            .addTypeOfGroup(TypeOfGroup.entity).assignQueryOptions(queryOptions).findGroups();
+        stemObliterateResults.setEntityCountTotal(GrouperUtil.intValue(queryOptions.getCount(), -1));
 
         queryOptions = new QueryOptions().retrieveCount(true).retrieveResults(true);
         Set<Stem> stems2 = new StemFinder().assignStemScope(scope).assignParentStemId(Stem.this.uuid)
@@ -5639,6 +5717,9 @@ public class Stem extends GrouperAPI implements GrouperHasContext, Owner,
       return false;
     }
     if (stemObliterateResults.getGroupCount() != stemObliterateResults.getGroupCountTotal()) {
+      return false;
+    }
+    if (stemObliterateResults.getEntityCount() != stemObliterateResults.getEntityCountTotal()) {
       return false;
     }
     return true;
@@ -5745,6 +5826,38 @@ public class Stem extends GrouperAPI implements GrouperHasContext, Owner,
           }
         }
         groupIterator.remove();
+      }
+    }
+    
+    return deletedObjects;
+    
+  }
+
+  /**
+   * @param printOutput
+   * @param testOnly
+   * @param scope 
+   * @return local entities deleted or would be deleted
+   */
+  public Set<Group> deleteEntities(final boolean printOutput, final boolean testOnly, Scope scope) {
+    Set<Group> entities = new GroupFinder().assignStemScope(scope).assignParentStemId(this.uuid)
+        .assignPrivileges(AccessPrivilege.ADMIN_PRIVILEGES).addTypeOfGroup(TypeOfGroup.entity).findGroups();
+    
+    Set<Group> deletedObjects = new HashSet<Group>();
+    
+    for (Group entity : GrouperUtil.nonNull(entities)) {
+      
+      deletedObjects.add(entity);
+      
+      if (!testOnly) {
+        entity.delete();
+      }
+      if (printOutput) {
+        if (testOnly) {
+          System.out.println("Would be done deleting " + entity.getTypeOfGroup() + ": " + entity.getName());
+        } else {
+          System.out.println("Done deleting " + entity.getTypeOfGroup() + ": " + entity.getName());
+        }
       }
     }
     

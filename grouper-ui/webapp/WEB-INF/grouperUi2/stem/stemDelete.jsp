@@ -187,6 +187,27 @@ ${grouper:titleFromKeyAndText('stemDeletePageTitle', grouperRequestContainer.ste
                               </tr>
                             </c:if>
                             
+                            <c:if test="${grouperRequestContainer.stemDeleteContainer.entityCount > 0}">
+                              <tr>
+                                <td style="vertical-align: top; white-space: nowrap;"><strong><label for="stemDeleteEntitiesId"
+                                  >${textContainer.text['obliterateEntitiesLabel']}</label></strong></td>
+                                <td>
+                                  <select name="stemDeleteEntitiesName" id="stemDeleteEntitiesId" style="width: 30em"
+                                      onchange="ajax('../app/UiV2Stem.stemDelete', {formIds: 'deleteFolderFormId'}); return false;">
+                                    
+                                    <option value="true"
+                                        ${grouperRequestContainer.stemDeleteContainer.obliterateEntities == true ? 'selected="selected"' : '' }
+                                        >${textContainer.text['obliterateEntitiesTrue'] }</option>
+                                    <option value="false"
+                                        ${grouperRequestContainer.stemDeleteContainer.obliterateEntities == false ? 'selected="selected"' : '' }
+                                        >${textContainer.text['obliterateEntitiesFalse'] }</option>
+                                  </select>
+                                  <br />
+                                  <span class="description">${textContainer.text['obliterateEntitiesHint']}</span>
+                                </td>
+                              </tr>
+                            </c:if>
+                            
                             <tr>
                               <td style="vertical-align: top; white-space: nowrap;"><strong><label for="stemDeleteAttributeDefsId"
                                 >${textContainer.text['obliterateAttributeDefsLabel']}</label></strong></td>
@@ -254,6 +275,7 @@ ${grouper:titleFromKeyAndText('stemDeletePageTitle', grouperRequestContainer.ste
                         </c:choose>
                         
                         <c:if test="${grouperRequestContainer.stemDeleteContainer.obliterateGroups 
+                            || grouperRequestContainer.stemDeleteContainer.obliterateEntities
                             || grouperRequestContainer.stemDeleteContainer.obliterateEmptyStems
                             || grouperRequestContainer.stemDeleteContainer.obliterateAttributeDefs
                             || grouperRequestContainer.stemDeleteContainer.obliterateAttributeDefNames

@@ -2591,6 +2591,8 @@ public class UiV2Stem {
     stemDeleteContainer.setAttributeDefNameCountTotal(stemObliterateResults.getAttributeDefNameCountTotal());
     stemDeleteContainer.setGroupCount(stemObliterateResults.getGroupCount());
     stemDeleteContainer.setGroupCountTotal(stemObliterateResults.getGroupCountTotal());
+    stemDeleteContainer.setEntityCount(stemObliterateResults.getEntityCount());
+    stemDeleteContainer.setEntityCountTotal(stemObliterateResults.getEntityCountTotal());
     stemDeleteContainer.setStemCount(stemObliterateResults.getStemCount());
     stemDeleteContainer.setStemCountTotal(stemObliterateResults.getStemCountTotal());
 
@@ -2648,6 +2650,14 @@ public class UiV2Stem {
         }
         
         {
+          String stemDeleteEntities = request.getParameter("stemDeleteEntitiesName");
+          stemDeleteContainer.setObliterateEntities(GrouperUtil.booleanValue(stemDeleteEntities, false));
+          if (GrouperUtil.booleanValue(stemDeleteEntities, false)) {
+            grouperObjectsForRules.addAll(GrouperUtil.nonNull(stemObliterateResults.getEntities()));
+          }
+        }
+        
+        {
           String stemDeleteAttributeDefs = request.getParameter("stemDeleteAttributeDefsName");
           stemDeleteContainer.setObliterateAttributeDefs(GrouperUtil.booleanValue(stemDeleteAttributeDefs, false));
           if (GrouperUtil.booleanValue(stemDeleteAttributeDefs, false)) {
@@ -2689,6 +2699,7 @@ public class UiV2Stem {
         Set<GrouperObject> grouperObjectsForRules = new HashSet<>();
         grouperObjectsForRules.addAll(GrouperUtil.nonNull(stemObliterateResults.getStems()));
         grouperObjectsForRules.addAll(GrouperUtil.nonNull(stemObliterateResults.getGroups()));
+        grouperObjectsForRules.addAll(GrouperUtil.nonNull(stemObliterateResults.getEntities()));
         grouperObjectsForRules.addAll(GrouperUtil.nonNull(stemObliterateResults.getAttributeDefs()));
         grouperObjectsForRules.add(stem);
         
@@ -2761,12 +2772,10 @@ public class UiV2Stem {
 
       final RuntimeException[] RUNTIME_EXCEPTION = new RuntimeException[1];
       final boolean[] FINISHED = new boolean[]{false};
+      final boolean[] SUCCESS = new boolean[]{false};
       
       final Stem STEM = stem;
 
-      //go to the view stem screen for the parent since this stem is deleted
-      guiResponseJs.addAction(GuiScreenAction.newScript("guiV2link('operation=UiV2Stem.viewStem&stemId=" + stem.getParentUuid() + "')"));
-  
       final List<String> messages = new ArrayList<String>();
       
       final GrouperSession GROUPER_SESSION = grouperSession;
@@ -2782,7 +2791,7 @@ public class UiV2Stem {
 
           try {
             
-            stemDeleteSubmitHelper(STEM, stemDeleteContainer, loggedInSubject, messages, TEXT_CONTAINER_MAP);
+            SUCCESS[0] = stemDeleteSubmitHelper(STEM, stemDeleteContainer, loggedInSubject, messages, TEXT_CONTAINER_MAP);
             FINISHED[0] = true;
 
           } catch (RuntimeException re) {
@@ -2799,6 +2808,16 @@ public class UiV2Stem {
       GrouperFuture<Void> grouperFuture = GrouperUtil.executorServiceSubmit(GrouperUtil.retrieveExecutorService(), grouperCallable);
 
       GrouperFuture.waitForJob(grouperFuture, 60);
+
+      if (FINISHED[0] && !SUCCESS[0]) {
+
+        guiResponseJs.addAction(GuiScreenAction.newScript("guiV2link('operation=UiV2Stem.viewStem&stemId=" + stem.getId() + "')"));
+        guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, GrouperUtil.join(messages.iterator(), "<br />")));
+        return;
+      }
+
+      //go to the view stem screen for the parent since this stem is deleted
+      guiResponseJs.addAction(GuiScreenAction.newScript("guiV2link('operation=UiV2Stem.viewStem&stemId=" + stem.getParentUuid() + "')"));
 
       if (RUNTIME_EXCEPTION[0] != null) {
         throw RUNTIME_EXCEPTION[0];
@@ -2825,6 +2844,12 @@ public class UiV2Stem {
         if ((StringUtils.equals(stemDeleteContainer.getObliterateType(), "obliterateAll") || stemDeleteContainer.isObliterateGroups()) && stemDeleteContainer.getGroupCount() >= 0) {
 
           messages.add(TextContainer.retrieveFromRequest().getText().get("stemDeleteGroupsSuccess"));
+          
+        }
+
+        if ((StringUtils.equals(stemDeleteContainer.getObliterateType(), "obliterateAll") || stemDeleteContainer.isObliterateEntities()) && stemDeleteContainer.getEntityCount() > 0) {
+
+          messages.add(TextContainer.retrieveFromRequest().getText().get("stemDeleteEntitiesSuccess"));
           
         }
 
@@ -2858,8 +2883,9 @@ public class UiV2Stem {
    * @param loggedInSubject 
    * @param messages 
    * @param textContainerMap
+   * @return true if the delete succeeded, false if an error message was added to messages
    */
-  public void stemDeleteSubmitHelper(final Stem stem, final StemDeleteContainer stemDeleteContainer, final Subject loggedInSubject, List<String> messages, Map<String, String> textContainerMap) {
+  public boolean stemDeleteSubmitHelper(final Stem stem, final StemDeleteContainer stemDeleteContainer, final Subject loggedInSubject, List<String> messages, Map<String, String> textContainerMap) {
     
     try {
       
@@ -2873,6 +2899,10 @@ public class UiV2Stem {
         } else if (stemDeleteContainer.isObliterateGroupMemberships()) {
           Set<Group> groups = stem.deleteGroupMemberships(false, false, stemScope);
           stemDeleteContainer.setGroupCount(GrouperUtil.length(groups));
+        }
+        if (stemDeleteContainer.isObliterateEntities()) {
+          Set<Group> entities = stem.deleteEntities(false, false, stemScope);
+          stemDeleteContainer.setEntityCount(GrouperUtil.length(entities));
         }
         if (stemDeleteContainer.isObliterateAttributeDefs()) {
           Set<AttributeDef> attributeDefs = stem.deleteAttributeDefs(false, false, stemScope);
@@ -2904,6 +2934,8 @@ public class UiV2Stem {
         
         stemDeleteContainer.setGroupCount(stemObliterateResults.getGroupCount());
 
+        stemDeleteContainer.setEntityCount(stemObliterateResults.getEntityCount());
+
         stemDeleteContainer.setAttributeDefCount(stemObliterateResults.getAttributeDefCount());
         
         stemDeleteContainer.setAttributeDefNameCount(stemObliterateResults.getAttributeDefNameCount());
@@ -2927,7 +2959,7 @@ public class UiV2Stem {
       LOG.warn("Insufficient privilege exception for stem delete: " + SubjectHelper.getPretty(loggedInSubject), ipe);
       
       messages.add(textContainerMap.get("stemDeleteInsufficientPrivileges"));
-      return;
+      return false;
 
     } catch (StemDeleteException sde) {
       
@@ -2935,10 +2967,10 @@ public class UiV2Stem {
       
       messages.add(textContainerMap.get("stemErrorCantDelete"));
 
-      return;
+      return false;
 
     }
-    
+    return true;
   }
   
   /**
