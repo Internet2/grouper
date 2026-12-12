@@ -29,6 +29,7 @@ public class AllBrowserTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.app.browser");
     //$JUnit-BEGIN$
+    suite.addTestSuite(GrouperPlaywrightUtilsTest.class);
     suite.addTestSuite(GrouperUiBrowserTest.class);
     //$JUnit-END$
     return suite;

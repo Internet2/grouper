@@ -319,7 +319,7 @@ public class GrouperPage {
    * @return
    */
   public GrouperPage initializePage(String browserType) {
-    Playwright playwright = Playwright.create();
+    Playwright playwright = GrouperPlaywrightUtils.createPlaywright();
     BrowserType chromium = null;
     if (StringUtils.equalsIgnoreCase("firefox", browserType)) {
       chromium = playwright.firefox();
