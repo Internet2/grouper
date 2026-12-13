@@ -5620,6 +5620,35 @@ public class SqlProvisionerTest extends GrouperProvisioningBaseTest {
     int duplicateCount = new GcDbAccess().sql("select count(1) from testgrouper_pro_dap_entity_attr where entity_attribute_name = 'employeeId' and entity_attribute_value = ?")
         .addBindVar("test.subject.0").select(int.class);
     assertEquals(2, duplicateCount);
+
+    // GRP-7664: the MAT error must not be sticky.  Remove the duplicate target entity, the next incremental retries
+    // the error, finds exactly one target entity, clears the error, links it, and adds it to the group
+    String duplicateUuid = new GcDbAccess().sql("select entity_uuid from testgrouper_pro_dap_entity_attr where entity_attribute_name = 'dn' and entity_attribute_value = ?")
+        .addBindVar("dn_test.subject.0_duplicate").select(String.class);
+    assertNotNull(duplicateUuid);
+    new GcDbAccess().sql("delete from testgrouper_pro_dap_entity_attr where entity_uuid = ?").addBindVar(duplicateUuid).executeSql();
+    new GcDbAccess().sql("delete from testgrouper_prov_ldap_entity where entity_uuid = ?").addBindVar(duplicateUuid).executeSql();
+
+    // allow errors so the asserts below say what went wrong instead of the job status
+    incrementalProvision(defaultConfigId(), true, true, true);
+
+    grouperProvisioner = GrouperProvisioner.retrieveInternalLastProvisioner();
+    // the error was picked up and retried, and the search value is no longer ambiguous
+    assertTrue(GrouperUtil.intValue(grouperProvisioner.getDebugMap().get("addErrorsToQueue"), 0) > 0);
+    assertEquals(0, GrouperUtil.intValue(grouperProvisioner.getDebugMap().get("retrieveEntitiesAmbiguousSearchValue"), 0));
+
+    gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, "sqlProvTest");
+    {
+      GcGrouperSyncMember gcGrouperSyncMember0 = gcGrouperSync.getGcGrouperSyncMemberDao().memberRetrieveByMemberId(member0.getId());
+      assertNull(gcGrouperSyncMember0.getErrorMessage(), gcGrouperSyncMember0.getErrorCode());
+      assertNull(gcGrouperSyncMember0.getErrorMessage());
+    }
+
+    // test.subject.0 is now linked to the one remaining target entity and is in the group
+    membersInTarget = new HashSet<String>(new GcDbAccess().sql(memberSql).addBindVar("test:testGroup").selectList(String.class));
+    assertEquals(GrouperUtil.toStringForLog(membersInTarget), 2, membersInTarget.size());
+    assertTrue(membersInTarget.contains("dn_test.subject.0"));
+    assertTrue(membersInTarget.contains("dn_test.subject.1"));
   }
 
   public void testSimpleMembershipGroupNameSubjectIdDeleteLogDaemon() {
