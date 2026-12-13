@@ -54,7 +54,7 @@ ${grouper:title('changeLogMonitorTitle')}
       <tbody>
         <tr>
           <th style="width: 30%; white-space: nowrap;">${textContainer.text['changeLogMonitorPendingCount'] }</th>
-          <td>${changeLogMonitorContainer.formatNumber(changeLogMonitorContainer.pendingCount)}</td>
+          <td>${grouper:formatNumber(changeLogMonitorContainer.pendingCount)}</td>
         </tr>
         <tr>
           <th style="white-space: nowrap;">${textContainer.text['changeLogMonitorOldestPending'] }</th>
@@ -70,8 +70,8 @@ ${grouper:title('changeLogMonitorTitle')}
         </tr>
         <tr>
           <th style="white-space: nowrap;">${textContainer.text['changeLogMonitorMovedLastHour'] }</th>
-          <td>${changeLogMonitorContainer.formatNumber(changeLogMonitorContainer.movedLastHour)}
-            <span style="color: #767676;">(${changeLogMonitorContainer.formatNumber(changeLogMonitorContainer.movedPerMinute)} ${textContainer.text['changeLogMonitorPerMinute'] })</span></td>
+          <td>${grouper:formatNumber(changeLogMonitorContainer.movedLastHour)}
+            <span style="color: #767676;">(${grouper:formatNumber(changeLogMonitorContainer.movedPerMinute)} ${textContainer.text['changeLogMonitorPerMinute'] })</span></td>
         </tr>
         <tr>
           <th style="white-space: nowrap;">${textContainer.text['changeLogMonitorEstimatedTimeToEmpty'] }</th>
@@ -118,7 +118,7 @@ ${grouper:title('changeLogMonitorTitle')}
           <td>
             <c:choose>
               <c:when test="${changeLogMonitorContainer.maxSequenceNumber == null}">${textContainer.text['changeLogMonitorChangeLogEmpty'] }</c:when>
-              <c:otherwise>${changeLogMonitorContainer.formatNumber(changeLogMonitorContainer.maxSequenceNumber)}</c:otherwise>
+              <c:otherwise>${grouper:formatNumber(changeLogMonitorContainer.maxSequenceNumber)}</c:otherwise>
             </c:choose>
           </td>
         </tr>
@@ -166,7 +166,7 @@ ${grouper:title('changeLogMonitorTitle')}
                     </c:otherwise>
                   </c:choose>
                 </td>
-                <td style="text-align: right;">${changeLogMonitorContainer.formatNumber(consumer.entriesBehind)}</td>
+                <td style="text-align: right;">${grouper:formatNumber(consumer.entriesBehind)}</td>
                 <td>
                   <c:choose>
                     <c:when test="${!consumer.configured}"></c:when>

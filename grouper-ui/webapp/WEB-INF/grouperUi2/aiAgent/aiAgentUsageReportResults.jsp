@@ -41,24 +41,24 @@
                 </c:otherwise>
               </c:choose>
             </td>
-            <td style="text-align: right;">${aiAgentContainer.formatNumber(reportRow.messages)}</td>
-            <td style="text-align: right;">${aiAgentContainer.formatNumber(reportRow.modelCalls)}</td>
-            <td style="text-align: right;">${aiAgentContainer.formatNumber(reportRow.inputTokens)}</td>
-            <td style="text-align: right;">${aiAgentContainer.formatNumber(reportRow.cachedInputTokens)}</td>
-            <td style="text-align: right;">${aiAgentContainer.formatNumber(reportRow.outputTokens)}</td>
-            <td style="text-align: right;">${aiAgentContainer.formatNumber(reportRow.limitTokens)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(reportRow.messages)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(reportRow.modelCalls)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(reportRow.inputTokens)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(reportRow.cachedInputTokens)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(reportRow.outputTokens)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(reportRow.limitTokens)}</td>
           </tr>
         </c:forEach>
       </tbody>
       <tfoot>
         <tr>
           <th>${textContainer.text['aiAgentReportTotal'] }</th>
-          <th style="text-align: right;">${aiAgentContainer.formatNumber(aiAgentContainer.usageReportTotal.messages)}</th>
-          <th style="text-align: right;">${aiAgentContainer.formatNumber(aiAgentContainer.usageReportTotal.modelCalls)}</th>
-          <th style="text-align: right;">${aiAgentContainer.formatNumber(aiAgentContainer.usageReportTotal.inputTokens)}</th>
-          <th style="text-align: right;">${aiAgentContainer.formatNumber(aiAgentContainer.usageReportTotal.cachedInputTokens)}</th>
-          <th style="text-align: right;">${aiAgentContainer.formatNumber(aiAgentContainer.usageReportTotal.outputTokens)}</th>
-          <th style="text-align: right;">${aiAgentContainer.formatNumber(aiAgentContainer.usageReportTotal.limitTokens)}</th>
+          <th style="text-align: right;">${grouper:formatNumber(aiAgentContainer.usageReportTotal.messages)}</th>
+          <th style="text-align: right;">${grouper:formatNumber(aiAgentContainer.usageReportTotal.modelCalls)}</th>
+          <th style="text-align: right;">${grouper:formatNumber(aiAgentContainer.usageReportTotal.inputTokens)}</th>
+          <th style="text-align: right;">${grouper:formatNumber(aiAgentContainer.usageReportTotal.cachedInputTokens)}</th>
+          <th style="text-align: right;">${grouper:formatNumber(aiAgentContainer.usageReportTotal.outputTokens)}</th>
+          <th style="text-align: right;">${grouper:formatNumber(aiAgentContainer.usageReportTotal.limitTokens)}</th>
         </tr>
       </tfoot>
     </table>

@@ -43,7 +43,7 @@
                         <c:forEach items="${grouperRequestContainer.stemContainer.guiPITMembershipViews}" 
                           var="guiPITMembershipView" >
                           <tr>
-                            <!-- ${guiPITMembershipView.getPITMembershipView().getId()} -->
+                            <!-- ${guiPITMembershipView.PITMembershipView.id} -->
                             <td>&nbsp;</td>
                             <td class="expand foo-clicker">${guiPITMembershipView.guiSubject.shortLinkWithIcon} <br/>
                             </td>
@@ -51,8 +51,8 @@
                             </td>
                             <td class="expand foo-clicker">${guiPITMembershipView.ownerGuiGroup.shortLinkWithIcon} <br/>
                             </td>
-                            <td>${guiPITMembershipView.getStartTimeLabel()}</td>
-                            <td>${guiPITMembershipView.getEndTimeLabel()}</td>
+                            <td>${guiPITMembershipView.startTimeLabel}</td>
+                            <td>${guiPITMembershipView.endTimeLabel}</td>
                           </tr>
                           <c:set var="i" value="${i+1}" />
                         </c:forEach>
@@ -81,9 +81,9 @@
                             <td class="expand foo-clicker">${guiMembershipSubjectContainer.guiGroup.shortLinkWithIcon} <br/>
                             </td>
                             <c:if test="${grouperRequestContainer.stemContainer.showEnabledStatus}">
-                              <td>${guiMembershipContainer.getImmediateMembershipEnabledLabel()}</td>
-                              <td>${guiMembershipContainer.getImmediateMembershipStartDateLabel()}</td>
-                              <td>${guiMembershipContainer.getImmediateMembershipEndDateLabel()}</td>
+                              <td>${guiMembershipContainer.immediateMembershipEnabledLabel}</td>
+                              <td>${guiMembershipContainer.immediateMembershipStartDateLabel}</td>
+                              <td>${guiMembershipContainer.immediateMembershipEndDateLabel}</td>
                             </c:if>
                             <td data-hide="phone">
                               ${textContainer.text[grouper:concat2('groupMembershipAssignType_',guiMembershipContainer.membershipContainer.membershipAssignType)] }

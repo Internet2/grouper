@@ -47,12 +47,12 @@
                         <c:forEach items="${grouperRequestContainer.groupContainer.guiPITMembershipViews}" 
                           var="guiPITMembershipView" >
                           <tr>
-                            <!-- ${guiPITMembershipView.getPITMembershipView().getId()} -->
+                            <!-- ${guiPITMembershipView.PITMembershipView.id} -->
                             <td>&nbsp;</td>
-                            <td class="expand foo-clicker">${guiPITMembershipView.guiSubject.shortLinkWithIcon}<c:if test="${not empty guiPITMembershipView.guiSubject.subject.description}"> <button type="button" class="grouper-copy-btn" data-gr-copy-text="${grouperUtil.xmlEscape(guiPITMembershipView.guiSubject.subject.description)}" onclick="grouperCopyTextToClipboard(this);" aria-label="${textContainer.textEscapeXml['groupViewCopyEntityDescriptionTooltip']}" title="${textContainer.text['groupViewCopyEntityDescriptionTooltip']}" style="margin-left:4px;"><i class="fa fa-clone" aria-hidden="true"></i></button></c:if> <br/>
+                            <td class="expand foo-clicker">${guiPITMembershipView.guiSubject.shortLinkWithIcon}<c:if test="${not empty guiPITMembershipView.guiSubject.subject.description}"> <button type="button" class="grouper-copy-btn" data-gr-copy-text="${grouper:escapeHtml(guiPITMembershipView.guiSubject.subject.description)}" onclick="grouperCopyTextToClipboard(this);" aria-label="${textContainer.textEscapeXml['groupViewCopyEntityDescriptionTooltip']}" title="${textContainer.text['groupViewCopyEntityDescriptionTooltip']}" style="margin-left:4px;"><i class="fa fa-clone" aria-hidden="true"></i></button></c:if> <br/>
                             </td>
-                            <td>${guiPITMembershipView.getStartTimeLabel()}</td>
-                            <td>${guiPITMembershipView.getEndTimeLabel()}</td>
+                            <td>${guiPITMembershipView.startTimeLabel}</td>
+                            <td>${guiPITMembershipView.endTimeLabel}</td>
                             <td>
                               <div class="btn-group">
                                 <button type="button" data-toggle="dropdown" aria-label="${textContainer.text['ariaLabelGuiMoreMembershipActions']}" class="btn btn-mini dropdown-toggle" aria-haspopup="true" aria-expanded="false" onclick="$('#more-options${i}').is(':visible') === true ? $(this).attr('aria-expanded','false') : $(this).attr('aria-expanded',function(index, currentValue) { $('#more-options${i} li').first().focus();return true;});">${textContainer.text['groupViewActionsButton'] }<span class="caret"></span></button>
@@ -75,7 +75,7 @@
                                 <label class="checkbox checkbox-no-padding">
                                   <c:choose>
                                     <c:when test="${guiMembershipContainer.membershipContainer.membershipAssignType.immediate}">
-                                      <input type="checkbox" data-gr-member-checkbox="${grouperUtil.xmlEscape(guiMembershipSubjectContainer.guiSubject.subject.sourceId)}||${grouperUtil.xmlEscape(guiMembershipSubjectContainer.guiSubject.subject.id)}" aria-label="${textContainer.text['groupViewDetailsMembershipCheckboxAriaLabel']}" name="membershipRow_${i}" value="${guiMembershipContainer.membershipContainer.immediateMembership.uuid}" class="membershipCheckbox" />
+                                      <input type="checkbox" data-gr-member-checkbox="${grouper:escapeHtml(guiMembershipSubjectContainer.guiSubject.subject.sourceId)}||${grouper:escapeHtml(guiMembershipSubjectContainer.guiSubject.subject.id)}" aria-label="${textContainer.text['groupViewDetailsMembershipCheckboxAriaLabel']}" name="membershipRow_${i}" value="${guiMembershipContainer.membershipContainer.immediateMembership.uuid}" class="membershipCheckbox" />
                                     </c:when>
                                     <c:otherwise>
                                       <input type="checkbox" disabled="disabled"/>
@@ -84,12 +84,12 @@
                                 </label>
                               </c:if>
                             </td>
-                            <td class="expand foo-clicker">${guiMembershipSubjectContainer.guiSubject.shortLinkWithIcon}<c:if test="${not empty guiMembershipSubjectContainer.guiSubject.subject.description}"> <button type="button" class="grouper-copy-btn" data-gr-copy-text="${grouperUtil.xmlEscape(guiMembershipSubjectContainer.guiSubject.subject.description)}" onclick="grouperCopyTextToClipboard(this);" aria-label="${textContainer.textEscapeXml['groupViewCopyEntityDescriptionTooltip']}" title="${textContainer.text['groupViewCopyEntityDescriptionTooltip']}" style="margin-left:4px;"><i class="fa fa-clone" aria-hidden="true"></i></button></c:if> <br/>
+                            <td class="expand foo-clicker">${guiMembershipSubjectContainer.guiSubject.shortLinkWithIcon}<c:if test="${not empty guiMembershipSubjectContainer.guiSubject.subject.description}"> <button type="button" class="grouper-copy-btn" data-gr-copy-text="${grouper:escapeHtml(guiMembershipSubjectContainer.guiSubject.subject.description)}" onclick="grouperCopyTextToClipboard(this);" aria-label="${textContainer.textEscapeXml['groupViewCopyEntityDescriptionTooltip']}" title="${textContainer.text['groupViewCopyEntityDescriptionTooltip']}" style="margin-left:4px;"><i class="fa fa-clone" aria-hidden="true"></i></button></c:if> <br/>
                             </td>
                             <c:if test="${grouperRequestContainer.groupContainer.showEnabledStatus}">
-                              <td>${guiMembershipContainer.getImmediateMembershipEnabledLabel()}</td>
-                              <td>${guiMembershipContainer.getImmediateMembershipStartDateLabel()}</td>
-                              <td>${guiMembershipContainer.getImmediateMembershipEndDateLabel()}</td>
+                              <td>${guiMembershipContainer.immediateMembershipEnabledLabel}</td>
+                              <td>${guiMembershipContainer.immediateMembershipStartDateLabel}</td>
+                              <td>${guiMembershipContainer.immediateMembershipEndDateLabel}</td>
                             </c:if>
                             <td data-hide="phone">
                               ${textContainer.text[grouper:concat2('groupMembershipAssignType_',guiMembershipContainer.membershipContainer.membershipAssignType)] }

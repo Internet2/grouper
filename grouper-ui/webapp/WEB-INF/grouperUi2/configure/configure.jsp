@@ -123,7 +123,7 @@ ${grouper:title('miscellaneousConfigurationFilesBreadcrumb')}
 		                          <th colspan="5">
 		                            <h4 style="margin-top: 2em">${grouper:escapeHtml(guiConfigSection.configSectionMetadata.title) }</h4>
 		                            <c:if test="${! grouper:isBlank(guiConfigSection.configSectionMetadata.comment)}">
-		                              <p style="font-weight: normal;">${grouper:escapeHtml(guiConfigSection.configSectionMetadata.comment.trim()) }</p>
+		                              <p style="font-weight: normal;">${grouper:escapeHtml(fn:trim(guiConfigSection.configSectionMetadata.comment)) }</p>
 		                            </c:if>
 		                          </th>
 		                        </tr>

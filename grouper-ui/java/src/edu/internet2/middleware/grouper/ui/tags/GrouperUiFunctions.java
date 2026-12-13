@@ -19,6 +19,7 @@
  */
 package edu.internet2.middleware.grouper.ui.tags;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -510,6 +511,18 @@ public class GrouperUiFunctions {
     //probably doesnt need to be escaped, but who knows...
     return GrouperUtil.xmlEscape(StringUtils.defaultString(GrouperUiUtils.dateToString(locale, date)));
 
+  }
+
+  /**
+   * a count for the screen, with the digits grouped the way the browser's locale does it, e.g. 1,234,567.
+   * This is a taglib function rather than a method on a container since an EL method invocation
+   * does uncached reflection over the whole receiving class on every evaluation (GRP-7355)
+   * @param number the count
+   * @return the count, formatted
+   */
+  public static String formatNumber(long number) {
+    Locale locale = GrouperUiFilter.retrieveLocale();
+    return NumberFormat.getIntegerInstance(locale == null ? Locale.getDefault() : locale).format(number);
   }
 
   /**

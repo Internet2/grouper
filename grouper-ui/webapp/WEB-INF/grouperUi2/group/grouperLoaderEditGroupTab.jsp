@@ -377,7 +377,7 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                                         <div>
                                           <label class="checkbox">
                                             <input type="checkbox" disabled="disabled"
-                                              <c:if test="${defaultChecked.contains(','.concat(sourceConfig.id).concat(','))}">checked="checked"</c:if>
+                                              <c:if test="${fn:contains(defaultChecked, grouper:concat3(',', sourceConfig.id, ','))}">checked="checked"</c:if>
                                             />
                                             ${grouper:escapeHtml(sourceConfig.name)}
                                           </label>
@@ -394,7 +394,7 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                                         <div>
                                           <label class="checkbox">
                                             <input type="checkbox" name="grouperLoaderSubjectSourceId_${grouper:escapeHtml(sourceConfig.id)}" value="true"
-                                              <c:if test="${editChecked.contains(','.concat(sourceConfig.id).concat(','))}">checked="checked"</c:if>
+                                              <c:if test="${fn:contains(editChecked, grouper:concat3(',', sourceConfig.id, ','))}">checked="checked"</c:if>
                                             />
                                             ${grouper:escapeHtml(sourceConfig.name)}
                                           </label>
@@ -409,7 +409,7 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                                       <div>
                                         <label class="checkbox">
                                           <input type="checkbox" disabled="disabled"
-                                            <c:if test="${defaultChecked.contains(','.concat(sourceConfig.id).concat(','))}">checked="checked"</c:if>
+                                            <c:if test="${fn:contains(defaultChecked, grouper:concat3(',', sourceConfig.id, ','))}">checked="checked"</c:if>
                                           />
                                           ${grouper:escapeHtml(sourceConfig.name)}
                                         </label>

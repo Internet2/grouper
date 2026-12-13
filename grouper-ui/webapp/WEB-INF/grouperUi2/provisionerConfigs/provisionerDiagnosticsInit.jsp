@@ -22,41 +22,41 @@ ${grouper:title('miscellaneousGrouperProvisioningDiagnosticsBreadcrumb')}
                 <form class="form-horizontal" id="provisioningDiagnosticsForm"
                     onsubmit="return false;">
 
-                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isSelectGroupsAll()}">
+                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.selectGroupsAll}">
                     <div class="control-group">
                       <label class="control-label">${textContainer.text['grouperProvisioningDiagnosticsLargeOperationsLabel'] }</label>
                       <div class="controls">
                         <label class="checkbox">
                           <input type="checkbox" name="diagnosticsGroupsAllSelectName" id="diagnosticsGroupsAllSelectId" 
-                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().diagnosticsGroupsAllSelect ? 'checked="checked"' : '' } value="true" />
+                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.diagnosticsGroupsAllSelect ? 'checked="checked"' : '' } value="true" />
                                ${textContainer.text['grouperProvisioningDiagnosticsSelectAllGroupsLabel']}
                         </label>
                         <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsSelectAllGroupsDescription'] }</span>                    
                       </div>
                     </div>
                   </c:if>
-                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isSelectEntitiesAll()}">
+                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.selectEntitiesAll}">
                     <div class="control-group">
                    
                       <div class="controls">
                         <label class="checkbox">
                           <input type="checkbox" name="diagnosticsEntitiesAllSelectName" id="diagnosticsEntitiesAllSelectId" 
-                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().diagnosticsEntitiesAllSelect ? 'checked="checked"' : '' } value="true" />
+                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.diagnosticsEntitiesAllSelect ? 'checked="checked"' : '' } value="true" />
                                ${textContainer.text['grouperProvisioningDiagnosticsSelectAllEntitiesLabel']}
                         </label>
                         <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsSelectAllEntitiesDescription'] }</span>                    
                       </div>
                     </div>
                   </c:if>
-                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isSelectMembershipsAll() && 
-                    grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isSelectMembershipsWithEntity() == false &&
-                    grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isSelectMembershipsWithGroup() == false}">
+                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.selectMembershipsAll && 
+                    grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.selectMembershipsWithEntity == false &&
+                    grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.selectMembershipsWithGroup == false}">
                     <div class="control-group">
                    
                       <div class="controls">
                         <label class="checkbox">
                           <input type="checkbox" name="diagnosticsMembershipsAllSelectName" id="diagnosticsMembershipsAllSelectId" 
-                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().diagnosticsMembershipsAllSelect ? 'checked="checked"' : '' } value="true" />
+                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.diagnosticsMembershipsAllSelect ? 'checked="checked"' : '' } value="true" />
                                ${textContainer.text['grouperProvisioningDiagnosticsSelectAllMembershipsLabel']}
                         </label>
                         <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsSelectAllMembershipsDescription'] }</span>                    
@@ -67,7 +67,7 @@ ${grouper:title('miscellaneousGrouperProvisioningDiagnosticsBreadcrumb')}
                     <label for="diagnosticsGroupNameId" class="control-label">${textContainer.text['grouperProvisioningDiagnosticsGroupNameLabel'] }</label>
                     <div class="controls">
                       <input type="text" id="diagnosticsGroupNameId" name="diagnosticsGroupNameName" 
-                        value="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().diagnosticsGroupName}" /> 
+                        value="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.diagnosticsGroupName}" /> 
                       <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsGroupNameDescription'] }</span>
                     </div>
                   </div>
@@ -75,56 +75,56 @@ ${grouper:title('miscellaneousGrouperProvisioningDiagnosticsBreadcrumb')}
                     <label for="diagnosticsSubjectIdOrIdentifierId" class="control-label">${textContainer.text['grouperProvisioningDiagnosticsSubjectIdOrIdentifierLabel'] }</label>
                     <div class="controls">
                       <input type="text" id="diagnosticsSubjectIdOrIdentifierId" name="diagnosticsSubjectIdOrIdentifierName" 
-                        value="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().diagnosticsSubjectIdOrIdentifier}" /> 
+                        value="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.diagnosticsSubjectIdOrIdentifier}" /> 
                       <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsSubjectIdOrIdentifierDescription'] }</span>
                     </div>
                   </div>
-                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isInsertGroups()}">
+                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.insertGroups}">
                     <div class="control-group">
                       <label class="control-label">${textContainer.text['grouperProvisioningDiagnosticsGroupInsertLabel'] }</label>
                       <div class="controls">
                         <label class="checkbox">
                           <input type="checkbox" name="diagnosticsGroupsInsertName" id="diagnosticsGroupsInsertId" 
-                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().createGroupDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
+                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.createGroupDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
                                ${textContainer.text['grouperProvisioningDiagnosticsGroupInsertLabelTrue']}
                         </label>
                         <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsGroupInsertDescription'] }</span>                    
                       </div>
                     </div>
                   </c:if>
-                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isDeleteGroups()}">
+                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.deleteGroups}">
                     <div class="control-group">
                       <label class="control-label">${textContainer.text['grouperProvisioningDiagnosticsGroupDeleteLabel'] }</label>
                       <div class="controls">
                         <label class="checkbox">
                           <input type="checkbox" name="diagnosticsGroupsDeleteName" id="diagnosticsGroupsDeleteId" 
-                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().deleteGroupDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
+                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.deleteGroupDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
                                ${textContainer.text['grouperProvisioningDiagnosticsGroupDeleteLabelTrue']}
                         </label>
                         <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsGroupDeleteDescription'] }</span>                    
                       </div>
                     </div>
                   </c:if>
-                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isInsertEntities()}">
+                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.insertEntities}">
                     <div class="control-group">
                       <label class="control-label">${textContainer.text['grouperProvisioningDiagnosticsEntityInsertLabel'] }</label>
                       <div class="controls">
                         <label class="checkbox">
                           <input type="checkbox" name="diagnosticsEntitiesInsertName" id="diagnosticsEntitiesInsertId" 
-                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().createEntityDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
+                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.createEntityDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
                                ${textContainer.text['grouperProvisioningDiagnosticsEntityInsertLabelTrue']}
                         </label>
                         <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsEntityInsertDescription'] }</span>                    
                       </div>
                     </div>
                   </c:if>
-                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningBehavior().isDeleteEntities()}">
+                  <c:if test="${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningBehavior.deleteEntities}">
                     <div class="control-group">
                       <label class="control-label">${textContainer.text['grouperProvisioningDiagnosticsEntityDeleteLabel'] }</label>
                       <div class="controls">
                         <label class="checkbox">
                           <input type="checkbox" name="diagnosticsEntitiesDeleteName" id="diagnosticsEntitiesDeleteId" 
-                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().deleteEntityDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
+                               ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.deleteEntityDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
                                ${textContainer.text['grouperProvisioningDiagnosticsEntityDeleteLabelTrue']}
                         </label>
                         <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsEntityDeleteDescription'] }</span>                    
@@ -136,7 +136,7 @@ ${grouper:title('miscellaneousGrouperProvisioningDiagnosticsBreadcrumb')}
                     <div class="controls">
                       <label class="checkbox">
                         <input type="checkbox" name="diagnosticsMembershipInsertName" id="diagnosticsMembershipInsertId" 
-                             ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().createMembershipDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
+                             ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.createMembershipDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
                              ${textContainer.text['grouperProvisioningDiagnosticsMembershipInsertLabelTrue']}
                       </label>
                       <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsMembershipInsertDescription'] }</span>
@@ -147,7 +147,7 @@ ${grouper:title('miscellaneousGrouperProvisioningDiagnosticsBreadcrumb')}
                     <div class="controls">
                       <label class="checkbox">
                         <input type="checkbox" name="diagnosticsMembershipDeleteName" id="diagnosticsMembershipDeleteId" 
-                        ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioner.retrieveGrouperProvisioningConfiguration().deleteMembershipDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
+                        ${grouperRequestContainer.grouperProvisioningDiagnosticsContainer.grouperProvisioningConfiguration.deleteMembershipDuringDiagnostics ? 'checked="checked"' : '' } value="true" />
                              ${textContainer.text['grouperProvisioningDiagnosticsMembershipDeleteLabelTrue']}
                       </label>
                       <span class="help-block">${textContainer.text['grouperProvisioningDiagnosticsMembershipDeleteDescription'] }</span>

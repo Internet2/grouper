@@ -101,6 +101,29 @@ public class CustomCompositeContainer {
    */
   public void setMembershipRequirements(List<MembershipRequireAdmin> membershipRequirements1) {
     this.membershipRequirements = membershipRequirements1;
+    this.membershipRequirementConfigIdToHasProblems = null;
+  }
+
+  /** config id to whether that membership requirement has problems, computed once per request */
+  private Map<String, Boolean> membershipRequirementConfigIdToHasProblems;
+
+  /**
+   * config id to whether that membership requirement has problems.  GRP-7355: the list used to call
+   * ${membershipRequirement.retrieveProblems()} per row, which is an EL method invocation (uncached
+   * reflection on every evaluation), so the screen reads this map instead
+   * @return config id to true if there are problems
+   */
+  public Map<String, Boolean> getMembershipRequirementConfigIdToHasProblems() {
+    if (this.membershipRequirementConfigIdToHasProblems == null) {
+      Map<String, Boolean> result = new HashMap<String, Boolean>();
+      if (this.membershipRequirements != null) {
+        for (MembershipRequireAdmin membershipRequireAdmin : this.membershipRequirements) {
+          result.put(membershipRequireAdmin.getConfigId(), !membershipRequireAdmin.retrieveProblems().isEmpty());
+        }
+      }
+      this.membershipRequirementConfigIdToHasProblems = result;
+    }
+    return this.membershipRequirementConfigIdToHasProblems;
   }
 
   /** the membership requirement being viewed or edited, null when adding */

@@ -125,6 +125,25 @@ public class GrouperProvisioningDiagnosticsContainer {
     return grouperProvisioner;
   }
 
+  /**
+   * GRP-7355: so the diagnostics jsp can use EL property access instead of calling
+   * grouperProvisioner.retrieveGrouperProvisioningConfiguration(), since an EL method invocation
+   * does uncached reflection over the whole receiving class on every evaluation
+   * @return the provisioning configuration
+   */
+  public GrouperProvisioningConfiguration getGrouperProvisioningConfiguration() {
+    return this.grouperProvisioner.retrieveGrouperProvisioningConfiguration();
+  }
+
+  /**
+   * GRP-7355: so the diagnostics jsp can use EL property access instead of calling
+   * grouperProvisioner.retrieveGrouperProvisioningBehavior()
+   * @return the provisioning behavior
+   */
+  public GrouperProvisioningBehavior getGrouperProvisioningBehavior() {
+    return this.grouperProvisioner.retrieveGrouperProvisioningBehavior();
+  }
+
 
   
   public void setGrouperProvisioner(GrouperProvisioner grouperProvisioner) {

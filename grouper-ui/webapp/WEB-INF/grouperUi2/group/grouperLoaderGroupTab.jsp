@@ -262,8 +262,8 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                             <td style="vertical-align: top; white-space: nowrap;"><strong>${textContainer.text['grouperLoaderFailsafeUseLabel']}</strong></td>
                             <td style="vertical-align: top;">
                             
-                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.getSqlFailsafeUseOrDefault() == "true" ? textContainer.text['grouperLoaderYesUseFailsafeLabel'] : 
-                                 (grouperRequestContainer.grouperLoaderContainer.getSqlFailsafeUseOrDefault() == "false" ? textContainer.text['grouperLoaderNoDoNotUseFailsafeLabel'] : textContainer.text['grouperLoaderDefaultUseFailsafeLabel']))}
+                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.sqlFailsafeUseOrDefault == "true" ? textContainer.text['grouperLoaderYesUseFailsafeLabel'] : 
+                                 (grouperRequestContainer.grouperLoaderContainer.sqlFailsafeUseOrDefault == "false" ? textContainer.text['grouperLoaderNoDoNotUseFailsafeLabel'] : textContainer.text['grouperLoaderDefaultUseFailsafeLabel']))}
                               <br /><span class="description">${textContainer.text['grouperLoaderFailsafeUseDescription']}</span>
                             
                             </td>
@@ -273,8 +273,8 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                             <td style="vertical-align: top; white-space: nowrap;"><strong>${textContainer.text['grouperLoaderFailsafeSendEmailLabel']}</strong></td>
                             <td style="vertical-align: top;">
                             
-                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.getSqlFailsafeSendEmailOrDefault() == "true" ? textContainer.text['grouperLoaderYesSendEmailFailsafeLabel'] : 
-                                 (grouperRequestContainer.grouperLoaderContainer.getSqlFailsafeSendEmailOrDefault() == "false" ? textContainer.text['grouperLoaderNoDoNotSendEmailFailsafeLabel'] : textContainer.text['grouperLoaderDefaultSendEmailLabel']))}
+                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.sqlFailsafeSendEmailOrDefault == "true" ? textContainer.text['grouperLoaderYesSendEmailFailsafeLabel'] : 
+                                 (grouperRequestContainer.grouperLoaderContainer.sqlFailsafeSendEmailOrDefault == "false" ? textContainer.text['grouperLoaderNoDoNotSendEmailFailsafeLabel'] : textContainer.text['grouperLoaderDefaultSendEmailLabel']))}
                               <br /><span class="description">${textContainer.text['grouperLoaderFailsafeSendEmailDescription']}</span>
                             
                             </td>
@@ -426,7 +426,7 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                               <div>
                                 <label class="checkbox">
                                   <input type="checkbox" disabled="disabled"
-                                    <c:if test="${viewChecked.contains(','.concat(sourceConfig.id).concat(','))}">checked="checked"</c:if>
+                                    <c:if test="${fn:contains(viewChecked, grouper:concat3(',', sourceConfig.id, ','))}">checked="checked"</c:if>
                                   />
                                   ${grouper:escapeHtml(sourceConfig.name)}
                                 </label>
@@ -703,8 +703,8 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                             <td style="vertical-align: top; white-space: nowrap;"><strong>${textContainer.text['grouperLoaderFailsafeUseLabel']}</strong></td>
                             <td style="vertical-align: top;">
                             
-                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.getLdapFailsafeUseOrDefault() == "true" ? textContainer.text['grouperLoaderYesUseFailsafeLabel'] : 
-                                 (grouperRequestContainer.grouperLoaderContainer.getLdapFailsafeUseOrDefault() == "false" ? textContainer.text['grouperLoaderNoDoNotUseFailsafeLabel'] : textContainer.text['grouperLoaderDefaultUseFailsafeLabel']))}
+                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.ldapFailsafeUseOrDefault == "true" ? textContainer.text['grouperLoaderYesUseFailsafeLabel'] : 
+                                 (grouperRequestContainer.grouperLoaderContainer.ldapFailsafeUseOrDefault == "false" ? textContainer.text['grouperLoaderNoDoNotUseFailsafeLabel'] : textContainer.text['grouperLoaderDefaultUseFailsafeLabel']))}
                               <br /><span class="description">${textContainer.text['grouperLoaderFailsafeUseDescription']}</span>
                             
                             </td>
@@ -714,8 +714,8 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                             <td style="vertical-align: top; white-space: nowrap;"><strong>${textContainer.text['grouperLoaderFailsafeSendEmailLabel']}</strong></td>
                             <td style="vertical-align: top;">
                             
-                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.getLdapFailsafeSendEmailOrDefault() == "true" ? textContainer.text['grouperLoaderYesSendEmailFailsafeLabel'] : 
-                                 (grouperRequestContainer.grouperLoaderContainer.getLdapFailsafeSendEmailOrDefault() == "false" ? textContainer.text['grouperLoaderNoDoNotSendEmailFailsafeLabel'] : textContainer.text['grouperLoaderDefaultSendEmailLabel']))}
+                              ${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.ldapFailsafeSendEmailOrDefault == "true" ? textContainer.text['grouperLoaderYesSendEmailFailsafeLabel'] : 
+                                 (grouperRequestContainer.grouperLoaderContainer.ldapFailsafeSendEmailOrDefault == "false" ? textContainer.text['grouperLoaderNoDoNotSendEmailFailsafeLabel'] : textContainer.text['grouperLoaderDefaultSendEmailLabel']))}
                               <br /><span class="description">${textContainer.text['grouperLoaderFailsafeSendEmailDescription']}</span>
                             
                             </td>

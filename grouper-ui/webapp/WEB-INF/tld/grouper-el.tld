@@ -867,6 +867,20 @@
 
   <function>
     <description>
+      Formats a count with the digits grouped based on the user's locale, e.g. 1,234,567
+    </description>
+    <name>formatNumber</name>
+    <function-class>edu.internet2.middleware.grouper.ui.tags.GrouperUiFunctions
+    </function-class>
+    <function-signature>String formatNumber(long)
+    </function-signature>
+    <example>
+      ${grouper:formatNumber(someContainer.someCount)}
+    </example>
+  </function>
+
+  <function>
+    <description>
       If the string is null or blank
     </description>
     <name>isBlank</name>

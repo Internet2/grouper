@@ -15,10 +15,8 @@
  */
 package edu.internet2.middleware.grouper.grouperUi.beans.ui;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
 import edu.internet2.middleware.grouper.ui.GrouperUiFilter;
@@ -34,16 +32,6 @@ public class ChangeLogMonitorContainer {
    */
   public boolean isCanViewChangeLogMonitor() {
     return PrivilegeHelper.isWheelOrRoot(GrouperUiFilter.retrieveSubjectLoggedIn());
-  }
-
-  /**
-   * a count for the screen, with the digits grouped the way the browser's locale does it, e.g. 1,234,567
-   * @param number the count
-   * @return the count, formatted
-   */
-  public String formatNumber(long number) {
-    Locale locale = GrouperUiFilter.retrieveLocale();
-    return NumberFormat.getIntegerInstance(locale == null ? Locale.getDefault() : locale).format(number);
   }
 
   /** when the numbers on the screen were computed */

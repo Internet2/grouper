@@ -30,7 +30,7 @@
           <tr>
             <td>${grouper:escapeHtml(pendingType.category)}</td>
             <td>${grouper:escapeHtml(pendingType.action)}</td>
-            <td style="text-align: right;">${changeLogMonitorContainer.formatNumber(pendingType.count)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(pendingType.count)}</td>
             <td><c:if test="${!empty pendingType.oldestAge}">${grouper:escapeHtml(pendingType.oldestAge)} ${textContainer.text['changeLogMonitorAgo'] }</c:if></td>
           </tr>
         </c:forEach>
@@ -55,8 +55,8 @@
             <c:forEach items="${changeLogMonitorContainer.pendingByOwner}" var="pendingOwner">
               <tr>
                 <td>${grouper:escapeHtml(pendingOwner.name)}</td>
-                <td style="text-align: right;">${changeLogMonitorContainer.formatNumber(pendingOwner.membershipCount)}</td>
-                <td style="text-align: right;">${changeLogMonitorContainer.formatNumber(pendingOwner.privilegeCount)}</td>
+                <td style="text-align: right;">${grouper:formatNumber(pendingOwner.membershipCount)}</td>
+                <td style="text-align: right;">${grouper:formatNumber(pendingOwner.privilegeCount)}</td>
               </tr>
             </c:forEach>
           </tbody>
@@ -82,7 +82,7 @@
       <tbody>
         <c:forEach items="${changeLogMonitorContainer.pendingBySource}" var="pendingSource">
           <tr>
-            <td style="text-align: right;">${changeLogMonitorContainer.formatNumber(pendingSource.count)}</td>
+            <td style="text-align: right;">${grouper:formatNumber(pendingSource.count)}</td>
             <td><c:if test="${!empty pendingSource.firstPendingAge}">${grouper:escapeHtml(pendingSource.firstPendingAge)} ${textContainer.text['changeLogMonitorAgo'] }</c:if></td>
             <td>
               <c:choose>

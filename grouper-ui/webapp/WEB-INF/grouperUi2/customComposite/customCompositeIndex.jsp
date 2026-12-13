@@ -146,7 +146,7 @@ ${grouper:title('customCompositeIndexBreadcrumb')}
               </td>
               <td>
                 ${grouper:escapeHtml(membershipRequirement.configId)}
-                <c:if test="${not empty membershipRequirement.retrieveProblems()}">
+                <c:if test="${grouperRequestContainer.customCompositeContainer.membershipRequirementConfigIdToHasProblems[membershipRequirement.configId]}">
                   <span class="label label-important">${textContainer.text['membershipRequirementHasProblems'] }</span>
                 </c:if>
               </td>
