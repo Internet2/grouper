@@ -1,0 +1,19 @@
+<hibernate-mapping package="edu.internet2.middleware.grouper.app.emma" default-lazy="false">
+  <class name="EmmaUser" table="mock_emma_user">
+
+    <meta attribute="implement-equals">true</meta>
+    <meta attribute="session-method">Hib3DAO.getSession();</meta>
+
+    <id name="id" column="id">
+      <generator class="assigned" />
+    </id>
+
+    <property name="email" column="email" />
+    <property name="firstName" column="first_name" />
+    <property name="lastName" column="last_name" />
+    <property name="memberStatusId" column="member_status_id" />
+    <property name="customFieldsJson" column="custom_fields" />
+    <property name="deletedString" column="deleted" />
+
+  </class>
+</hibernate-mapping>
