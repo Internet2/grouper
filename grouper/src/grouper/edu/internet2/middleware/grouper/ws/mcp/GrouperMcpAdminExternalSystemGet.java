@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -50,6 +51,8 @@ import edu.internet2.middleware.grouper.app.duo.GrouperDuoApiCommands;
 import edu.internet2.middleware.grouper.app.duo.GrouperDuoUser;
 import edu.internet2.middleware.grouper.app.externalSystem.GrouperExternalSystem;
 import edu.internet2.middleware.grouper.app.externalSystem.WsBearerTokenExternalSystem;
+import edu.internet2.middleware.grouper.app.emma.EmmaApiCommands;
+import edu.internet2.middleware.grouper.app.emma.EmmaUser;
 import edu.internet2.middleware.grouper.app.freshServiceRequester.FreshRequesterApiCommands;
 import edu.internet2.middleware.grouper.app.freshServiceRequester.FreshRequesterUser;
 import edu.internet2.middleware.grouper.app.remedy.RemedyDigitalMarketplaceGrouperExternalSystem;
@@ -79,7 +82,7 @@ import edu.internet2.middleware.grouperDuo.DuoGrouperExternalSystem;
 import edu.internet2.middleware.subject.Subject;
 
 /**
- * MCP admin tool for looking up users in configured external systems (Azure, Datadog, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, TrueFoundry, AssetSonar, Smartsheet).
+ * MCP admin tool for looking up users in configured external systems (Azure, Datadog, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, TrueFoundry, AssetSonar, Smartsheet, Emma).
  * Supports two actions:
  * <ul>
  *   <li>{@code listExternalSystems} - list external systems configured for MCP user lookups</li>
@@ -109,7 +112,7 @@ public class GrouperMcpAdminExternalSystemGet {
     ObjectNode tool = objectMapper.createObjectNode();
     tool.put("name", "admin_external_system_get");
     tool.put("description",
-        "Look up users in external systems (Azure, Datadog, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, TrueFoundry, AssetSonar, Smartsheet) configured in Grouper. "
+        "Look up users in external systems (Azure, Datadog, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, TrueFoundry, AssetSonar, Smartsheet, Emma) configured in Grouper. "
         + "Use action 'listExternalSystems' to discover which external systems are configured "
         + "for user lookups. "
         + "Use action 'getUser' with an externalSystemConfigId and a Grouper subjectIdOrIdentifier "
@@ -313,9 +316,9 @@ public class GrouperMcpAdminExternalSystemGet {
     String type = detectExternalSystemType(externalSystemConfigId);
     if (type == null) {
       return buildErrorResult("External system '" + externalSystemConfigId
-          + "' could not be identified as a supported type (azure, datadog, duo, scim, box, google, remedy, remedyDigitalMarketplace, teamDynamix, freshserviceRequesters, trueFoundry, assetSonar, smartsheet). "
+          + "' could not be identified as a supported type (azure, datadog, duo, scim, box, google, remedy, remedyDigitalMarketplace, teamDynamix, freshserviceRequesters, trueFoundry, assetSonar, smartsheet, emma). "
           + "Verify the external system connector is configured. For WsBearerToken-based systems "
-          + "(SCIM, FreshService, Datadog, TrueFoundry, AssetSonar, Smartsheet) you may need to set grouper.mcp.adminExternalSystem."
+          + "(SCIM, FreshService, Datadog, TrueFoundry, AssetSonar, Smartsheet, Emma) you may need to set grouper.mcp.adminExternalSystem."
           + externalSystemConfigId + ".externalSystemType");
     }
 
@@ -394,6 +397,8 @@ public class GrouperMcpAdminExternalSystemGet {
       return getUserAssetSonar(externalSystemConfigId, lookupField, externalUserId, resultNode);
     } else if ("smartsheet".equals(type)) {
       return getUserSmartsheet(externalSystemConfigId, lookupField, externalUserId, resultNode);
+    } else if ("emma".equals(type)) {
+      return getUserEmma(externalSystemConfigId, lookupField, externalUserId, resultNode);
     }
 
     return buildErrorResult("Unsupported external system type: " + type);
@@ -898,6 +903,62 @@ public class GrouperMcpAdminExternalSystemGet {
   }
 
   /**
+   * look up a member in Emma (e2ma) by id, email, or customField_&lt;shortcutName&gt;.  id and email are
+   * direct reads (archived members are not found); a customField_ lookup reads all members and matches
+   * the field.  Only an allow-list is returned: the member's custom field values are not passed through
+   * (they can hold personal data), just their names, plus the value of the field used for the lookup.
+   */
+  private static ObjectNode getUserEmma(String configId, String lookupField,
+      String lookupValue, ObjectNode resultNode) throws Exception {
+
+    if (!"id".equals(lookupField) && !"email".equals(lookupField)
+        && !lookupField.startsWith(EmmaUser.CUSTOM_FIELD_ATTRIBUTE_PREFIX)) {
+      return buildErrorResult("Emma lookupField must be 'id', 'email', or '" + EmmaUser.CUSTOM_FIELD_ATTRIBUTE_PREFIX
+          + "<shortcutName>', not '" + lookupField
+          + "'. Configure grouper.mcp.adminExternalSystem." + configId + ".externalSystemLookupField");
+    }
+    if ("id".equals(lookupField) && !lookupValue.matches("^\\d+$")) {
+      return buildErrorResult("Emma member id must be numeric, not '" + lookupValue + "'");
+    }
+
+    // id, email, and customField_ are all handled by the attribute lookup
+    EmmaUser emmaUser = EmmaApiCommands.retrieveEmmaUserByAttribute(configId, lookupField, lookupValue);
+
+    if (emmaUser == null) {
+      resultNode.put("userFound", false);
+      String resultText = objectMapper.writerWithDefaultPrettyPrinter()
+          .writeValueAsString(resultNode);
+      return buildSuccessResult(resultText);
+    }
+
+    ObjectNode userNode = objectMapper.createObjectNode();
+    if (emmaUser.getId() != null) {
+      userNode.put("id", emmaUser.getId());
+    }
+    userNode.put("email", emmaUser.getEmail());
+    // a active, e error, o opted out, f forwarded
+    userNode.put("memberStatusId", emmaUser.getMemberStatusId());
+    userNode.put("firstName", emmaUser.getFirstName());
+    userNode.put("lastName", emmaUser.getLastName());
+    ArrayNode customFieldNames = objectMapper.createArrayNode();
+    for (String fieldName : new TreeSet<String>(GrouperUtil.nonNull(emmaUser.getCustomFields()).keySet())) {
+      customFieldNames.add(fieldName);
+    }
+    userNode.set("customFieldNames", customFieldNames);
+    if (lookupField.startsWith(EmmaUser.CUSTOM_FIELD_ATTRIBUTE_PREFIX)) {
+      userNode.put(lookupField, GrouperUtil.stringValue(GrouperUtil.nonNull(emmaUser.getCustomFields())
+          .get(lookupField.substring(EmmaUser.CUSTOM_FIELD_ATTRIBUTE_PREFIX.length()))));
+    }
+
+    resultNode.put("userFound", true);
+    resultNode.set("user", userNode);
+
+    String resultText = objectMapper.writerWithDefaultPrettyPrinter()
+        .writeValueAsString(resultNode);
+    return buildSuccessResult(resultText);
+  }
+
+  /**
    * Smartsheet user fields returned to the AI client.  An allow-list, so the user profile is never
    * passed through as-is (it carries phones, profile image, alternate emails and other personal
    * fields the lookup does not need).  seatType, seatTypeLastChangedAt, provisionalExpirationDate
@@ -1026,12 +1087,12 @@ public class GrouperMcpAdminExternalSystemGet {
   }
 
   /**
-   * detect the type of external system (azure, datadog, duo, scim, box, freshserviceRequesters, trueFoundry, assetSonar, smartsheet)
+   * detect the type of external system (azure, datadog, duo, scim, box, freshserviceRequesters, trueFoundry, assetSonar, smartsheet, emma)
    * by checking if an explicit type is configured, or by matching against configured connectors.
    * An explicit type is needed when auto-detection is ambiguous (e.g. SCIM, FreshService, Datadog,
-   * TrueFoundry, AssetSonar and Smartsheet all use WsBearerTokenExternalSystem).
+   * TrueFoundry, AssetSonar, Smartsheet and Emma all use WsBearerTokenExternalSystem).
    * @param configId the external system config ID
-   * @return "azure", "datadog", "duo", "scim", "box", "freshserviceRequesters", "trueFoundry", "assetSonar", "smartsheet", or null if not detected
+   * @return "azure", "datadog", "duo", "scim", "box", "freshserviceRequesters", "trueFoundry", "assetSonar", "smartsheet", "emma", or null if not detected
    */
   static String detectExternalSystemType(String configId) {
 

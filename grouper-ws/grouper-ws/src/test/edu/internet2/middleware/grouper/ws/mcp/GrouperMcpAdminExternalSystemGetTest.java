@@ -36,6 +36,8 @@ import edu.internet2.middleware.grouper.app.remedyV2.RemedyMockServiceHandler;
 import edu.internet2.middleware.grouper.app.remedyV2.RemedyProvisionerTestUtils;
 import edu.internet2.middleware.grouper.app.remedyV2.digitalMarketplace.DigitalMarketplaceMockServiceHandler;
 import edu.internet2.middleware.grouper.app.remedyV2.digitalMarketplace.DigitalMarketplaceProvisionerTestUtils;
+import edu.internet2.middleware.grouper.app.emma.EmmaMockServiceHandler;
+import edu.internet2.middleware.grouper.app.emma.EmmaProvisionerTestUtils;
 import edu.internet2.middleware.grouper.app.smartsheet.SmartsheetMockServiceHandler;
 import edu.internet2.middleware.grouper.app.smartsheet.SmartsheetProvisionerTestUtils;
 import edu.internet2.middleware.grouper.app.teamDynamix.TeamDynamixMockServiceHandler;
@@ -59,7 +61,8 @@ import junit.textui.TestRunner;
  * Tests that require the mock server (testGetUserAzure, testGetUserDuo, testGetUserBox,
  * testGetUserGoogle, testGetUserFreshserviceRequesters, testGetUserRemedy,
  * testGetUserRemedyDigitalMarketplace, testGetUserTeamDynamix, testGetUserAssetSonar,
- * testGetUserAssetSonarBadLookupField, testGetUserSmartsheet, testGetUserSmartsheetBadLookupField)
+ * testGetUserAssetSonarBadLookupField, testGetUserSmartsheet, testGetUserSmartsheetBadLookupField,
+ * testGetUserEmma, testGetUserEmmaBadLookupField)
  * need Tomcat running with MockServiceServlet deployed.
  *
  * @author mchyzer
@@ -1271,5 +1274,125 @@ public class GrouperMcpAdminExternalSystemGetTest extends GrouperTest {
     } finally {
       GrouperSession.stopQuietly(session);
     }
+  }
+
+  /** Emma external system config id from EmmaProvisionerTestUtils */
+  private static final String EMMA_CONFIG_ID = "emmaDev";
+
+  /** Emma member id seeded for the MCP lookup tests */
+  private static final long EMMA_MEMBER_ID = 2001L;
+
+  /**
+   * set up the Emma mock with one member holding subject 0's email and an institution_id custom field
+   * of subject 0's id, and point MCP at it
+   * @param lookupField the externalSystemLookupField to configure
+   * @param jexl the subjectIdTranslationJexl to configure
+   */
+  private static void setupEmmaForMcp(String lookupField, String jexl) {
+    EmmaProvisionerTestUtils.setupEmmaExternalSystem();
+    EmmaMockServiceHandler.ensureEmmaMockTables();
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_emma_membership").executeSql();
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_emma_group").executeSql();
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_emma_user").executeSql();
+    new GcDbAccess().connectionName("grouper").sql(
+        "insert into mock_emma_user (id, email, first_name, last_name, member_status_id, custom_fields, deleted) "
+        + "values (?, ?, 'Test', 'Subject0', 'a', ?, 'F')")
+        .addBindVar(EMMA_MEMBER_ID).addBindVar(SubjectTestHelper.SUBJ0.getAttributeValue("email"))
+        .addBindVar("{\"institution_id\":\"" + SubjectTestHelper.SUBJ0.getId() + "\",\"phone\":\"555-1234\"}").executeSql();
+
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(
+        "grouper.mcp.adminExternalSystem." + EMMA_CONFIG_ID + ".subjectIdTranslationJexl", jexl);
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(
+        "grouper.mcp.adminExternalSystem." + EMMA_CONFIG_ID + ".externalSystemLookupField", lookupField);
+    // Emma uses a generic WsBearerToken external system, so the type must be explicit
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(
+        "grouper.mcp.adminExternalSystem." + EMMA_CONFIG_ID + ".externalSystemType", "emma");
+  }
+
+  /**
+   * run getUser for subject 0 against the Emma external system
+   * @return the MCP result
+   */
+  private ObjectNode getUserEmmaResult() {
+    GrouperSession session = GrouperSession.start(SubjectTestHelper.SUBJ0);
+    try {
+      GrouperMcpAuthUser authUser = new GrouperMcpAuthUser(SubjectTestHelper.SUBJ0);
+
+      ObjectNode arguments = objectMapper.createObjectNode();
+      arguments.put("action", "getUser");
+      arguments.put("externalSystemConfigId", EMMA_CONFIG_ID);
+      arguments.put("subjectIdOrIdentifier", "test.subject.0");
+
+      return GrouperMcpAdminExternalSystemGet.execute(arguments, authUser);
+    } finally {
+      GrouperSession.stopQuietly(session);
+    }
+  }
+
+  /**
+   * test getUser with the Emma mock server: email, id, and customField_ lookups find the member, only
+   * allow-listed fields come back (custom field names, not values), and an archived member is not found.
+   * requires Tomcat with MockServiceServlet running.
+   */
+  public void testGetUserEmma() throws Exception {
+
+    // by email
+    setupEmmaForMcp("email", "${subject.getAttributeValue('email')}");
+    ObjectNode result = getUserEmmaResult();
+    assertFalse("Expected success, got: " + result.toString(), result.get("isError").asBoolean());
+    JsonNode responseNode = objectMapper.readTree(result.get("content").get(0).get("text").asText());
+    assertEquals(EMMA_CONFIG_ID, responseNode.get("externalSystemConfigId").asText());
+    assertEquals("emma", responseNode.get("externalSystemType").asText());
+    assertEquals("email", responseNode.get("lookupField").asText());
+    assertTrue(responseNode.toString(), responseNode.get("userFound").asBoolean());
+
+    JsonNode user = responseNode.get("user");
+    assertEquals(EMMA_MEMBER_ID, user.get("id").asLong());
+    assertEquals("a", user.get("memberStatusId").asText());
+    assertEquals("Test", user.get("firstName").asText());
+    assertEquals(2, user.get("customFieldNames").size());
+    // custom field values are not passed through
+    assertFalse("custom field values should not be returned: " + user, user.toString().contains("555-1234"));
+
+    // by id
+    setupEmmaForMcp("id", Long.toString(EMMA_MEMBER_ID));
+    result = getUserEmmaResult();
+    assertFalse("Expected success, got: " + result.toString(), result.get("isError").asBoolean());
+    responseNode = objectMapper.readTree(result.get("content").get(0).get("text").asText());
+    assertTrue(responseNode.get("userFound").asBoolean());
+    assertEquals(EMMA_MEMBER_ID, responseNode.get("user").get("id").asLong());
+
+    // by custom field, the looked up value is returned
+    setupEmmaForMcp("customField_institution_id", "${subject.getId()}");
+    result = getUserEmmaResult();
+    assertFalse("Expected success, got: " + result.toString(), result.get("isError").asBoolean());
+    responseNode = objectMapper.readTree(result.get("content").get(0).get("text").asText());
+    assertTrue(responseNode.get("userFound").asBoolean());
+    assertEquals(SubjectTestHelper.SUBJ0.getId(), responseNode.get("user").get("customField_institution_id").asText());
+
+    // archived is not found
+    new GcDbAccess().connectionName("grouper").sql("update mock_emma_user set deleted = 'T'").executeSql();
+    result = getUserEmmaResult();
+    assertFalse("Expected success, got: " + result.toString(), result.get("isError").asBoolean());
+    responseNode = objectMapper.readTree(result.get("content").get(0).get("text").asText());
+    assertFalse(responseNode.get("userFound").asBoolean());
+  }
+
+  /**
+   * an Emma lookup field other than id, email, or customField_ is an error, and an id must be numeric
+   */
+  public void testGetUserEmmaBadLookupField() {
+
+    setupEmmaForMcp("firstName", "${subject.getAttributeValue('email')}");
+    ObjectNode result = getUserEmmaResult();
+    assertTrue("Expected error, got: " + result.toString(), result.get("isError").asBoolean());
+    assertTrue(result.toString(), result.get("content").get(0).get("text").asText()
+        .contains("must be 'id', 'email', or 'customField_"));
+
+    setupEmmaForMcp("id", "${subject.getAttributeValue('email')}");
+    result = getUserEmmaResult();
+    assertTrue("Expected error, got: " + result.toString(), result.get("isError").asBoolean());
+    assertTrue(result.toString(), result.get("content").get(0).get("text").asText()
+        .contains("must be numeric"));
   }
 }
