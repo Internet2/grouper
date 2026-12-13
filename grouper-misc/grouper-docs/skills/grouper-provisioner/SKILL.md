@@ -222,15 +222,37 @@ Under `grouper/src/test/edu/internet2/middleware/grouper/app/{provisionerName}/`
   - Provisioner full sync tests (gated behind `tomcatRunTests()`)
   - Provisioner incremental sync tests (gated behind `tomcatRunTests()`)
   - Helper methods for test setup, mock data creation, provisioning attribute attachment
+- **Register the suite** in
+  `grouper/src/test/edu/internet2/middleware/grouper/app/provisioning/AllProvisioningTestsManual.java`
+  (import + `suite.addTest(All{Name}ProvisionerTests.suite())`, alphabetical).  Easy to forget.
+- **Running them**: the mock runs in Tomcat.  Start Tomcat with the daemon off and wait until it is
+  fully up BEFORE starting JUnit.  A test's registry reset during Tomcat startup makes the startup
+  check fail (e.g. missing `etc:privilege`), Tomcat dies, and tests hang on Connection refused
+  retries.  A daemon running during tests causes PIT duplicate-key errors.
 
-## 13. Documentation (HTML)
+## 13. Documentation (Grouper wiki)
 
-Four HTML documents in `grouper/temp/docs/` (or `grouper/temp/trash/` for institution-specific):
+Three pages on the Grouper Confluence, written with the grouper-wiki-edit skill (REST, never MCP
+writes).  Draft locally first if you like (`grouper/temp/docs/`), but the wiki is the deliverable:
 
-1. **`{name}ExternalSystem.html`** — how to configure the external system connection (endpoint, auth)
-2. **`{name}Provisioner.html`** — user-facing provisioner doc: config properties table, folder structure, attribute tables, CRUD operations, behavioral notes
-3. **`{name}ProvisionerDeveloperNotes.html`** — API reference with request/response examples for each endpoint, paging details, rate limiting, error codes
-4. **`{Name}_Institution.html`** (in `temp/trash/`) — institution-specific setup: folder paths, group links, provisioning updater/reader groups, specific configuration choices
+1. **Provisioner page** -- parent 28548447 "Grouper provisioners", label `provisioners`.
+   Config properties, group / entity attribute tables, matching, behavior notes (create, update,
+   delete strategy, batching, paging), sync-back.  Attach a complete example
+   `{name}ProvisionerExample.properties`.
+2. **External system page** -- parent 28544712 "Grouper External systems configuration":
+   endpoint, auth, rate limit.
+3. **Developer notes** -- GrIntDev space, parent 48792045: every web service call with
+   request / response examples, paging, rate limiting, error codes.
+
+- Keep examples generic: no institution names, subject sources, or ids (`mySubjectSource`,
+  `institution_id`).
+- Section links use hyphenated anchors: `ac:anchor="Rate-limit"`.
+- If the target is keyed on email, add a short note that addresses that are not people in the
+  subject source (shared mailboxes, outside contacts) can be local entities, with the email in
+  the entity description and an email translation like
+  `${grouperProvisioningEntity.subjectSourceId == 'grouperEntities' ? grouperProvisioningEntity.description : grouperProvisioningEntity.email}`
+  (subject sources must include grouperEntities).  Link to it from the email attribute row.
+- Open a GRP Jira (grouper-jira skill), comment with the page links, resolve it.
 
 ## 14. SyncObjectMetadata (Optional)
 
@@ -238,6 +260,14 @@ If the provisioner has custom membership metadata (e.g. team manager flag):
 
 - `{Name}SyncObjectMetadata.java`
 - Registers metadata fields that appear on provisioning attribute assignments in the UI
+
+## 14b. Sync-back (separate commit, v7 only)
+
+- `{Name}ProvisioningTargetNativeSync.java` extends `GrouperProvisioningTargetNativeSync`: default
+  native attribute configs for groups / users, and record calls (`recordTargetNativeGroup`,
+  `recordTargetNativeUser`, `recordTargetNativeMemberships`, membership insert / delete, writes)
+  from the target DAO and ApiCommands.
+- `{Name}ProvisioningTargetNativeSyncTest.java`, registered in `AllProvisioningTargetNativeSyncTests`.
 
 ## 15. MCP user lookup (admin_external_system_get)
 
@@ -285,6 +315,7 @@ When creating a new provisioner, the following existing files need modifications
 | `MockServiceServlet.java` | Register the mock service handler for the URL path |
 | `grouper-loader.base.properties` | Add provisioner config section |
 | `grouper.textNg.en.us.base.properties` | Add externalized text entries |
-| `AllAppTests.java` or suite file | Optionally add test suite reference |
+| `AllProvisioningTestsManual.java` | Add the `All{Name}ProvisionerTests` suite |
+| `AllProvisioningTargetNativeSyncTests.java` | Add the sync-back test (sync-back commit) |
 | `GrouperMcpAdminExternalSystemGet.java` | MCP user lookup type (section 15, separate commit) |
 | `grouper.base.properties` | MCP lookup field / type docs (section 15) |
