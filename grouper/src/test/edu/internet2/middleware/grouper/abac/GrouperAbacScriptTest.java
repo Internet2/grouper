@@ -15,6 +15,7 @@ import edu.internet2.middleware.grouper.attr.assign.AttributeAssignSave;
 import edu.internet2.middleware.grouper.attr.finder.AttributeDefNameFinder;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperDbConfig;
+import edu.internet2.middleware.grouper.cfg.text.GrouperTextContainer;
 import edu.internet2.middleware.grouper.dataField.GrouperDataEngine;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
@@ -948,24 +949,83 @@ public class GrouperAbacScriptTest extends GrouperTest {
   }
 
   /**
-   * GRP-6828: ordering comparisons on string fields should throw an exception
+   * GRP-7659: an ordering comparison on a string row field compares the text
+   * affiliationOrg > 'math': phys (sub1), span (sub2) => subjects 1,2
    */
-  public void testRowAttributeStringLessThanThrowsException() {
+  public void testRowAttributeStringGreaterThan() {
     GrouperAbacTestHelper.setupDataFields();
-    GrouperSession.startRootSession();
+    GrouperSession grouperSession = GrouperSession.startRootSession();
 
+    Group testGroup = new GroupSave().assignName("test:testGroup").assignCreateParentStemsIfNotExist(true).save();
+
+    AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
+    AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
+
+    AttributeAssign attributeAssign = new AttributeAssignSave(grouperSession).assignOwnerGroup(testGroup)
+        .assignAttributeDefName(attributeDefNameMarker).save();
+
+    String script = "entity.hasRow('affiliation', \"affiliationOrg > 'math'\")";
+    attributeAssign.getAttributeValueDelegate().assignValueString(attributeDefNameScript.getName(), script);
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+    GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
+
+    // the analysis says the string field is compared as text
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
-
-    try {
-      GrouperLoaderJexlScriptFullSync.analyzeJexlScript(
-          grouperDataEngine,
-          "entity.hasRow('affiliation', \"affiliationOrg <= 'math'\")");
-      fail("Expected exception for ordering comparison on string field");
-    } catch (RuntimeException e) {
-      assertTrue(e.getMessage().contains("Ordering comparisons"));
-      assertTrue(e.getMessage().contains("hasAttributeBetween"));
+    GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
+        grouperDataEngine, script, null, null, true);
+    assertNull(analysis.getErrorMessage());
+    String comparedAsText = GrouperTextContainer.textOrNull("jexlAnalysisComparedAsText");
+    boolean foundComparedAsText = false;
+    for (GrouperJexlScriptPart grouperJexlScriptPart : analysis.getGrouperJexlScriptParts()) {
+      if (grouperJexlScriptPart.getDisplayDescription().toString().contains(comparedAsText)) {
+        foundComparedAsText = true;
+      }
     }
+    assertTrue(foundComparedAsText);
+
+    Subject testSubject1 = SubjectFinder.findByIdAndSource("test.subject.1", "jdbc", true);
+    Member member1 = MemberFinder.findBySubject(grouperSession, testSubject1, true);
+    Subject testSubject2 = SubjectFinder.findByIdAndSource("test.subject.2", "jdbc", true);
+    Member member2 = MemberFinder.findBySubject(grouperSession, testSubject2, true);
+
+    Set<Member> members = testGroup.getMembers();
+    assertEquals(2, members.size());
+
+    assertTrue(members.contains(member1));
+    assertTrue(members.contains(member2));
+  }
+
+  /**
+   * GRP-7659: an ordering comparison on a string entity field compares the text
+   * org: sub0 {123,234}, sub1 {123,456}, sub2 {234}, sub3 {789,456}.  org > '234' => subjects 1,3
+   */
+  public void testSimpleAttributeStringGreaterThan() {
+    GrouperAbacTestHelper.setupDataFields();
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    Group testGroup = new GroupSave().assignName("test:testGroup").assignCreateParentStemsIfNotExist(true).save();
+
+    AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
+    AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
+
+    AttributeAssign attributeAssign = new AttributeAssignSave(grouperSession).assignOwnerGroup(testGroup)
+        .assignAttributeDefName(attributeDefNameMarker).save();
+
+    attributeAssign.getAttributeValueDelegate().assignValueString(attributeDefNameScript.getName(), "entity.hasAttributeGreaterThan('org', '234')");
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+    GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
+
+    Subject testSubject1 = SubjectFinder.findByIdAndSource("test.subject.1", "jdbc", true);
+    Member member1 = MemberFinder.findBySubject(grouperSession, testSubject1, true);
+    Subject testSubject3 = SubjectFinder.findByIdAndSource("test.subject.3", "jdbc", true);
+    Member member3 = MemberFinder.findBySubject(grouperSession, testSubject3, true);
+
+    Set<Member> members = testGroup.getMembers();
+    assertEquals(2, members.size());
+
+    assertTrue(members.contains(member1));
+    assertTrue(members.contains(member3));
   }
 
   /**
@@ -1230,6 +1290,81 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
         grouperDataEngine, script, null, null, true);
     assertNull(analysis.getErrorMessage());
+
+    Subject testSubject2 = SubjectFinder.findByIdAndSource("test.subject.2", "jdbc", true);
+    Member member2 = MemberFinder.findBySubject(grouperSession, testSubject2, true);
+
+    Set<Member> members = testGroup.getMembers();
+    assertEquals(1, members.size());
+
+    assertTrue(members.contains(member2));
+  }
+
+  /**
+   * GRP-7659: attributeCompare(affiliationCode < affiliationCodePrimary) compares the text
+   * sub0: staff<staff no, alum<staff yes; sub1: stu<stu no, contr<staff yes; sub2: staff<fac no; sub3: fac<fac no, emer<staff yes
+   */
+  public void testAttributeCompareStringLessThan() {
+    GrouperAbacTestHelper.setupDataFields();
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    Group testGroup = new GroupSave().assignName("test:testGroup").assignCreateParentStemsIfNotExist(true).save();
+
+    AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
+    AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
+
+    AttributeAssign attributeAssign = new AttributeAssignSave(grouperSession).assignOwnerGroup(testGroup)
+        .assignAttributeDefName(attributeDefNameMarker).save();
+
+    String script = "entity.hasRow('affiliation', 'attributeCompare(affiliationCode < affiliationCodePrimary)')";
+    attributeAssign.getAttributeValueDelegate().assignValueString(attributeDefNameScript.getName(), script);
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+    GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
+
+    // test analyze
+    GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
+    grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
+    GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
+        grouperDataEngine, script, null, null, true);
+    assertNull(analysis.getErrorMessage());
+
+    Subject testSubject0 = SubjectFinder.findByIdAndSource("test.subject.0", "jdbc", true);
+    Member member0 = MemberFinder.findBySubject(grouperSession, testSubject0, true);
+    Subject testSubject1 = SubjectFinder.findByIdAndSource("test.subject.1", "jdbc", true);
+    Member member1 = MemberFinder.findBySubject(grouperSession, testSubject1, true);
+    Subject testSubject3 = SubjectFinder.findByIdAndSource("test.subject.3", "jdbc", true);
+    Member member3 = MemberFinder.findBySubject(grouperSession, testSubject3, true);
+
+    Set<Member> members = testGroup.getMembers();
+    assertEquals(3, members.size());
+
+    assertTrue(members.contains(member0));
+    assertTrue(members.contains(member1));
+    assertTrue(members.contains(member3));
+  }
+
+  /**
+   * GRP-7659: attributeCompare(affiliationCode > affiliationCodePrimary) compares the text
+   * only sub2 has a row where the code is after the primary code: staff > fac
+   */
+  public void testAttributeCompareStringGreaterThan() {
+    GrouperAbacTestHelper.setupDataFields();
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    Group testGroup = new GroupSave().assignName("test:testGroup").assignCreateParentStemsIfNotExist(true).save();
+
+    AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
+    AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
+
+    AttributeAssign attributeAssign = new AttributeAssignSave(grouperSession).assignOwnerGroup(testGroup)
+        .assignAttributeDefName(attributeDefNameMarker).save();
+
+    attributeAssign.getAttributeValueDelegate().assignValueString(attributeDefNameScript.getName(),
+        "entity.hasRow('affiliation', 'attributeCompare(affiliationCode > affiliationCodePrimary)')");
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+    GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
 
     Subject testSubject2 = SubjectFinder.findByIdAndSource("test.subject.2", "jdbc", true);
     Member member2 = MemberFinder.findBySubject(grouperSession, testSubject2, true);

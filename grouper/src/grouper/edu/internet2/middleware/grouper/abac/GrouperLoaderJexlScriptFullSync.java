@@ -1449,58 +1449,52 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
         throw new RuntimeException("Not expecting method: " + astIdentifierAccess.getName());
       }
 
-      // GRP-6828: ordering comparisons on string fields are not supported; use hasAttributeBetween() instead
-      GrouperDataFieldConfig grouperDataFieldConfigCheck = grouperJexlScriptAnalysis.getGrouperDataEngine().getFieldConfigByAlias().get(attributeAlias.toLowerCase());
-      if (grouperDataFieldConfigCheck != null && grouperDataFieldConfigCheck.getFieldDataType() == GrouperDataFieldType.string) {
-        throw new RuntimeException("Ordering comparisons (<, <=, >, >=) are not supported on string fields. "
-            + "Use hasAttributeBetween() for string range queries. Field: '" + attributeAlias + "'");
+      JexlNode valueNode = astArguments.jjtGetChild(1);
+      Object value = null;
+      String display = null;
+      boolean quoteDisplay = true;
+      if (valueNode instanceof ASTStringLiteral) {
+        value = ((ASTStringLiteral)valueNode).getLiteral();
+      } else if (valueNode instanceof ASTNumberLiteral) {
+        value = ((ASTNumberLiteral)valueNode).getLiteral();
+        quoteDisplay = false;
+      } else if (valueNode instanceof ASTUnaryMinusNode) {
+        value = negate((ASTNumberLiteral)valueNode.jjtGetChild(0));
+        quoteDisplay = false;
+      } else if (isTimeFromNowNode(valueNode)) {
+        value = resolveTimeFromNowNode(valueNode);
+        display = describeTimeFromNowNode(valueNode);
+      } else if (isGlobalAttributeValueNode(valueNode)) {
+        value = resolveGlobalAttributeValueNode(grouperJexlScriptAnalysis, valueNode);
+      } else {
+        throw new RuntimeException("Not expecting argument of type! " + valueNode.getClass().getName());
+      }
+      if (display == null) {
+        display = GrouperUtil.stringValue(value);
       }
 
-      grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_field_assign gdfa where gdfa.data_field_internal_id = ? "
-          + "and gdfa.member_internal_id = gm.internal_id and gdfa.$$ATTRIBUTE_COL_" + (grouperJexlScriptPart.getArguments().size()+1) + "$$ " + operator + " ?) ");
-      grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", attributeAlias));
+      boolean stringOrdering = isStringField(grouperJexlScriptAnalysis, attributeAlias);
+      if (stringOrdering) {
+        // GRP-7659: a string field is ordered by its text in grouper_dictionary
+        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_field_assign gdfa where gdfa.data_field_internal_id = ? "
+            + "and gdfa.member_internal_id = gm.internal_id and " + dictionaryTextCompareSql("gdfa", operator) + ") ");
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", attributeAlias));
+        grouperJexlScriptPart.getArguments().add(new MultiKey("bindVar", GrouperUtil.stringValue(value)));
+      } else {
+        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_field_assign gdfa where gdfa.data_field_internal_id = ? "
+            + "and gdfa.member_internal_id = gm.internal_id and gdfa.$$ATTRIBUTE_COL_" + (grouperJexlScriptPart.getArguments().size()+1) + "$$ " + operator + " ?) ");
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", attributeAlias));
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", value, display));
+      }
       // a comparison operator looks identical to an equals check in the SQL arguments; flag it
       // so the terse visualization renderer falls back to the verbose description instead
       grouperJexlScriptPart.setTerseUnsupportedOperator(true);
-      if (astArguments.jjtGetChild(1) instanceof ASTStringLiteral) {
-        String value = ((ASTStringLiteral)astArguments.jjtGetChild(1)).getLiteral();
-        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", value));
 
-        grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasAttributeValue1"))
-          .append(" '").append(GrouperUtil.xmlEscape(attributeAlias)).append("' ").append(GrouperTextContainer.textOrNull(label)).append(" '")
-          .append(GrouperUtil.xmlEscape(value)).append("'");
-
-      } else if (astArguments.jjtGetChild(1) instanceof ASTNumberLiteral) {
-        Number value = ((ASTNumberLiteral)astArguments.jjtGetChild(1)).getLiteral();
-        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", value));
-
-        grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasAttributeValue1"))
-          .append(" '").append(attributeAlias).append("' ").append(GrouperTextContainer.textOrNull(label)).append(" ")
-          .append(value);
-
-      } else if (astArguments.jjtGetChild(1) instanceof ASTUnaryMinusNode) {
-        Number value = negate((ASTNumberLiteral)astArguments.jjtGetChild(1).jjtGetChild(0));
-        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", value));
-
-        grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasAttributeValue1"))
-          .append(" '").append(attributeAlias).append("' ").append(GrouperTextContainer.textOrNull(label)).append(" ")
-          .append(value);
-
-      } else if (isGlobalAttributeValueNode(astArguments.jjtGetChild(1)) || isTimeFromNowNode(astArguments.jjtGetChild(1))) {
-        Object value = isTimeFromNowNode(astArguments.jjtGetChild(1))
-            ? resolveTimeFromNowNode(astArguments.jjtGetChild(1))
-            : resolveGlobalAttributeValueNode(grouperJexlScriptAnalysis, astArguments.jjtGetChild(1));
-        String display = isTimeFromNowNode(astArguments.jjtGetChild(1))
-            ? describeTimeFromNowNode(astArguments.jjtGetChild(1))
-            : GrouperUtil.stringValue(value);
-        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", value, display));
-
-        grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasAttributeValue1"))
-          .append(" '").append(GrouperUtil.xmlEscape(attributeAlias)).append("' ").append(GrouperTextContainer.textOrNull(label)).append(" '")
-          .append(GrouperUtil.xmlEscape(display)).append("'");
-
-      } else {
-        throw new RuntimeException("Not expecting argument of type! " + astArguments.jjtGetChild(1).getClass().getName());
+      grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasAttributeValue1"))
+        .append(" '").append(GrouperUtil.xmlEscape(attributeAlias)).append("' ").append(GrouperTextContainer.textOrNull(label)).append(" ")
+        .append(quoteDisplay ? "'" + GrouperUtil.xmlEscape(display) + "'" : GrouperUtil.xmlEscape(display));
+      if (stringOrdering) {
+        grouperJexlScriptPart.getDisplayDescription().append(" ").append(GrouperTextContainer.textOrNull("jexlAnalysisComparedAsText"));
       }
 
 
@@ -2377,34 +2371,38 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
       boolean isOrderingComparison = (comparisonNode instanceof ASTLTNode || comparisonNode instanceof ASTLENode
           || comparisonNode instanceof ASTGTNode || comparisonNode instanceof ASTGENode);
 
-      // GRP-6828: ordering comparisons on string fields are not supported; use hasAttributeBetween() instead
-      if (leftIsString && isOrderingComparison) {
-        throw new RuntimeException("Ordering comparisons (<, <=, >, >=) are not supported on string fields in attributeCompare. "
-            + "Use hasAttributeBetween() for string range queries. Fields: '" + leftFieldAlias + "', '" + rightFieldAlias + "'");
-      }
+      boolean stringOrdering = leftIsString && isOrderingComparison;
+      if (stringOrdering) {
+        // GRP-7659: string fields are ordered by their text in grouper_dictionary (no math on strings, so no offsets)
+        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa_cc1, grouper_dictionary gd_cc1 "
+            + "where gdrfa_cc1.data_row_assign_internal_id = gdra.internal_id "
+            + "and gdrfa_cc1.data_field_internal_id = ? "
+            + "and gd_cc1.internal_id = gdrfa_cc1.value_dictionary_internal_id "
+            + "and gd_cc1.the_text " + operator + " "
+            + "(select gd_cc2.the_text from grouper_data_row_field_assign gdrfa_cc2, grouper_dictionary gd_cc2 "
+            + "where gdrfa_cc2.data_row_assign_internal_id = gdra.internal_id "
+            + "and gdrfa_cc2.data_field_internal_id = ? "
+            + "and gd_cc2.internal_id = gdrfa_cc2.value_dictionary_internal_id)) ");
+      } else {
+        String leftCol = leftIsString ? "value_dictionary_internal_id" : "value_integer";
+        String rightCol = rightIsString ? "value_dictionary_internal_id" : "value_integer";
 
-      String leftCol = leftIsString ? "value_dictionary_internal_id" : "value_integer";
-      String rightCol = rightIsString ? "value_dictionary_internal_id" : "value_integer";
+        String leftExpr = "gdrfa_cc1." + leftCol;
+        if (leftMathOffset != null) {
+          leftExpr = "(" + leftExpr + " + ?)";
+        }
 
-      String leftExpr = "gdrfa_cc1." + leftCol;
-      if (leftMathOffset != null) {
-        leftExpr = "(" + leftExpr + " + ?)";
+        // SQL: left_field_id bind, then left_offset bind (if any), then comparison with right subquery
+        // right_field_id bind, then right_offset bind (if any)
+        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa_cc1 "
+            + "where gdrfa_cc1.data_row_assign_internal_id = gdra.internal_id "
+            + "and gdrfa_cc1.data_field_internal_id = ? "
+            + "and " + leftExpr + " " + operator + " "
+            + "(select gdrfa_cc2." + rightCol + (rightMathOffset != null ? " + ?" : "")
+            + " from grouper_data_row_field_assign gdrfa_cc2 "
+            + "where gdrfa_cc2.data_row_assign_internal_id = gdra.internal_id "
+            + "and gdrfa_cc2.data_field_internal_id = ?)) ");
       }
-      String rightExpr = "gdrfa_cc2." + rightCol;
-      if (rightMathOffset != null) {
-        rightExpr = "(" + rightExpr + " + ?)";
-      }
-
-      // SQL: left_field_id bind, then left_offset bind (if any), then comparison with right subquery
-      // right_field_id bind, then right_offset bind (if any)
-      grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa_cc1 "
-          + "where gdrfa_cc1.data_row_assign_internal_id = gdra.internal_id "
-          + "and gdrfa_cc1.data_field_internal_id = ? "
-          + "and " + leftExpr + " " + operator + " "
-          + "(select gdrfa_cc2." + rightCol + (rightMathOffset != null ? " + ?" : "")
-          + " from grouper_data_row_field_assign gdrfa_cc2 "
-          + "where gdrfa_cc2.data_row_assign_internal_id = gdra.internal_id "
-          + "and gdrfa_cc2.data_field_internal_id = ?)) ");
 
       grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareLeft", leftFieldAlias, leftMathOffset));
       grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareRight", rightFieldAlias, rightMathOffset));
@@ -2414,6 +2412,9 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
       String rightDisplay = rightFieldAlias + (rightMathOffset != null ? (rightMathOffset >= 0 ? " + " + rightMathOffset : " - " + (-rightMathOffset)) : "");
       grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisAttributeCompare"))
         .append(" ").append(GrouperUtil.xmlEscape(leftDisplay)).append(" ").append(label).append(" ").append(GrouperUtil.xmlEscape(rightDisplay));
+      if (stringOrdering) {
+        grouperJexlScriptPart.getDisplayDescription().append(" ").append(GrouperTextContainer.textOrNull("jexlAnalysisComparedAsText"));
+      }
 
     } else if ((jexlNode instanceof ASTEQNode) && 2==jexlNode.jjtGetNumChildren() && jexlNode.jjtGetChild(1) instanceof ASTNullLiteral) {
       if (!(jexlNode.jjtGetChild(0) instanceof ASTIdentifier)) {
@@ -2497,21 +2498,26 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
       }
       boolean isOrderingOperator = (jexlNode instanceof ASTLTNode || jexlNode instanceof ASTLENode
           || jexlNode instanceof ASTGTNode || jexlNode instanceof ASTGENode);
-      if (isOrderingOperator) {
-        GrouperDataFieldConfig grouperDataFieldConfigCheck = grouperJexlScriptAnalysis.getGrouperDataEngine().getFieldConfigByAlias().get(leftPart.getName().toLowerCase());
-        if (grouperDataFieldConfigCheck != null && grouperDataFieldConfigCheck.getFieldDataType() == GrouperDataFieldType.string) {
-          throw new RuntimeException("Ordering comparisons (<, <=, >, >=) are not supported on string fields in hasRow. "
-              + "Use hasAttributeBetween() for string range queries. Field: '" + leftPart.getName() + "'");
-        }
+      boolean stringOrdering = isOrderingOperator && isStringField(grouperJexlScriptAnalysis, leftPart.getName());
+      if (stringOrdering) {
+        // GRP-7659: a string field is ordered by its text in grouper_dictionary (e.g. term codes like 202630)
+        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa where data_row_assign_internal_id = gdra.internal_id "
+            + "and gdrfa.data_field_internal_id = ? and " + dictionaryTextCompareSql("gdrfa", operator) + ") ");
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", leftPart.getName()));
+        grouperJexlScriptPart.getArguments().add(new MultiKey("bindVar", rightPartValue));
+      } else {
+        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa where data_row_assign_internal_id = gdra.internal_id "
+            + "and gdrfa.data_field_internal_id = ? and gdrfa.$$ATTRIBUTE_COL_" + (grouperJexlScriptPart.getArguments().size()+1) + "$$ " + operator + " ?) ");
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", leftPart.getName()));
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", rightPartValue, rightPartDisplay));
       }
-      grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa where data_row_assign_internal_id = gdra.internal_id "
-          + "and gdrfa.data_field_internal_id = ? and gdrfa.$$ATTRIBUTE_COL_" + (grouperJexlScriptPart.getArguments().size()+1) + "$$ " + operator + " ?) ");
-      grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", leftPart.getName()));
-      grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", rightPartValue, rightPartDisplay));
 
       grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasRowAttributeValue1"))
         .append(" '").append(GrouperUtil.xmlEscape(leftPart.getName())).append("' ").append(GrouperTextContainer.textOrNull(label)).append(" '")
         .append(GrouperUtil.xmlEscape(rightPartDisplay)).append("'");
+      if (stringOrdering) {
+        grouperJexlScriptPart.getDisplayDescription().append(" ").append(GrouperTextContainer.textOrNull("jexlAnalysisComparedAsText"));
+      }
 
     } else if (jexlNode instanceof ASTNENode && 2==jexlNode.jjtGetNumChildren()) {
       if (!(jexlNode.jjtGetChild(0) instanceof ASTIdentifier)) {
@@ -2793,6 +2799,28 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
   }
   
 
+
+  /**
+   * @param grouperJexlScriptAnalysis analysis with the loaded data engine
+   * @param fieldAlias data field alias
+   * @return true if the alias is a data field of type string
+   */
+  private static boolean isStringField(GrouperJexlScriptAnalysis grouperJexlScriptAnalysis, String fieldAlias) {
+    GrouperDataFieldConfig grouperDataFieldConfig = grouperJexlScriptAnalysis.getGrouperDataEngine().getFieldConfigByAlias().get(fieldAlias.toLowerCase());
+    return grouperDataFieldConfig != null && grouperDataFieldConfig.getFieldDataType() == GrouperDataFieldType.string;
+  }
+
+  /**
+   * GRP-7659: a string data field value is stored as a grouper_dictionary id, so <, <=, >, >= compare
+   * the dictionary text instead.  The text is compared with the database collation, which is correct
+   * for fixed-width codes such as term codes (202630), but not numeric for values of different widths
+   * @param assignTableAlias alias of the grouper_data_field_assign or grouper_data_row_field_assign table
+   * @param operator <, <=, > or >=
+   * @return the sql condition, with one bind variable for the text to compare to
+   */
+  private static String dictionaryTextCompareSql(String assignTableAlias, String operator) {
+    return assignTableAlias + ".value_dictionary_internal_id in (select gd.internal_id from grouper_dictionary gd where gd.the_text " + operator + " ?)";
+  }
 
   /**
    * extract a string value from a JEXL literal node (string, number, or negative number)

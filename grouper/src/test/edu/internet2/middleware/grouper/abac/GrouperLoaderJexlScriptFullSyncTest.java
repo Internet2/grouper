@@ -332,6 +332,13 @@ public class GrouperLoaderJexlScriptFullSyncTest extends GrouperTest {
     Group gStrLike = createScriptedGroup(grouperSession, "test:gStrLike", "entity.hasAttributeLike('org', globalAttributeValue('org'))");
     Group gStrRegex = createScriptedGroup(grouperSession, "test:gStrRegex", "entity.hasAttributeRegex('org', globalAttributeValue('org'))");
 
+    // GRP-7659: string ordering against a string global compares the text
+    Group gStrGt = createScriptedGroup(grouperSession, "test:gStrGt", "entity.hasAttributeGreaterThan('org', globalAttributeValue('org'))");
+    Group gStrLe = createScriptedGroup(grouperSession, "test:gStrLe", "entity.hasAttributeLessThanOrEqual('org', globalAttributeValue('org'))");
+    Group gStrBetween = createScriptedGroup(grouperSession, "test:gStrBetween", "entity.hasAttributeBetween(globalAttributeValue('org') < org, org <= '999')");
+    Group gRowStrGt = createScriptedGroup(grouperSession, "test:gRowStrGt", "entity.hasRow('affiliation', \"affiliationOrg > globalAttributeValue('org')\")");
+    Group gRowStrLt = createScriptedGroup(grouperSession, "test:gRowStrLt", "entity.hasRow('affiliation', \"affiliationOrg < globalAttributeValue('org')\")");
+
     // boolean global (employee = true)
     Group gBoolEq = createScriptedGroup(grouperSession, "test:gBoolEq", "entity.hasAttribute('employee', globalAttributeValue('employee'))");
 
@@ -358,6 +365,14 @@ public class GrouperLoaderJexlScriptFullSyncTest extends GrouperTest {
     assertEquals(2, gStrEq.getMembers().size());        // == "234"    -> s0, s2
     assertEquals(2, gStrLike.getMembers().size());      // like "234"  -> s0, s2
     assertEquals(2, gStrRegex.getMembers().size());     // regex "234" -> s0, s2
+
+    // string ordering vs global org "234", compared as text
+    assertEquals(2, gStrGt.getMembers().size());        // >  "234"        -> s1 (456), s3 (789, 456)
+    assertEquals(3, gStrLe.getMembers().size());        // <= "234"        -> s0, s1 (123), s2
+    assertEquals(2, gStrBetween.getMembers().size());   // "234" < .. "999" -> s1, s3
+    // affiliation orgs are letters (engl, math, comp, phys, span), which sort after the digits in "234"
+    assertEquals(4, gRowStrGt.getMembers().size());     // row org > "234" -> all four
+    assertEquals(0, gRowStrLt.getMembers().size());     // row org < "234" -> none
 
     // boolean operator vs global employee true
     assertEquals(2, gBoolEq.getMembers().size());       // employee true -> s0, s2
