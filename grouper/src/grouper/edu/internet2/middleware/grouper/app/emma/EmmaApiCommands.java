@@ -358,6 +358,8 @@ public class EmmaApiCommands {
       if (returnCode[0] == 404 || jsonNode == null) {
         return null;
       }
+      // generic provisioner sync-back: register from the raw JSON while it is in scope, no-op outside an Emma provisioning cycle
+      EmmaProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(jsonNode);
       return EmmaGroup.fromJson(jsonNode);
 
     } catch (RuntimeException re) {
@@ -391,6 +393,8 @@ public class EmmaApiCommands {
 
         int returned = jsonNode != null && jsonNode.isArray() ? jsonNode.size() : 0;
         for (int i = 0; i < returned; i++) {
+        // generic provisioner sync-back: register from the raw JSON while it is in scope, no-op outside an Emma provisioning cycle
+          EmmaProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(jsonNode.get(i));
           results.add(EmmaGroup.fromJson(jsonNode.get(i)));
         }
 
@@ -619,6 +623,8 @@ public class EmmaApiCommands {
 
         int returned = jsonNode != null && jsonNode.isArray() ? jsonNode.size() : 0;
         for (int i = 0; i < returned; i++) {
+        // generic provisioner sync-back: register from the raw JSON while it is in scope, no-op outside an Emma provisioning cycle
+          EmmaProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(jsonNode.get(i));
           results.add(EmmaUser.fromJson(jsonNode.get(i)));
         }
 
@@ -666,6 +672,8 @@ public class EmmaApiCommands {
       if (returnCode[0] == 404 || jsonNode == null) {
         return null;
       }
+      // generic provisioner sync-back: register from the raw JSON while it is in scope, no-op outside an Emma provisioning cycle
+      EmmaProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(jsonNode);
       return EmmaUser.fromJson(jsonNode);
 
     } catch (RuntimeException re) {
@@ -700,6 +708,8 @@ public class EmmaApiCommands {
       if (returnCode[0] == 404 || jsonNode == null) {
         return null;
       }
+      // generic provisioner sync-back: register from the raw JSON while it is in scope, no-op outside an Emma provisioning cycle
+      EmmaProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(jsonNode);
       return EmmaUser.fromJson(jsonNode);
 
     } catch (RuntimeException re) {

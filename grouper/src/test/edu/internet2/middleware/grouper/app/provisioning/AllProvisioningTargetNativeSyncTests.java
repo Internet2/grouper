@@ -21,6 +21,7 @@ import edu.internet2.middleware.grouper.app.boxProvisioner.GrouperBoxProvisionin
 import edu.internet2.middleware.grouper.app.ccure.CCureProvisioningTargetNativeSyncTest;
 import edu.internet2.middleware.grouper.app.datadog.DatadogProvisioningTargetNativeSyncTest;
 import edu.internet2.middleware.grouper.app.dropbox.DropboxProvisioningTargetNativeSyncTest;
+import edu.internet2.middleware.grouper.app.emma.EmmaProvisioningTargetNativeSyncTest;
 import edu.internet2.middleware.grouper.app.duo.GrouperDuoProvisioningTargetNativeSyncTest;
 import edu.internet2.middleware.grouper.app.freshServiceAgent.FreshAgentProvisioningTargetNativeSyncTest;
 import edu.internet2.middleware.grouper.app.freshServiceRequester.FreshRequesterProvisioningTargetNativeSyncTest;
@@ -80,6 +81,7 @@ public class AllProvisioningTargetNativeSyncTests {
     suite.addTestSuite(GrouperBoxProvisioningTargetNativeSyncTest.class);
     suite.addTestSuite(DatadogProvisioningTargetNativeSyncTest.class);
     suite.addTestSuite(GrouperDuoProvisioningTargetNativeSyncTest.class);
+    suite.addTestSuite(EmmaProvisioningTargetNativeSyncTest.class);
     suite.addTestSuite(FreshAgentProvisioningTargetNativeSyncTest.class);
     suite.addTestSuite(FreshRequesterProvisioningTargetNativeSyncTest.class);
     suite.addTestSuite(GrouperGoogleProvisioningTargetNativeSyncTest.class);

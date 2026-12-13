@@ -14,6 +14,7 @@ import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.StemSave;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningAttributeValue;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningBaseTest;
+import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningOutput;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningService;
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningObjectChangeAction;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperDbConfig;
@@ -1238,6 +1239,109 @@ public class EmmaProvisionerTest extends GrouperProvisioningBaseTest {
 
     // keep the group reference used
     assertNotNull(testGroup);
+  }
+
+  // ============================================================================
+  // Sync-back to the generic grouper_prov_* tables
+  // ============================================================================
+
+  /**
+   * count rows for a given prov_* table scoped to a provisioner name
+   * @param configId
+   * @param tableName
+   * @return the count
+   */
+  private static int countSyncBack(String configId, String tableName) {
+    return new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from " + tableName
+            + " where grouper_sync_internal_id in (select internal_id from grouper_sync where provisioner_name = ?)")
+        .addBindVar(configId).select(int.class);
+  }
+
+  public void testFullSyncPopulatesGenericTables() {
+    fullSyncPopulatesGenericTables(true);
+  }
+
+  /**
+   * Might need to run individually.
+   */
+  public void testFullSyncSelectByIdsPopulatesGenericTables() {
+    fullSyncPopulatesGenericTables(false);
+  }
+
+  /**
+   * with the load*ToGenericGrouperTable flags on, a full provision populates grouper_prov_user / _group / _mship
+   * from the Emma read path, and a membership removal converges
+   * @param selectAll true to retrieve all groups and members, false to retrieve them by id
+   */
+  public void fullSyncPopulatesGenericTables(boolean selectAll) {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    String configId = "emmaProvisioner";
+
+    EmmaProvisionerTestConfigInput configInput = new EmmaProvisionerTestConfigInput()
+        .assignConfigId(configId)
+        .addExtraConfig("recalculateAllOperations", "true")
+        .addExtraConfig("loadEntitiesToGenericGrouperTable", "true")
+        .addExtraConfig("loadGroupsToGenericGrouperTable", "true")
+        .addExtraConfig("loadMembershipsToGenericGrouperTable", "true");
+
+    if (!selectAll) {
+      configInput.addExtraConfig("selectAllGroups", "false")
+        .addExtraConfig("selectAllEntities", "false")
+        // the unrelated loadEntitiesToGrouperTable feature does not like a scoped retrieve returning null
+        .addExtraConfig("loadEntitiesToGrouperTable", "false");
+    }
+
+    Group testGroup = setupProvisioning(configInput, true, false, SubjectTestHelper.SUBJ0, SubjectTestHelper.SUBJ1);
+
+    assertEquals(0, countSyncBack(configId, "grouper_prov_group"));
+    assertEquals(0, countSyncBack(configId, "grouper_prov_user"));
+    assertEquals(0, countSyncBack(configId, "grouper_prov_mship"));
+
+    // first pass writes to Emma, second pass reads back what was written and flushes
+    GrouperProvisioningOutput out1 = fullProvision();
+    assertEquals(0, out1.getRecordsWithErrors());
+    GrouperProvisioningOutput out2 = fullProvision();
+    assertEquals(0, out2.getRecordsWithErrors());
+
+    assertEquals(1, countSyncBack(configId, "grouper_prov_group"));
+    assertEquals(2, countSyncBack(configId, "grouper_prov_user"));
+    assertEquals(2, countSyncBack(configId, "grouper_prov_mship"));
+
+    int linkedGroups = new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_group "
+            + "where grouper_sync_internal_id in (select internal_id from grouper_sync where provisioner_name = ?) "
+            + "and group_internal_id is not null")
+        .addBindVar(configId).select(int.class);
+    assertEquals(1, linkedGroups);
+
+    int linkedUsers = new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_user "
+            + "where grouper_sync_internal_id in (select internal_id from grouper_sync where provisioner_name = ?) "
+            + "and member_internal_id is not null")
+        .addBindVar(configId).select(int.class);
+    assertTrue("at least one prov_user row should be linked to a Grouper member", linkedUsers >= 1);
+
+    // the group name default native attribute is captured
+    List<String> mirroredNames = new GcDbAccess().connectionName("grouper")
+        .sql("select value_string from grouper_prov_group_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and attribute_name = 'name'")
+        .addBindVar(configId).selectList(String.class);
+    assertEquals(GrouperUtil.toList("testGroup"), mirroredNames);
+
+    // remove a member, the membership leaves the mirror (the member is archived so leaves too)
+    testGroup.deleteMember(SubjectTestHelper.SUBJ1);
+
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+
+    assertEquals(1, countSyncBack(configId, "grouper_prov_mship"));
+    assertEquals(1, countSyncBack(configId, "grouper_prov_user"));
   }
 
 }

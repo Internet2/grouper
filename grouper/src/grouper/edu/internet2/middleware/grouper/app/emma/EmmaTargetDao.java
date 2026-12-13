@@ -182,6 +182,11 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
 
       markProvisioned(targetGroup, true);
 
+      // sync-back: groups are captured on the read path only, so mark this updated group for the end-of-run
+      // sync-back re-read so grouper_prov_group converges.  No-op when group sync-back is off
+      this.getGrouperProvisioner().retrieveGrouperProvisioningTargetNativeSync()
+          .recordTargetNativeGroupWrite(targetGroup.getId(), null);
+
       return new TargetDaoUpdateGroupResponse();
     } catch (Exception e) {
       markProvisioned(targetGroup, false);
@@ -288,6 +293,11 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
 
       markProvisioned(targetEntity, true);
 
+      // sync-back: members are captured on the read path only, so mark this updated member for the end-of-run
+      // sync-back re-read so grouper_prov_user converges.  No-op when entity sync-back is off
+      this.getGrouperProvisioner().retrieveGrouperProvisioningTargetNativeSync()
+          .recordTargetNativeUserWrite(targetEntity.getId(), null);
+
       return new TargetDaoUpdateEntityResponse();
     } catch (Exception e) {
       markProvisioned(targetEntity, false);
@@ -392,6 +402,10 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
         for (ProvisioningMembership membership : memberships) {
           markProvisioned(membership, runtimeException == null);
           membership.setException(runtimeException);
+          if (runtimeException == null) {
+            // sync-back: memberships are write-tracked from successful writes, no-op when off
+            EmmaProvisioningTargetNativeSync.captureMembershipInsertFromCurrentProvisioner(groupId, membership.getProvisioningEntityId());
+          }
         }
       }
 
@@ -425,6 +439,10 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
         for (ProvisioningMembership membership : memberships) {
           markProvisioned(membership, runtimeException == null);
           membership.setException(runtimeException);
+          if (runtimeException == null) {
+            // sync-back: memberships are write-tracked from successful writes, no-op when off
+            EmmaProvisioningTargetNativeSync.captureMembershipDeleteFromCurrentProvisioner(groupId, membership.getProvisioningEntityId());
+          }
         }
       }
 
@@ -456,6 +474,9 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
         targetMembership.setProvisioningEntityId(emmaUser.getId() == null ? null : Long.toString(emmaUser.getId()));
         provisioningMemberships.add(targetMembership);
       }
+
+      // sync-back: Emma memberships come back per group, so capture them here while the members are in scope
+      EmmaProvisioningTargetNativeSync.captureMembershipsForGroupForCurrentProvisioner(targetGroupId, emmaUsers);
 
       return new TargetDaoRetrieveMembershipsByGroupResponse(provisioningMemberships);
 
@@ -510,6 +531,9 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
     grouperProvisionerDaoCapabilities.setCanDeleteMemberships(true);
     grouperProvisionerDaoCapabilities.setDeleteMembershipsBatchSize(MEMBERSHIPS_BATCH_SIZE);
     grouperProvisionerDaoCapabilities.setCanRetrieveMembershipsAllByGroup(true);
+    // groups and members are captured from the raw Emma JSON at the EmmaApiCommands read seams,
+    // memberships group-centric in this DAO, see EmmaProvisioningTargetNativeSync
+    grouperProvisionerDaoCapabilities.setCanSyncBack(true);
   }
 
 }
