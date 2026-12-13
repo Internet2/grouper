@@ -37,7 +37,10 @@ Commit in this order, each layer its own commit:
 3. **Progress reporting** -- separate. It depends on
    `GrouperProvisioner.assignProgressLabelTarget`, which only exists where
    GRP-7154 landed.
-4. **Sync-back** -- separate, and last. v7 and later only.
+4. **Sync-back** -- separate. v7 and later only.
+5. **MCP user lookup** -- separate (section 15). Part of a complete provisioner, so do not
+   skip it: add the target to `admin_external_system_get` as the second or third commit
+   (right after the base, or after sync-back). v7 only, not backported.
 
 Why this matters, from the 4.25.0 / 6.4.0 backports:
 
