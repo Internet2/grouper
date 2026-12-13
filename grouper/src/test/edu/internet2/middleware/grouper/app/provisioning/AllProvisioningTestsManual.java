@@ -37,6 +37,7 @@ import edu.internet2.middleware.grouper.app.boxProvisioner.AllBoxProvisionerTest
 import edu.internet2.middleware.grouper.app.ccure.AllCCureProvisionerTests;
 import edu.internet2.middleware.grouper.app.datadog.AllDatadogProvisionerTests;
 import edu.internet2.middleware.grouper.app.dropbox.AllDropboxProvisionerTests;
+import edu.internet2.middleware.grouper.app.emma.AllEmmaProvisionerTests;
 import edu.internet2.middleware.grouper.app.freshServiceAgent.AllFreshAgentProvisionerTests;
 import edu.internet2.middleware.grouper.app.github.AllGithubProvisionerTests;
 import edu.internet2.middleware.grouper.app.interfolio.AllInterfolioProvisionerTests;
@@ -73,6 +74,7 @@ public class AllProvisioningTestsManual {
     suite.addTest(AllDropboxProvisionerTests.suite());
     suite.addTest(AllDuoProvisionerTests.suite());
     suite.addTest(AllDuoRoleProvisionerTests.suite());
+    suite.addTest(AllEmmaProvisionerTests.suite());
     suite.addTest(AllExampleWsReplaceProvisionerTests.suite());
     suite.addTest(AllFreshAgentProvisionerTests.suite());
     suite.addTest(AllGithubProvisionerTests.suite());
