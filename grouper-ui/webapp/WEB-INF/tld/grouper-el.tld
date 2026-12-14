@@ -881,6 +881,20 @@
 
   <function>
     <description>
+      The language of the user's locale for the html lang attribute, or en if there is no locale
+    </description>
+    <name>localeLanguage</name>
+    <function-class>edu.internet2.middleware.grouper.ui.tags.GrouperUiFunctions
+    </function-class>
+    <function-signature>String localeLanguage()
+    </function-signature>
+    <example>
+      ${grouper:localeLanguage()}
+    </example>
+  </function>
+
+  <function>
+    <description>
       If the string is null or blank
     </description>
     <name>isBlank</name>

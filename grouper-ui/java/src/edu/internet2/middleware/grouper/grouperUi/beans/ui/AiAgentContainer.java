@@ -4,12 +4,10 @@
  */
 package edu.internet2.middleware.grouper.grouperUi.beans.ui;
 
-import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -25,24 +23,6 @@ import edu.internet2.middleware.grouper.ui.agent.GrouperUiAgentConversationServi
  * what the AI agent screen shows, filled in by UiV2AiAgent
  */
 public class AiAgentContainer {
-
-  /**
-   * a count for the screen, with the digits grouped the way the browser's locale does it, e.g.
-   * 1,234,567, since token counts run to seven or eight digits
-   * @param number the count
-   * @return the count, formatted
-   */
-  public String formatNumber(long number) {
-    return NumberFormat.getIntegerInstance(locale()).format(number);
-  }
-
-  /**
-   * @return the browser's locale, or the server's if there is no request
-   */
-  private static Locale locale() {
-    Locale locale = GrouperUiFilter.retrieveLocale();
-    return locale == null ? Locale.getDefault() : locale;
-  }
 
   /**
    * one tool category the user may choose for the session

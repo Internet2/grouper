@@ -70,7 +70,7 @@
 		
 		        <tr>
 		          <td style="vertical-align: top; white-space: nowrap;"><strong><label>${textContainer.text['grouperReportConfigInstanceDetailsSuccessSubjects']}</label></strong></td>
-		          <td>${guiReportInstance.processSubjects(guiReportInstance.reportInstance.reportInstanceEmailToSubjects)}</td>
+		          <td>${guiReportInstance.reportInstanceEmailToSubjectsShortLinks}</td>
 		        </tr>
 		        
 		        <tr>

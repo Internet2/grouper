@@ -145,6 +145,18 @@ public class GrouperConfigurationModuleSubSection {
   public Collection<GrouperConfigurationModuleAttribute> getAttributesValues() {
     return this.getAttributes().values();
   }
+
+  /**
+   * repeat group index of the first attribute in this subsection.  GRP-7355: a getter so the jsp does
+   * not call attributesValues.iterator().next(), EL method invocations which do uncached reflection
+   * @return the repeat group index, or -1 if there are no attributes
+   */
+  public int getFirstAttributeRepeatGroupIndex() {
+    for (GrouperConfigurationModuleAttribute grouperConfigModuleAttribute : this.getAttributesValues()) {
+      return grouperConfigModuleAttribute.getRepeatGroupIndex();
+    }
+    return -1;
+  }
   
   /**
    * only show when at least one of the attributes is show in this subsection

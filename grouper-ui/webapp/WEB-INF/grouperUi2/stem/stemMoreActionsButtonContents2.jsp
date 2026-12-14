@@ -24,7 +24,7 @@
                         <li><a href="javascript:void(0)" onclick="return guiV2link('operation=UiV2Visualization.stemView&stemId=${grouperRequestContainer.stemContainer.guiStem.stem.id}'); return false;"
                           >${textContainer.text['visualization.title'] }</a></li>
                           
-                        <c:if test="${ (grouperRequestContainer.stemContainer.canCreateGroups && grouperRequestContainer.stemContainer.canCreateStems) || (grouperRequestContainer.groupStemTemplateContainer.templatesToShowInMoreActions.size() > 0 || grouperRequestContainer.groupStemTemplateContainer.customGshTemplates.size() > 0)}">
+                        <c:if test="${ (grouperRequestContainer.stemContainer.canCreateGroups && grouperRequestContainer.stemContainer.canCreateStems) || (!empty grouperRequestContainer.groupStemTemplateContainer.templatesToShowInMoreActions || !empty grouperRequestContainer.groupStemTemplateContainer.customGshTemplates)}">
 
                           <li class="dropdown-item disabled grouper-menu-subheader">${textContainer.text['stemViewMoreActionsTemplates']}</li>
 

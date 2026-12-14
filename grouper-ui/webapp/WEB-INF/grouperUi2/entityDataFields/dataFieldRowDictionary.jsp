@@ -167,7 +167,7 @@ ${grouper:title('miscAttestationDataFieldAndRowDictionaryLink')}
           <p>${textContainer.text['entityDataFieldRowDictionaryTableNoViewAccess']}</p>
         </c:when>
 
-        <c:when test="${guiDataFieldRowDictionaryTable.guiDataFieldRowDictionary.size() == 0}">
+        <c:when test="${empty guiDataFieldRowDictionaryTable.guiDataFieldRowDictionary}">
           <p>${textContainer.text['entityDataFieldRowDictionaryTableNoData']}</p>
         </c:when>
 
@@ -300,7 +300,7 @@ ${grouper:title('miscAttestationDataFieldAndRowDictionaryLink')}
       <c:set var="j" value="${j+1}" />
      </c:forEach>
 
-     <c:if test="${grouperRequestContainer.entityDataFieldsContainer.guiDataFieldRowDictionaryTables.size() == 0}">
+     <c:if test="${empty grouperRequestContainer.entityDataFieldsContainer.guiDataFieldRowDictionaryTables}">
        <p>${textContainer.text['dataFieldDictionaryNoResults']}</p>
      </c:if>
 

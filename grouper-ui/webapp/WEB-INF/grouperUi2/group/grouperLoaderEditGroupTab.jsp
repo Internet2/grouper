@@ -1296,7 +1296,7 @@ ${grouper:titleFromKeyAndText('groupLoaderPageTitle', grouperRequestContainer.gr
                         </c:if>
   
                         <c:if test="${grouperRequestContainer.grouperLoaderContainer.editLoaderShowFields}">
-                          <c:if test="${grouperRequestContainer.grouperLoaderContainer.isLoaderGroup() == true}">
+                          <c:if test="${grouperRequestContainer.grouperLoaderContainer.loaderGroup == true}">
                             <tr>
                               <td style="vertical-align: top; white-space: nowrap;"><strong><label for="editLoaderScheduleJobId">${textContainer.text['grouperLoaderScheduleJob']}</label></strong></td>
                               <td>

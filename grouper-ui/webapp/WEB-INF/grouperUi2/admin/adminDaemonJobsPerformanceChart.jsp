@@ -2,7 +2,7 @@
 
 <script src="../../grouperExternal/public/assets/js/grouperDaemonPerformanceChart.js" type="text/javascript"></script>
 
-${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}
+${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}
 
             <div class="bread-header-container">
               <ul class="breadcrumb">
@@ -28,14 +28,14 @@ ${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer
                     <label>${textContainer.text['grouperLoaderLogsFilterFor'] }</label>
                   </div>
                   <div class="span9" style="white-space: nowrap;">
-                    ${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}
+                    ${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}
                   </div>
                 </div>
 
                 <div class="row-fluid">
                   <div class="span12">
                     <form class="form-inline form-small form-filter" id="daemonPerformanceChartFormId" method="post"
-                          action="../app/UiV2Admin.viewPerformanceChartResults?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}">
+                          action="../app/UiV2Admin.viewPerformanceChartResults?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}">
 
                       <!-- time period type absolute/relative -->
                       <div class="row-fluid">
@@ -94,7 +94,7 @@ ${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer
                       <input type="hidden" id="btnActionId" name="action" value="graph" />
                       <input type="hidden" name="<csrf:token-name/>" value="<csrf:token-value />"/><!-- needed for the export -->
                       <button type="submit" class="btn"
-                              onclick="document.getElementById('btnActionId').value='graph'; ajax('../app/UiV2Admin.viewPerformanceChartResults?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}', {formIds: 'daemonPerformanceChartFormId'}); return false;"
+                              onclick="document.getElementById('btnActionId').value='graph'; ajax('../app/UiV2Admin.viewPerformanceChartResults?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}', {formIds: 'daemonPerformanceChartFormId'}); return false;"
                       >${textContainer.text['groupHistoryChartActionShowChart']}</button>
                       <button type="submit" class="btn"
                               onclick="document.getElementById('btnActionId').value='export'; return true"

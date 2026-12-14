@@ -1,6 +1,6 @@
 <%@ include file="../assetsJsp/commonTaglib.jsp"%>
 
-${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}
+${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}
 
             <div class="bread-header-container">
               <ul class="breadcrumb">
@@ -27,26 +27,26 @@ ${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer
                       <span class="control-label" style="white-space: nowrap; font-weight: bold;">${textContainer.text['grouperLoaderLogsFilterFor'] }</span>
                     </div>
                     <div class="span9" style="white-space: nowrap;">
-                      ${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}
+                      ${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}
                     </div>
                   </div>
 
                   <%-- GRP-6905: for a report job, the report and the group or folder it runs on --%>
-                  <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportJob && not empty grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerId}">
-                    <c:set var="daemonReportOwnerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerId}" />
-                    <c:set var="daemonReportMarkerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportAttributeAssignmentMarkerId}" />
+                  <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportJob && not empty grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerId}">
+                    <c:set var="daemonReportOwnerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerId}" />
+                    <c:set var="daemonReportMarkerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportAttributeAssignmentMarkerId}" />
                     <div class="row-fluid">
                       <div class="span2">
                         <span class="control-label" style="white-space: nowrap; font-weight: bold;">${textContainer.text['daemonJobsViewLogsReportLabel'] }</span>
                       </div>
                       <div class="span9">
-                        <c:if test="${not empty grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportConfigName}">
-                          ${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportConfigName)}
+                        <c:if test="${not empty grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportConfigName}">
+                          ${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportConfigName)}
                           ${textContainer.text['daemonJobsViewLogsReportOnLabel'] }
                         </c:if>
                         <c:choose>
-                          <c:when test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerStem}">
-                            <a href="?operation=UiV2Stem.viewStem&stemId=${daemonReportOwnerId}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Stem.viewStem&stemId=${daemonReportOwnerId}'); return false;">${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerDisplayName)}</a>
+                          <c:when test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerStem}">
+                            <a href="?operation=UiV2Stem.viewStem&stemId=${daemonReportOwnerId}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Stem.viewStem&stemId=${daemonReportOwnerId}'); return false;">${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerDisplayName)}</a>
                             &nbsp;
                             <c:choose>
                               <c:when test="${not empty daemonReportMarkerId}">
@@ -58,7 +58,7 @@ ${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer
                             </c:choose>
                           </c:when>
                           <c:otherwise>
-                            <a href="?operation=UiV2Group.viewGroup&groupId=${daemonReportOwnerId}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Group.viewGroup&groupId=${daemonReportOwnerId}'); return false;">${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerDisplayName)}</a>
+                            <a href="?operation=UiV2Group.viewGroup&groupId=${daemonReportOwnerId}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Group.viewGroup&groupId=${daemonReportOwnerId}'); return false;">${grouper:escapeHtml(grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerDisplayName)}</a>
                             &nbsp;
                             <c:choose>
                               <c:when test="${not empty daemonReportMarkerId}">
@@ -175,10 +175,10 @@ ${grouper:titleFromKeyAndText('adminDaemonJobPageTitle', grouperRequestContainer
                     <div class="span3"></div>
                     <div class="span6" style="white-space: nowrap"><input type="submit" class="btn" aria-controls="groupFilterResultsId" id="filterSubmitId" 
                       value="${textContainer.text['grouperLoaderButtonApplyFilter'] }" 
-                      onclick="ajax('../app/UiV2Admin.viewLogsFilter?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}', {formIds: 'logFilterFormId'}); return false;"> 
+                      onclick="ajax('../app/UiV2Admin.viewLogsFilter?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}', {formIds: 'logFilterFormId'}); return false;"> 
                       &nbsp; 
                       <a class="btn" role="button" 
-                        onclick="ajax('../app/UiV2Admin.viewLogs?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;"
+                        onclick="ajax('../app/UiV2Admin.viewLogs?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;"
                         >${textContainer.text['grouperLoaderButtonReset'] }</a>                                                                          
                     </div>
                   </div>

@@ -46,7 +46,7 @@ ${grouper:title(titleKey)}
 
 <c:if test="${!isAdd}">
   <%-- the engine skips a requirement with any of these, with only an error in the log --%>
-  <c:set var="problems" value="${membershipRequirement.retrieveProblems()}" />
+  <c:set var="problems" value="${grouperRequestContainer.customCompositeContainer.membershipRequirementProblems}" />
   <c:if test="${not empty problems}">
     <div class="alert alert-error">
       <strong>${textContainer.text['membershipRequirementProblemsHeader'] }</strong>
@@ -58,7 +58,7 @@ ${grouper:title(titleKey)}
     </div>
   </c:if>
   <%-- missing texts do not stop the requirement, so these are warnings, not reasons it is skipped --%>
-  <c:set var="warnings" value="${membershipRequirement.retrieveWarnings()}" />
+  <c:set var="warnings" value="${grouperRequestContainer.customCompositeContainer.membershipRequirementWarnings}" />
   <c:if test="${not empty warnings}">
     <div class="alert">
       <strong>${textContainer.text['membershipRequirementWarningsHeader'] }</strong>
@@ -146,7 +146,7 @@ ${grouper:title(titleKey)}
           </c:if>
           <%-- the attribute: how it is chosen, its name, and the definition, together.  the name is the
                module's field, drawn here rather than in the loop above --%>
-          <c:set var="attributeNameAttribute" value="${membershipRequireConfiguration.retrieveAttributes()['attributeName']}" />
+          <c:set var="attributeNameAttribute" value="${grouperRequestContainer.customCompositeContainer.membershipRequireConfigurationAttributeName}" />
           <c:choose>
             <c:when test="${attributeFixed}">
               <grouper:configFormElement
@@ -171,7 +171,7 @@ ${grouper:title(titleKey)}
               <tr>
                 <td></td>
                 <td>
-                  <c:set var="attributeDefName" value="${membershipRequirement.retrieveAttributeDefName()}" />
+                  <c:set var="attributeDefName" value="${grouperRequestContainer.customCompositeContainer.membershipRequirementAttributeDefName}" />
                   <c:if test="${attributeDefName != null}">
                     <a href="?operation=UiV2AttributeDefName.viewAttributeDefName&attributeDefNameId=${attributeDefName.id}"
                       onclick="return handleGuiV2LinkClick(event, 'operation=UiV2AttributeDefName.viewAttributeDefName&attributeDefNameId=${attributeDefName.id}');"

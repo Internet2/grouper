@@ -59,7 +59,7 @@
       </td>
     </tr>
     
-    <c:if test="${guiProvisionerConfiguration.provisionerConfiguration.startWithConfigClasses.size() > 0 &&
+    <c:if test="${!empty guiProvisionerConfiguration.provisionerConfiguration.startWithConfigClasses &&
       grouperRequestContainer.provisionerConfigurationContainer.showStartWithSection}">
       
       <input type="hidden" name="startWithSessionId"

@@ -70,7 +70,7 @@ ${grouper:titleFromKeyAndText('groupPageTitle', grouperRequestContainer.groupCon
         				</div>
                 
 
-                <c:if test="${!grouperRequestContainer.groupContainer.guiGroup.group.isEnabled()}">
+                <c:if test="${!grouperRequestContainer.groupContainer.guiGroup.group.enabled}">
                   <p class="lead" style="color: red">${textContainer.text['groupViewGroupDisabled'] }
                 </c:if>
                 

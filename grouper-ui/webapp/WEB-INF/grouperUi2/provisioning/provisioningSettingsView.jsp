@@ -6,7 +6,7 @@
                       <%-- when a specific target is selected, only open the detail section for that one; the table above still lists all targets --%>
                       <c:if test="${empty grouperRequestContainer.provisioningContainer.selectedProvisioningTargetName || grouperRequestContainer.provisioningContainer.selectedProvisioningTargetName == guiGrouperProvisioningAttributeValue.grouperProvisioningAttributeValue.targetName}">
 
-                      ${grouperRequestContainer.provisioningContainer.setCurrentGuiGrouperProvisioningAttributeValue(guiGrouperProvisioningAttributeValue)} 
+                      <c:set target="${grouperRequestContainer.provisioningContainer}" property="currentGuiGrouperProvisioningAttributeValue" value="${guiGrouperProvisioningAttributeValue}" />
                     
 	                    <c:set var="grouperProvisioningAttributeValue" 
 	                        value="${guiGrouperProvisioningAttributeValue.grouperProvisioningAttributeValue}" />

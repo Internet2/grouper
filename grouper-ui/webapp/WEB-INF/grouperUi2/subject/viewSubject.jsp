@@ -15,7 +15,7 @@ ${grouper:titleFromKeyAndText('viewSubjectPageTitle', grouperRequestContainer.su
                 <%@ include file="../subject/subjectTabs.jsp" %>
                 <p class="lead">${textContainer.text['subjectViewGroupsDescription'] }</p>
                 
-                <c:if test="${grouperRequestContainer.subjectContainer.guiSubject.isLocalEntityDisabled()}">
+                <c:if test="${grouperRequestContainer.subjectContainer.guiSubject.localEntityDisabled}">
                   <p class="lead" style="color: red">${textContainer.text['localEntityViewLocalEntityDisabled'] }
                 </c:if>
                 

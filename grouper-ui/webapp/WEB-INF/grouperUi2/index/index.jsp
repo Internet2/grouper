@@ -1,6 +1,5 @@
-<%@ page import="edu.internet2.middleware.grouper.ui.GrouperUiFilter" %>
 <%@ include file="../assetsJsp/commonTaglib.jsp"%>
-<c:set var="lang" value="${(empty GrouperUiFilter.retrieveLocale()) ? 'en' : GrouperUiFilter.retrieveLocale().getLanguage()}" />
+<c:set var="lang" value="${grouper:localeLanguage()}" />
 <!DOCTYPE html>
 <html lang="${lang}">
   <!-- start index/index.jsp -->

@@ -95,7 +95,7 @@
                     </li>
                   </c:if>
                   <li style="margin-left: 12px;">
-                  <c:if test="${!grouper.isBlank(grouperRequestContainer.grouperLoaderContainer.sqlQuery)}">
+                  <c:if test="${!grouper:isBlank(grouperRequestContainer.grouperLoaderContainer.sqlQuery)}">
                     <pre>${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.sqlQuery)}</pre>
                   </c:if>
                   </li>
@@ -115,13 +115,13 @@
                       </c:choose>
                     </li>
                   </c:if>
-                  <c:if test="${!grouper.isBlank(grouperRequestContainer.grouperLoaderContainer.ldapLoaderFilter)}">
+                  <c:if test="${!grouper:isBlank(grouperRequestContainer.grouperLoaderContainer.ldapLoaderFilter)}">
                     <pre>${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.ldapLoaderFilter)}</pre>
                   </c:if> 
                 </c:if>
                 <c:if test="${grouperRequestContainer.grouperLoaderContainer.grouperJexlScriptLoader}">
                   ${textContainer.text['groupSummaryPageJexlLoadedGroup']}<br /><br />
-                  <c:if test="${!grouper.isBlank(grouperRequestContainer.grouperLoaderContainer.jexlScriptJexlScript)}">
+                  <c:if test="${!grouper:isBlank(grouperRequestContainer.grouperLoaderContainer.jexlScriptJexlScript)}">
                     <pre>${grouper:escapeHtml(grouperRequestContainer.grouperLoaderContainer.jexlScriptJexlScript)}</pre>
                   </c:if> 
                 </c:if>

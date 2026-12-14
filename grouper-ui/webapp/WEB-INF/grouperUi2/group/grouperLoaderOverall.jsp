@@ -41,7 +41,7 @@ ${grouper:title('loaderJobsPageTitle')}
                     </div>
                     <div class="span4" style="white-space: nowrap;">
                       <select name="loaderJobsCommonFilter" id="loaderJobsCommonFilterId">
-                        <option value="" style="color:#aaaaaa !important">${textContainer.retrieveFromRequest().getText().get('daemonJobsCommonSearchNamePlaceholder')}</option>
+                        <option value="" style="color:#aaaaaa !important">${textContainer.text['daemonJobsCommonSearchNamePlaceholder']}</option>
                         <option>SQL_SIMPLE</option>option>
                         <option>SQL_GROUP_LIST</option>option>
                         <option>LDAP_SIMPLE</option>option>
@@ -57,15 +57,15 @@ ${grouper:title('loaderJobsPageTitle')}
                     </div>
                     <div class="span4" style="white-space: nowrap;">
                       <select name="loaderJobsStatusFilter" id="loaderJobsStatusFilterId">
-                        <option value="" style="color:#aaaaaa !important">${textContainer.retrieveFromRequest().getText().get('daemonJobsStatusSearchNamePlaceholder')}</option>
-                          <option value="SUCCESS">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_SUCCESS")}</option>
-                          <option value="STARTED">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_STARTED")}</option>
-                          <option value="RUNNING">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_RUNNING")}</option>
-                          <option value="ANY_ERROR">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_ANY_ERROR")}</option>
-                          <option value="ERROR_FAILSAFE">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_ERROR_FAILSAFE")}</option>
-                          <option value="SUBJECT_PROBLEMS">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_SUBJECT_PROBLEMS")}</option>
-                          <option value="WARNING">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_WARNING")}</option>
-                          <option value="CONFIG_ERROR">${textContainer.retrieveFromRequest().getText().get("grouperLoaderStatus_CONFIG_ERROR")}</option>
+                        <option value="" style="color:#aaaaaa !important">${textContainer.text['daemonJobsStatusSearchNamePlaceholder']}</option>
+                          <option value="SUCCESS">${textContainer.text['grouperLoaderStatus_SUCCESS']}</option>
+                          <option value="STARTED">${textContainer.text['grouperLoaderStatus_STARTED']}</option>
+                          <option value="RUNNING">${textContainer.text['grouperLoaderStatus_RUNNING']}</option>
+                          <option value="ANY_ERROR">${textContainer.text['grouperLoaderStatus_ANY_ERROR']}</option>
+                          <option value="ERROR_FAILSAFE">${textContainer.text['grouperLoaderStatus_ERROR_FAILSAFE']}</option>
+                          <option value="SUBJECT_PROBLEMS">${textContainer.text['grouperLoaderStatus_SUBJECT_PROBLEMS']}</option>
+                          <option value="WARNING">${textContainer.text['grouperLoaderStatus_WARNING']}</option>
+                          <option value="CONFIG_ERROR">${textContainer.text['grouperLoaderStatus_CONFIG_ERROR']}</option>
                       </select>
                     </div>
                   </div>

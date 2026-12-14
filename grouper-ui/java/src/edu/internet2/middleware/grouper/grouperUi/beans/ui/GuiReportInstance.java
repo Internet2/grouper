@@ -56,6 +56,15 @@ public class GuiReportInstance {
     }
     return result.toString();
   }
+
+  /**
+   * the subjects the report was emailed to, as gui subject short links.  GRP-7355: a getter so the
+   * jsp does not call processSubjects(...), an EL method invocation which does uncached reflection
+   * @return gui subject short links
+   */
+  public String getReportInstanceEmailToSubjectsShortLinks() {
+    return this.processSubjects(this.reportInstance.getReportInstanceEmailToSubjects());
+  }
   
   /**
    * @param reportConfigBean

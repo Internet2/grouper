@@ -49,7 +49,7 @@
 	  				
 	  				<c:set target="${grouperRequestContainer.subjectSourceContainer}"
 		               	property="index"
-		               	value="${subSection.attributesValues == null || subSection.attributesValues.size() == 0  ? -1 : subSection.attributesValues.iterator().next().repeatGroupIndex}" />
+		               	value="${subSection.firstAttributeRepeatGroupIndex}" />
 	  				
               <%-- the header needs to be on a field to subsitute the name in the label if there --%>
               <c:set target="${grouperRequestContainer.subjectSourceContainer}"

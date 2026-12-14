@@ -526,6 +526,17 @@ public class GrouperUiFunctions {
   }
 
   /**
+   * the language of the browser's locale for the html lang attribute, or en if there is no locale.
+   * This is a taglib function rather than ${GrouperUiFilter.retrieveLocale()} since an EL method
+   * invocation does uncached reflection over the whole receiving class on every evaluation (GRP-7355)
+   * @return the language, e.g. en
+   */
+  public static String localeLanguage() {
+    Locale locale = GrouperUiFilter.retrieveLocale();
+    return locale == null ? "en" : locale.getLanguage();
+  }
+
+  /**
    * concat for EL
    * @param a
    * @param b

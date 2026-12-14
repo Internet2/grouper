@@ -1,6 +1,6 @@
 <%@ include file="../assetsJsp/commonTaglib.jsp"%>
 <c:choose>
-     <c:when test="${grouperRequestContainer.rulesContainer.guiRuleDefinitions != null && grouperRequestContainer.rulesContainer.guiRuleDefinitions.size() > 0}">
+     <c:when test="${!empty grouperRequestContainer.rulesContainer.guiRuleDefinitions}">
       
       <table class="table table-hover table-bordered table-striped table-condensed data-table">
           <thead>        

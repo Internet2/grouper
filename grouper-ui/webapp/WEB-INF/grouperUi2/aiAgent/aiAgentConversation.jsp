@@ -174,7 +174,7 @@
 <%-- counts are grouped by the browser's locale, e.g. 1,234,567 --%>
 <c:if test="${aiAgentContainer.maxQuestionsPerDay != null}">
   <p style="color: #767676;"><small>${textContainer.text['aiAgentQuestionsToday'] }
-    ${aiAgentContainer.formatNumber(aiAgentContainer.questionsUsedToday)} / ${aiAgentContainer.formatNumber(aiAgentContainer.maxQuestionsPerDay)}</small></p>
+    ${grouper:formatNumber(aiAgentContainer.questionsUsedToday)} / ${grouper:formatNumber(aiAgentContainer.maxQuestionsPerDay)}</small></p>
 </c:if>
 
 <%-- with a limit, one line: what counts toward it, then where that number comes from.  with no
@@ -182,20 +182,20 @@
 <c:choose>
   <c:when test="${aiAgentContainer.maxTokensPerConversation != null}">
     <p style="color: #767676;"><small>${textContainer.text['aiAgentConversationUsage'] }
-      ${aiAgentContainer.formatNumber(aiAgentContainer.conversationTokensUsed)} / ${aiAgentContainer.formatNumber(aiAgentContainer.maxTokensPerConversation)}
-      <c:if test="${aiAgentContainer.inputTokens > 0}">(${aiAgentContainer.formatNumber(aiAgentContainer.inputTokens)} ${textContainer.text['aiAgentTokensInput'] },
-        ${textContainer.text['aiAgentTokensOfWhich'] } ${aiAgentContainer.formatNumber(aiAgentContainer.cacheReadTokens)} ${textContainer.text['aiAgentTokensCachedNotCounted'] },
-        ${aiAgentContainer.formatNumber(aiAgentContainer.outputTokens)} ${textContainer.text['aiAgentTokensOutput'] })</c:if></small></p>
+      ${grouper:formatNumber(aiAgentContainer.conversationTokensUsed)} / ${grouper:formatNumber(aiAgentContainer.maxTokensPerConversation)}
+      <c:if test="${aiAgentContainer.inputTokens > 0}">(${grouper:formatNumber(aiAgentContainer.inputTokens)} ${textContainer.text['aiAgentTokensInput'] },
+        ${textContainer.text['aiAgentTokensOfWhich'] } ${grouper:formatNumber(aiAgentContainer.cacheReadTokens)} ${textContainer.text['aiAgentTokensCachedNotCounted'] },
+        ${grouper:formatNumber(aiAgentContainer.outputTokens)} ${textContainer.text['aiAgentTokensOutput'] })</c:if></small></p>
   </c:when>
   <c:when test="${aiAgentContainer.inputTokens > 0}">
     <p style="color: #767676;"><small>${textContainer.text['aiAgentTokensLabel'] }
-      ${aiAgentContainer.formatNumber(aiAgentContainer.inputTokens)} ${textContainer.text['aiAgentTokensInput'] }
-      (${aiAgentContainer.formatNumber(aiAgentContainer.cacheReadTokens)} ${textContainer.text['aiAgentTokensCached'] }),
-      ${aiAgentContainer.formatNumber(aiAgentContainer.outputTokens)} ${textContainer.text['aiAgentTokensOutput'] }</small></p>
+      ${grouper:formatNumber(aiAgentContainer.inputTokens)} ${textContainer.text['aiAgentTokensInput'] }
+      (${grouper:formatNumber(aiAgentContainer.cacheReadTokens)} ${textContainer.text['aiAgentTokensCached'] }),
+      ${grouper:formatNumber(aiAgentContainer.outputTokens)} ${textContainer.text['aiAgentTokensOutput'] }</small></p>
   </c:when>
 </c:choose>
 
 <c:if test="${aiAgentContainer.maxTokensPerDay != null}">
   <p style="color: #767676;"><small>${textContainer.text['aiAgentUsageToday'] }
-    ${aiAgentContainer.formatNumber(aiAgentContainer.tokensUsedToday)} / ${aiAgentContainer.formatNumber(aiAgentContainer.maxTokensPerDay)}</small></p>
+    ${grouper:formatNumber(aiAgentContainer.tokensUsedToday)} / ${grouper:formatNumber(aiAgentContainer.maxTokensPerDay)}</small></p>
 </c:if>

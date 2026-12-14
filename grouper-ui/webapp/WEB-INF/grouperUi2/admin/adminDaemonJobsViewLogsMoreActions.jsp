@@ -9,25 +9,25 @@
                         ${textContainer.text['adminDaemonJobsMoreActionsDefaultText'] } <span class="caret"></span>
                       </button>
                       <ul class="dropdown-menu dropdown-menu-right" id="daemon-jobs-more-actions">
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).loader == false && grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).editable}">
-                          <li><a href="?operation=UiV2Admin.editDaemon&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.editDaemon&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;">${textContainer.text['grouperDaemonConfigEditJob'] }</a></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].loader == false && grouperRequestContainer.adminContainer.guiDaemonJobs[0].editable}">
+                          <li><a href="?operation=UiV2Admin.editDaemon&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.editDaemon&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;">${textContainer.text['grouperDaemonConfigEditJob'] }</a></li>
                         </c:if>
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).loader == true}">
-                          <li><a href="?operation=UiV2GrouperLoader.editGrouperLoader&${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).editQueryParam}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2GrouperLoader.editGrouperLoader&${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).editQueryParam}'); return false;">${textContainer.text['grouperDaemonConfigEditJob'] }</a></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].loader == true}">
+                          <li><a href="?operation=UiV2GrouperLoader.editGrouperLoader&${grouperRequestContainer.adminContainer.guiDaemonJobs[0].editQueryParam}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2GrouperLoader.editGrouperLoader&${grouperRequestContainer.adminContainer.guiDaemonJobs[0].editQueryParam}'); return false;">${textContainer.text['grouperDaemonConfigEditJob'] }</a></li>
                         </c:if>
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).failsafeNeedsApproval}" >
-                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=failsafeApprove&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsFailsafeApprove'] }</button></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].failsafeNeedsApproval}" >
+                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=failsafeApprove&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsFailsafeApprove'] }</button></li>
                         </c:if>
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).showMoreActionsRunNow}" >
-                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=runNow&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsRunNow'] }</button></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].showMoreActionsRunNow}" >
+                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=runNow&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsRunNow'] }</button></li>
                         </c:if>
-                        <li><a href="?operation=UiV2Admin.viewLogs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.viewLogs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsLogs'] }</a></li>
-                        <li><a href="?operation=UiV2Admin.viewPerformanceChart&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.viewPerformanceChart&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsPerformance'] }</a></li>
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportJob && not empty grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerId}">
-                          <c:set var="daemonReportOwnerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerId}" />
-                          <c:set var="daemonReportMarkerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportAttributeAssignmentMarkerId}" />
+                        <li><a href="?operation=UiV2Admin.viewLogs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.viewLogs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsLogs'] }</a></li>
+                        <li><a href="?operation=UiV2Admin.viewPerformanceChart&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.viewPerformanceChart&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsPerformance'] }</a></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportJob && not empty grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerId}">
+                          <c:set var="daemonReportOwnerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerId}" />
+                          <c:set var="daemonReportMarkerId" value="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportAttributeAssignmentMarkerId}" />
                           <c:choose>
-                            <c:when test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).reportOwnerStem}">
+                            <c:when test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].reportOwnerStem}">
                               <li><a href="?operation=UiV2Stem.viewStem&stemId=${daemonReportOwnerId}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Stem.viewStem&stemId=${daemonReportOwnerId}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsReportViewFolder'] }</a></li>
                               <li><a href="?operation=UiV2GrouperReport.viewReportConfigsOnFolder&stemId=${daemonReportOwnerId}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2GrouperReport.viewReportConfigsOnFolder&stemId=${daemonReportOwnerId}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsReportActions'] }</a></li>
                               <c:if test="${not empty daemonReportMarkerId}">
@@ -45,14 +45,14 @@
                         </c:if>
                         <br />
                         <li class="dropdown-item disabled grouper-menu-subheader">${textContainer.text['adminDaemonJobsMoreActionsDelete']}</li>
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).multiple && grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).editable}">                        
-                          <li><button type="button" class="grouper-menuitem" onclick="if (confirm('${textContainer.textEscapeSingleDouble['grouperDaemonConfirmDeleteConfig']}')) { ajax('../app/UiV2Admin.deleteDaemon?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); } return false;">${textContainer.text['grouperDaemonConfigDeleteJob'] }</button></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].multiple && grouperRequestContainer.adminContainer.guiDaemonJobs[0].editable}">                        
+                          <li><button type="button" class="grouper-menuitem" onclick="if (confirm('${textContainer.textEscapeSingleDouble['grouperDaemonConfirmDeleteConfig']}')) { ajax('../app/UiV2Admin.deleteDaemon?jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); } return false;">${textContainer.text['grouperDaemonConfigDeleteJob'] }</button></li>
                         </c:if>
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).showMoreActionsDisable}" >
-                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=disable&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsDisable'] }</button></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].showMoreActionsDisable}" >
+                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=disable&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsDisable'] }</button></li>
                         </c:if>
-                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).showMoreActionsEnable}" >
-                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=enable&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs.get(0).jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsEnable'] }</button></li>
+                        <c:if test="${grouperRequestContainer.adminContainer.guiDaemonJobs[0].showMoreActionsEnable}" >
+                          <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=enable&source=logs&jobName=${grouper:escapeUrl(grouperRequestContainer.adminContainer.guiDaemonJobs[0].jobName)}'); return false;" >${textContainer.text['adminDaemonJobsMoreActionsEnable'] }</button></li>
                         </c:if>
                       </ul>
                     </div>

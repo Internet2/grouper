@@ -81,7 +81,7 @@ ${grouper:titleFromKeyAndText('groupPageTitle', grouperRequestContainer.groupCon
 
                     <p class="lead"><c:choose><c:when test="${grouperRequestContainer.groupContainer.groupMembersDefaultDirect}">${textContainer.text['groupViewMembersDirectDescription']}</c:when><c:otherwise>${textContainer.text['groupViewMembersDescription']}</c:otherwise></c:choose></p>
                     
-                    <c:if test="${!grouperRequestContainer.groupContainer.guiGroup.group.isEnabled()}">
+                    <c:if test="${!grouperRequestContainer.groupContainer.guiGroup.group.enabled}">
                       <p class="lead" style="color: red">${textContainer.text['groupViewGroupDisabled'] }
                     </c:if>
                     
@@ -140,9 +140,9 @@ ${grouper:titleFromKeyAndText('groupPageTitle', grouperRequestContainer.groupCon
                             <td>
                               <select id="custom-composite-filter" name="membershipCustomCompositeOptions">
                                 <option value="nothing"></option>
-                                <c:if test="${grouperRequestContainer.groupContainer.customCompositeUiKeys != null && grouperRequestContainer.groupContainer.customCompositeUiKeys.size() > 0}">
-                                  <c:forEach items="${grouperRequestContainer.groupContainer.customCompositeUiKeys.entrySet()}" var="customCompositeEntry">
-                                    <option value="${customCompositeEntry.getKey()}">${textContainer.text[customCompositeEntry.getValue()]}</option>
+                                <c:if test="${!empty grouperRequestContainer.groupContainer.customCompositeUiKeys}">
+                                  <c:forEach items="${grouperRequestContainer.groupContainer.customCompositeUiKeys}" var="customCompositeEntry">
+                                    <option value="${customCompositeEntry.key}">${textContainer.text[customCompositeEntry.value]}</option>
                                   </c:forEach>
                                 </c:if>
                               </select>

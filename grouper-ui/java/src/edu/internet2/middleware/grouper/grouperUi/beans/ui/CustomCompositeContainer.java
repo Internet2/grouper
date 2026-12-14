@@ -15,13 +15,16 @@
  ******************************************************************************/
 package edu.internet2.middleware.grouper.grouperUi.beans.ui;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import edu.internet2.middleware.grouper.app.config.GrouperConfigurationModuleAttribute;
 import edu.internet2.middleware.grouper.app.customComposite.GrouperCustomComposite;
 import edu.internet2.middleware.grouper.app.membershipRequire.MembershipRequireAdmin;
 import edu.internet2.middleware.grouper.app.membershipRequire.MembershipRequireConfiguration;
+import edu.internet2.middleware.grouper.attr.AttributeDefName;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
 import edu.internet2.middleware.grouper.ui.GrouperUiFilter;
 import edu.internet2.middleware.grouper.ui.util.GrouperUiConfig;
@@ -145,6 +148,31 @@ public class CustomCompositeContainer {
     this.membershipRequirement = membershipRequirement1;
   }
 
+  /**
+   * what stops the requirement being viewed or edited.  GRP-7355: a getter so the jsp does not call
+   * ${membershipRequirement.retrieveProblems()}, an EL method invocation which does uncached reflection
+   * @return text of each problem, empty if none or when adding
+   */
+  public List<String> getMembershipRequirementProblems() {
+    return this.membershipRequirement == null ? new ArrayList<String>() : this.membershipRequirement.retrieveProblems();
+  }
+
+  /**
+   * what is missing from the requirement being viewed or edited but does not stop it
+   * @return text of each warning, empty if none or when adding
+   */
+  public List<String> getMembershipRequirementWarnings() {
+    return this.membershipRequirement == null ? new ArrayList<String>() : this.membershipRequirement.retrieveWarnings();
+  }
+
+  /**
+   * the attribute of the requirement being viewed or edited, if it exists
+   * @return the attribute def name or null
+   */
+  public AttributeDefName getMembershipRequirementAttributeDefName() {
+    return this.membershipRequirement == null ? null : this.membershipRequirement.retrieveAttributeDefName();
+  }
+
   /** the requirement's grouper.properties keys as a configuration module, for the generic form fields */
   private MembershipRequireConfiguration membershipRequireConfiguration;
 
@@ -163,6 +191,16 @@ public class CustomCompositeContainer {
    */
   public void setMembershipRequireConfiguration(MembershipRequireConfiguration membershipRequireConfiguration1) {
     this.membershipRequireConfiguration = membershipRequireConfiguration1;
+  }
+
+  /**
+   * the module's attributeName field, which the form draws apart from the other fields.  GRP-7355: a
+   * getter so the jsp does not call retrieveAttributes(), an EL method invocation
+   * @return the attribute, or null if there is no module
+   */
+  public GrouperConfigurationModuleAttribute getMembershipRequireConfigurationAttributeName() {
+    return this.membershipRequireConfiguration == null ? null
+        : this.membershipRequireConfiguration.retrieveAttributes().get("attributeName");
   }
 
   /**

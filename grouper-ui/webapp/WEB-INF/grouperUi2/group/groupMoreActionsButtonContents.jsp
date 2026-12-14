@@ -55,7 +55,7 @@
                         <li><a href="javascript:void(0)" onclick="return guiV2link('operation=UiV2Visualization.groupView&groupId=${grouperRequestContainer.groupContainer.guiGroup.group.id}'); return false;"
                           >${textContainer.text['visualization.title'] }</a></li>
 
-                        <c:if test="${ (grouperRequestContainer.groupContainer.canAdmin) || (grouperRequestContainer.groupStemTemplateContainer.templatesToShowInMoreActions.size() > 0 || grouperRequestContainer.groupStemTemplateContainer.customGshTemplates.size() > 0)}">
+                        <c:if test="${ (grouperRequestContainer.groupContainer.canAdmin) || (!empty grouperRequestContainer.groupStemTemplateContainer.templatesToShowInMoreActions || !empty grouperRequestContainer.groupStemTemplateContainer.customGshTemplates)}">
 
                           <li class="dropdown-item disabled grouper-menu-subheader">${textContainer.text['groupViewMoreActionsTemplates']}</li>
 

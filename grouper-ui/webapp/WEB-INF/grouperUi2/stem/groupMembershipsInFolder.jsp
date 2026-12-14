@@ -87,9 +87,9 @@ ${grouper:titleFromKeyAndText('groupMembershipsInFolderPageTitle', grouperReques
                         <td>
                           <select id="custom-composite-filter" name="membershipCustomCompositeOptions">
                             <option value="nothing"></option>
-                            <c:if test="${grouperRequestContainer.stemContainer.customCompositeUiKeys != null && grouperRequestContainer.stemContainer.customCompositeUiKeys.size() > 0}">
-                              <c:forEach items="${grouperRequestContainer.stemContainer.customCompositeUiKeys.entrySet()}" var="customCompositeEntry">
-                                <option value="${customCompositeEntry.getKey()}">${textContainer.text[customCompositeEntry.getValue()]}</option>
+                            <c:if test="${!empty grouperRequestContainer.stemContainer.customCompositeUiKeys}">
+                              <c:forEach items="${grouperRequestContainer.stemContainer.customCompositeUiKeys}" var="customCompositeEntry">
+                                <option value="${customCompositeEntry.key}">${textContainer.text[customCompositeEntry.value]}</option>
                               </c:forEach>
                             </c:if>
                           </select>
