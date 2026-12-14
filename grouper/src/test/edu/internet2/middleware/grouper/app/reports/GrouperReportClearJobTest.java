@@ -18,9 +18,14 @@ import edu.internet2.middleware.grouper.attr.AttributeDefName;
 import edu.internet2.middleware.grouper.attr.assign.AttributeAssign;
 import edu.internet2.middleware.grouper.attr.finder.AttributeDefNameFinder;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
+import edu.internet2.middleware.grouper.file.GrouperFile;
+import edu.internet2.middleware.grouper.file.GrouperFileDao;
+import edu.internet2.middleware.grouper.file.GrouperFileEncryption;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
+import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
 import edu.internet2.middleware.grouper.misc.GrouperCheckConfig;
 import edu.internet2.middleware.grouper.session.GrouperSessionResult;
+import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 
 public class GrouperReportClearJobTest extends GrouperTest {
   
@@ -52,6 +57,56 @@ public class GrouperReportClearJobTest extends GrouperTest {
     
   }
   
+  /**
+   * GRP-7677: a report file in grouper_file which no instance points to and which is more than a day old is deleted.
+   * One an instance points to, and a new one (its instance may not be saved yet), are kept
+   */
+  public void testDeleteOrphanFiles() {
+    GrouperSession grouperSession = GrouperSession.startRootSessionIfNotStarted().getGrouperSession();
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("grouperReporting.enable", "true");
+
+    Stem stem0 = new StemSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test").save();
+    AttributeAssign configAttributeAssign = saveReportConfigAttributeMetadata(stem0, "test config");
+
+    String twoDaysAgoMicros = String.valueOf((System.currentTimeMillis() - 2L * 24 * 60 * 60 * 1000) * 1000);
+    String orphanOldId = storeReportFile("orphanOld.csv");
+    String orphanNewId = storeReportFile("orphanNew.csv");
+    String inUseId = storeReportFile("inUse.csv");
+    for (String id : new String[] {orphanOldId, inUseId}) {
+      new GcDbAccess().sql("update grouper_file set created_on_micros = ? where id = ?")
+        .addBindVar(Long.valueOf(twoDaysAgoMicros)).addBindVar(id).executeSql();
+    }
+
+    AttributeAssign instanceAssign = saveReportInstanceAttributeMetadata(stem0, configAttributeAssign.getId());
+    AttributeDefName attributeDefName = AttributeDefNameFinder.findByName(reportConfigStemName()+":"+GROUPER_REPORT_INSTANCE_FILE_POINTER, true);
+    instanceAssign.getAttributeValueDelegate().assignValue(attributeDefName.getName(), inUseId);
+
+    int deleted = GrouperReportClearJob.deleteOrphanFiles();
+
+    assertTrue(deleted >= 1);
+    assertFalse(GrouperFileDao.existsById(orphanOldId));
+    assertTrue(GrouperFileDao.existsById(orphanNewId));
+    assertTrue(GrouperFileDao.existsById(inUseId));
+
+    GrouperFileDao.deleteById(orphanNewId);
+    GrouperFileDao.deleteById(inUseId);
+  }
+
+  /**
+   * @param fileName
+   * @return the id of a new report file row
+   */
+  private static String storeReportFile(String fileName) {
+    GrouperFile grouperFile = new GrouperFile();
+    grouperFile.setId(GrouperUuid.getUuid());
+    grouperFile.setValueToSave(GrouperFileEncryption.databaseValue("a,b\n1,2\n"));
+    grouperFile.setFileName(fileName);
+    grouperFile.setFilePath("/grouperReports/" + fileName);
+    grouperFile.setSystemName(GrouperReportLogic.GROUPER_REPORT_SYSTEM_NAME);
+    GrouperFileDao.store(grouperFile);
+    return grouperFile.getId();
+  }
+
   private static AttributeAssign saveReportConfigAttributeMetadata(Stem stem, String reportConfigName) {
     
     AttributeAssign attributeAssign = stem.getAttributeDelegate().addAttribute(GrouperReportConfigAttributeNames.retrieveAttributeDefNameBase()).getAttributeAssign();

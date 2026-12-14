@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.logging.Log;
@@ -20,10 +21,13 @@ import edu.internet2.middleware.grouper.app.loader.GrouperLoaderStatus;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderType;
 import edu.internet2.middleware.grouper.app.loader.OtherJobBase;
 import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
+import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowInstanceService;
 import edu.internet2.middleware.grouper.exception.GrouperSessionException;
+import edu.internet2.middleware.grouper.file.GrouperFileInstanceReferences;
 import edu.internet2.middleware.grouper.misc.GrouperObject;
 import edu.internet2.middleware.grouper.misc.GrouperSessionHandler;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 
 @DisallowConcurrentExecution
 public class GrouperReportClearJob extends OtherJobBase {
@@ -39,10 +43,13 @@ public class GrouperReportClearJob extends OtherJobBase {
     // emailed group members exports: delete the whole stale export (config and job too), the
     // instance cleanup above leaves the config and job behind
     int exportsDeleted = GroupMembersExportRequestLimiter.deleteStaleExports();
+
+    // GRP-7677: report and workflow files in grouper_file which no instance points to
+    int orphanFilesDeleted = deleteOrphanFiles();
     
     otherJobInput.getHib3GrouperLoaderLog().store();
     otherJobInput.getHib3GrouperLoaderLog().setJobMessage("Deleted "+instancesDeleted+" of grouper reports, "
-        + exportsDeleted + " stale group members exports");
+        + exportsDeleted + " stale group members exports, " + orphanFilesDeleted + " report and workflow files no instance points to");
     
     return null;
   }
@@ -84,6 +91,82 @@ public class GrouperReportClearJob extends OtherJobBase {
     });
   }
   
+  /** grouper_file rows deleted per batch */
+  private static final int ORPHAN_FILE_DELETE_BATCH_SIZE = 100;
+
+  /** only files older than this are deleted: a report or workflow file is saved just before its instance */
+  private static final long ORPHAN_FILE_MIN_AGE_MILLIS = 24L * 60 * 60 * 1000;
+
+  /**
+   * GRP-7677: delete report and workflow files in grouper_file which no report or workflow instance points to and
+   * which are more than a day old (or have no created time).  They were left when instances were deleted before
+   * deleting an instance also deleted its file, and cannot be read.  Only for reports or workflow if their instance
+   * attributes exist, else the files in use are not known
+   * @return the number of rows deleted
+   */
+  public static int deleteOrphanFiles() {
+    int deleted = 0;
+    if (GrouperFileInstanceReferences.reportAttributesExist()) {
+      deleted += deleteOrphanFiles(GrouperReportLogic.GROUPER_REPORT_SYSTEM_NAME,
+          GrouperFileInstanceReferences.reportFileKeys().keySet());
+    }
+    if (GrouperFileInstanceReferences.workflowAttributesExist()) {
+      deleted += deleteOrphanFiles(GrouperWorkflowInstanceService.GROUPER_WORKFLOW_SYSTEM_NAME,
+          GrouperFileInstanceReferences.workflowFileKeys().keySet());
+    }
+    return deleted;
+  }
+
+  /**
+   * @param systemName grouper_file system_name
+   * @param fileIdsInUse ids (and other pointers) the instances point to
+   * @return the number of rows deleted
+   */
+  private static int deleteOrphanFiles(String systemName, Set<String> fileIdsInUse) {
+    long createdBeforeMicros = (System.currentTimeMillis() - ORPHAN_FILE_MIN_AGE_MILLIS) * 1000L;
+    List<String> fileIds = new GcDbAccess().sql("select id from grouper_file where system_name = ? "
+        + "and (created_on_micros < ? or created_on_micros is null)")
+        .addBindVar(systemName).addBindVar(createdBeforeMicros).selectList(String.class);
+
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    int deleted = 0;
+    for (String fileId : GrouperUtil.nonNull(fileIds)) {
+      if (fileIdsInUse.contains(fileId)) {
+        continue;
+      }
+      List<Object> bindVars = new ArrayList<Object>();
+      bindVars.add(fileId);
+      bindVars.add(systemName);
+      batchBindVars.add(bindVars);
+      if (batchBindVars.size() == ORPHAN_FILE_DELETE_BATCH_SIZE) {
+        deleted += deleteOrphanFileBatch(batchBindVars);
+        batchBindVars.clear();
+      }
+    }
+    if (batchBindVars.size() > 0) {
+      deleted += deleteOrphanFileBatch(batchBindVars);
+    }
+    if (deleted > 0) {
+      LOG.info("Deleted " + deleted + " " + systemName + " files in grouper_file which no instance points to");
+    }
+    return deleted;
+  }
+
+  /**
+   * @param batchBindVars id, system name
+   * @return rows deleted
+   */
+  private static int deleteOrphanFileBatch(List<List<Object>> batchBindVars) {
+    int[] results = new GcDbAccess().sql("delete from grouper_file where id = ? and system_name = ?")
+        .batchBindVars(batchBindVars).executeBatchSql();
+    int deleted = 0;
+    for (int i = 0; results != null && i < results.length; i++) {
+      // some drivers report SUCCESS_NO_INFO (less than 0): count it as deleted
+      deleted += results[i] < 0 ? 1 : results[i];
+    }
+    return deleted;
+  }
+
   /**
    * delete report instances that are old
    * @return number of deleted report instances
