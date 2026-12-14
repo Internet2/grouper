@@ -31,6 +31,11 @@ description: >-
   large or ambiguous edit.
 - Be complete but concise. Cover the information fully, but do not pad -- AI
   tends to over-write. Prefer tight prose, tables, and lists over long paragraphs.
+- Every config key the page mentions names its config file, e.g. "encrypt.key in
+  morphString.properties", "otherJob.x.quartzCron in grouper-loader.properties or
+  database config". Check the *.base.properties file the key is in, not a guess.
+- Do not explain the same thing on two pages. Explain it once, and link to that
+  section (anchor macro + ac:link ac:anchor) from the other pages.
 - Diagrams: Confluence Cloud does not render SVG inline (it serves it as a
   download). You may author the diagram as SVG locally, but convert it to PNG or
   JPG and attach and embed only the raster. Do not attach the .svg or mention an
