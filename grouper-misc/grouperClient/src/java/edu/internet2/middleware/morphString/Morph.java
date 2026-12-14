@@ -83,6 +83,48 @@ public class Morph {
   }
 
   /**
+   * Encrypt with a given key rather than the encrypting key, e.g. the key check rows which prove every server
+   * has the same secret for a key number.  The key must be configured and not retired; it may be before its
+   * start timestamp.  Key 1 writes the original format, keys 2+ m2.  The input is not trimmed
+   * @param clearText
+   * @param keyNumber
+   * @return the encrypted value
+   */
+  public static String encryptWithKey(String clearText, int keyNumber) {
+    MorphKey morphKey = MorphKeys.retrieve().key(keyNumber);
+    if (morphKey == null) {
+      throw new RuntimeException("morphString key " + keyNumber + " is not configured");
+    }
+    if (morphKey.isRetired(Instant.now())) {
+      throw new RuntimeException("morphString key " + keyNumber + " is retired");
+    }
+    return morphKey.getFormat().encrypt(morphKey, clearText);
+  }
+
+  /**
+   * Decrypt a value written by {@link #encryptWithKey(String, int)}, with that key only and without logging the
+   * read, e.g. the key check rows.  An m2 value must name that key number in its header
+   * @param cipherText
+   * @param keyNumber
+   * @return the clear text
+   * @throws RuntimeException if the key is not configured, the value is not in the key's format, or it does not
+   * decrypt (e.g. a different secret)
+   */
+  public static String decryptWithKey(String cipherText, int keyNumber) {
+    MorphKey morphKey = MorphKeys.retrieve().key(keyNumber);
+    if (morphKey == null) {
+      throw new RuntimeException("morphString key " + keyNumber + " is not configured");
+    }
+    String trimmed = GrouperClientUtils.trimToEmpty(cipherText);
+    MorphFormat morphFormat = morphKey.getFormat();
+    if (!morphFormat.matches(trimmed)
+        || (morphFormat == MorphFormat.M2 && MorphFormatM2.keyNumber(trimmed) != keyNumber)) {
+      throw new RuntimeException("Value is not in the format of morphString key " + keyNumber);
+    }
+    return morphFormat.decrypt(morphKey, trimmed);
+  }
+
+  /**
    * encrypt without trimming
    * @param clearText
    * @return the encrypted value
@@ -422,6 +464,38 @@ public class Morph {
     }
     logOriginalFormatRead(whereUsed, OriginalKeyVariant.SERVER);
     return result;
+  }
+
+  /**
+   * Which key a stored value is encrypted with, for reports (configuration review, conversion daemon).  Does not
+   * log and does not return the clear text.
+   * <ul>
+   *   <li>an m2 value: the key number in its header (whether or not that key is configured or retired)</li>
+   *   <li>a value in the original format's shape which decrypts to non blank text with key 1 (the given variant),
+   *   while key 1 is not retired: 1</li>
+   *   <li>anything else (plain text, or the original format can no longer be read): null</li>
+   * </ul>
+   * @param value a stored value (not a file name)
+   * @param originalKeyVariant which key 1 variant an original format value would use
+   * @return the key number, or null if the value is not encrypted (or cannot be told apart from plain text)
+   */
+  public static Integer keyNumberOf(String value, OriginalKeyVariant originalKeyVariant) {
+    String trimmed = GrouperClientUtils.trimToEmpty(value);
+    if (MorphFormat.M2.matches(trimmed)) {
+      return MorphFormatM2.keyNumber(trimmed);
+    }
+    if (!MorphFormat.ORIGINAL.matches(trimmed)) {
+      return null;
+    }
+    try {
+      MorphKey originalFormatKey = originalFormatKey(originalKeyVariant);
+      if (originalFormatKey == null) {
+        return null;
+      }
+      return GrouperClientUtils.isBlank(MorphFormat.ORIGINAL.decrypt(originalFormatKey, trimmed)) ? null : 1;
+    } catch (RuntimeException re) {
+      return null;
+    }
   }
 
   /**

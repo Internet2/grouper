@@ -38,6 +38,7 @@ import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.StemFinder;
 import edu.internet2.middleware.grouper.app.externalSystem.GrouperExternalSystemConnectionRefresher;
 import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperDdl;
+import edu.internet2.middleware.grouper.app.morphString.MorphStringStartup;
 import edu.internet2.middleware.grouper.cache.GrouperCacheDatabase;
 import edu.internet2.middleware.grouper.cache.GrouperCacheUtils;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
@@ -295,6 +296,9 @@ public class GrouperStartup {
             GrouperConfigHibernate.registerDatabaseCache();
             
             printConfigOnce();
+
+            // fails startup if the morphString keys are not valid, logs key status otherwise
+            MorphStringStartup.validateAndLog();
         
             //check java version
 //            if (GrouperConfig.retrieveConfig().propertyValueBoolean("configuration.checkJavaVersion", true)) {
@@ -358,6 +362,9 @@ public class GrouperStartup {
             Hib3DAO.initHibernateIfNotInitted();
             
             initData(true);
+
+            // morphString key check rows in database config, so servers which disagree about a key are noticed
+            MorphStringStartup.checkKeyRows();
             
             boolean legacyAttributeMigrationIncomplete = GrouperDdlUtils.getTableCount("grouper_types_legacy", false) > 0;
             
