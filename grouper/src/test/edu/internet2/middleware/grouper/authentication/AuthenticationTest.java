@@ -9,9 +9,8 @@ import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.helper.SessionHelper;
 import edu.internet2.middleware.grouper.j2ee.Authentication;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
-import edu.internet2.middleware.morphString.Crypto;
-import edu.internet2.middleware.morphString.Morph;
-import edu.internet2.middleware.morphString.MorphStringConfig;
+import edu.internet2.middleware.grouper.util.rijndael.MorphTestKeys;
+import edu.internet2.middleware.morphString.MorphFormat;
 import junit.textui.TestRunner;
 
 public class AuthenticationTest extends GrouperTest {
@@ -57,14 +56,14 @@ public class AuthenticationTest extends GrouperTest {
   }
 
   /**
-   * a password saved while Morph writes format 2 (which encrypts the same value differently each time)
+   * a password saved while Morph writes m2 (which encrypts the same value differently each time)
    * still authenticates, and a wrong password does not
    */
-  public void testAuthenticationMorphFormat2() {
+  public void testAuthenticationMorphM2() {
 
     GrouperSession grouperSession = SessionHelper.getRootSession();
 
-    MorphStringConfig.retrieveConfig().propertiesOverrideMap().put(Morph.WRITE_VERSION, "2");
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
     try {
       GrouperPasswordSave grouperPasswordSave = new GrouperPasswordSave();
       grouperPasswordSave.assignUsername("GrouperSystem").assignPassword("format2Pass123").assignEntityType("username");
@@ -72,7 +71,7 @@ public class AuthenticationTest extends GrouperTest {
 
       GrouperPassword grouperPassword = GrouperDAOFactory.getFactory().getGrouperPassword()
           .findByUsernameApplication("GrouperSystem", GrouperPassword.Application.WS.name());
-      Assert.assertTrue(grouperPassword.getThePassword(), grouperPassword.getThePassword().startsWith(Crypto.FORMAT_2_PREFIX));
+      Assert.assertTrue(grouperPassword.getThePassword(), grouperPassword.getThePassword().startsWith(MorphFormat.M2.prefix()));
 
       String wrongHeader = "Basic " + Base64.getEncoder().encodeToString("GrouperSystem:notThePassword".getBytes());
       Assert.assertFalse(new Authentication().authenticate(wrongHeader, GrouperPassword.Application.WS, "127.0.0.1"));
@@ -82,7 +81,7 @@ public class AuthenticationTest extends GrouperTest {
       // second time can come from the authentication cache
       Assert.assertTrue(new Authentication().authenticate(authHeader, GrouperPassword.Application.WS, "127.0.0.1"));
     } finally {
-      MorphStringConfig.retrieveConfig().propertiesOverrideMap().remove(Morph.WRITE_VERSION);
+      MorphTestKeys.removeKeys();
       GrouperSession.stopQuietly(grouperSession);
     }
   }

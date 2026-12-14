@@ -22,14 +22,18 @@ package edu.internet2.middleware.grouper.util.rijndael;
 import junit.textui.TestRunner;
 
 import java.io.File;
-import java.util.Arrays;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import org.apache.commons.lang3.StringUtils;
 
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 import edu.internet2.middleware.morphString.Crypto;
 import edu.internet2.middleware.morphString.Morph;
+import edu.internet2.middleware.morphString.MorphFormat;
+import edu.internet2.middleware.morphString.MorphKeys;
 import edu.internet2.middleware.morphString.MorphStringConfig;
 
 
@@ -60,11 +64,34 @@ public class MorphTest extends GrouperTest {
     TestRunner.run(new MorphTest("testMorphFromFile"));
   }
 
+  /** key 1 for these tests */
+  private static final String TEST_KEY_1 = "ert234mN54";
+
+  /**
+   * every test starts with key 1 only
+   * @see edu.internet2.middleware.grouper.helper.GrouperTest#setUp()
+   */
+  @Override
+  protected void setUp() {
+    super.setUp();
+    MorphTestKeys.removeKeys();
+    MorphTestKeys.assignKey1(TEST_KEY_1);
+  }
+
+  /**
+   * back to the test config's keys
+   * @see edu.internet2.middleware.grouper.helper.GrouperTest#tearDown()
+   */
+  @Override
+  protected void tearDown() {
+    MorphTestKeys.removeKeys();
+    super.tearDown();
+  }
+
   /**
    * 
    */
   public void testMorph() {
-    Morph.testMorphKey = "ert234mN54";
     String morphed = Morph.encrypt("whatever");
     assertFalse(StringUtils.equals(morphed, "whatever"));
     String unmorphed = Morph.decrypt(morphed);
@@ -75,7 +102,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile returns plain password unchanged
    */
   public void testDecryptIfFilePlainPassword() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("mypassword", Morph.decryptIfFile("mypassword"));
   }
 
@@ -83,7 +109,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile returns an encrypted password decrypted
    */
   public void testDecryptIfFileEncryptedPassword() {
-    Morph.testMorphKey = "ert234mN54";
     String encrypted = Morph.encrypt("mypassword");
     assertEquals("mypassword", Morph.decryptIfFile(encrypted));
   }
@@ -92,7 +117,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile preserves password with equals sign in the middle
    */
   public void testDecryptIfFilePasswordWithEqualsInMiddle() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("passwo=rd", Morph.decryptIfFile("passwo=rd"));
   }
 
@@ -100,7 +124,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile preserves password with equals sign near the start
    */
   public void testDecryptIfFilePasswordWithEqualsNearStart() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("p=assword", Morph.decryptIfFile("p=assword"));
   }
 
@@ -108,7 +131,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile preserves password starting with equals sign
    */
   public void testDecryptIfFilePasswordStartingWithEquals() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("=password", Morph.decryptIfFile("=password"));
   }
 
@@ -116,7 +138,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile preserves password that is just an equals sign
    */
   public void testDecryptIfFilePasswordJustEquals() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("=", Morph.decryptIfFile("="));
   }
 
@@ -124,7 +145,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile handles null input
    */
   public void testDecryptIfFileNull() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("", Morph.decryptIfFile(null));
   }
 
@@ -132,7 +152,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile handles empty string input
    */
   public void testDecryptIfFileEmpty() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("", Morph.decryptIfFile(""));
   }
 
@@ -140,7 +159,6 @@ public class MorphTest extends GrouperTest {
    * test that decryptIfFile preserves passwords with special characters
    */
   public void testDecryptIfFilePasswordWithSpecialChars() {
-    Morph.testMorphKey = "ert234mN54";
     assertEquals("p@ss!w#rd$%^&*", Morph.decryptIfFile("p@ss!w#rd$%^&*"));
   }
 
@@ -148,7 +166,6 @@ public class MorphTest extends GrouperTest {
    * test that encrypt then decryptIfFile round trips with equals in password
    */
   public void testEncryptDecryptIfFileRoundTripWithEquals() {
-    Morph.testMorphKey = "ert234mN54";
     String password = "p=assword";
     String encrypted = Morph.encrypt(password);
     assertEquals(password, Morph.decryptIfFile(encrypted));
@@ -158,7 +175,6 @@ public class MorphTest extends GrouperTest {
    * test that Morph.decrypt throws on empty string input (base64 decodes to empty bytes)
    */
   public void testDecryptThrowsOnEmptyString() {
-    Morph.testMorphKey = "ert234mN54";
     try {
       Morph.decrypt("");
       fail("Expected RuntimeException for empty string decrypt");
@@ -171,7 +187,6 @@ public class MorphTest extends GrouperTest {
    * test that Morph.decrypt throws on input that base64 decodes to empty bytes (equals at start)
    */
   public void testDecryptThrowsOnEqualsAtStart() {
-    Morph.testMorphKey = "ert234mN54";
     try {
       Morph.decrypt("=password");
       fail("Expected RuntimeException for input that base64 decodes to empty bytes");
@@ -184,7 +199,6 @@ public class MorphTest extends GrouperTest {
    * a real encrypted value must be detected as encrypted
    */
   public void testIsEncryptedRealCiphertext() {
-    Morph.testMorphKey = "ert234mN54";
     String encrypted = Morph.encrypt("whatever");
     assertTrue("real ciphertext should be detected as encrypted", Morph.isEncrypted(encrypted));
   }
@@ -193,7 +207,6 @@ public class MorphTest extends GrouperTest {
    * null / empty are never encrypted
    */
   public void testIsEncryptedBlank() {
-    Morph.testMorphKey = "ert234mN54";
     assertFalse(Morph.isEncrypted(null));
     assertFalse(Morph.isEncrypted(""));
     assertFalse(Morph.isEncrypted("   "));
@@ -206,7 +219,6 @@ public class MorphTest extends GrouperTest {
    * letters/digits could "decrypt" to garbage, so the SQL was stored encrypted.
    */
   public void testIsEncryptedSqlQueryNotDetected() {
-    Morph.testMorphKey = "ert234mN54";
     String sql = "SELECT C.CAMPUS_ID as SUBJECT_ID, HR_STATUS AS empl_hrstatus, deptid AS empl_deptid, "
         + "Position_nbr AS empl_positionnbr, jobcode AS empl_jobcode, empl_class as empl_emplclass, "
         + "reports_to AS empl_reportsto FROM PS_ISU_CS_JOB_VW A, PSOPRDEFN B, SYSADM.PS_PERSON_SA C "
@@ -220,7 +232,6 @@ public class MorphTest extends GrouperTest {
    * ciphertext, so it must not be detected as encrypted
    */
   public void testIsEncryptedTextWithSpacesNotDetected() {
-    Morph.testMorphKey = "ert234mN54";
     assertFalse(Morph.isEncrypted("this is a plain sentence"));
     assertFalse(Morph.isEncrypted("empl_class = 'APN'"));
   }
@@ -236,7 +247,6 @@ public class MorphTest extends GrouperTest {
    * accidentally decrypts.
    */
   public void testIsEncryptedRejectsCiphertextWithEmbeddedSpace() {
-    Morph.testMorphKey = "ert234mN54";
     String ciphertext = Morph.encrypt("secretvalue");
     // sanity: the untouched ciphertext must still be detected as encrypted
     assertTrue(Morph.isEncrypted(ciphertext));
@@ -253,7 +263,6 @@ public class MorphTest extends GrouperTest {
    *
    */
   public void testMorphFromFile() {
-    Morph.testMorphKey = "ert234mN54";
     String morphed = Morph.encrypt("whatever");
     
     //System.out.println("'" + morphed + "'");
@@ -271,171 +280,301 @@ public class MorphTest extends GrouperTest {
     }
   }
 
-  /** format 1 value of "Summer2026!" with key "abcd1234w" (secret abcd1234), made before format 2 existed */
-  private static final String FORMAT_1_KNOWN_VALUE = "aGcn0LOBZ+dbxMB+BllRkw==";
+  /** original format value of "Summer2026!" with key 1 secret abcd1234 (server variant) */
+  private static final String ORIGINAL_KNOWN_VALUE = "aGcn0LOBZ+dbxMB+BllRkw==";
 
   /**
-   * format 1 is unchanged: a value encrypted before format 2 still decrypts, and format 1 still writes it
+   * the original format is unchanged: a known value still decrypts, and while key 1 is the only key it is
+   * still what is written
    */
-  public void testFormat1Unchanged() {
-    Crypto crypto = new Crypto("abcd1234w").assignWriteVersion(1);
-    assertEquals("Summer2026!", crypto.decrypt(FORMAT_1_KNOWN_VALUE));
-    assertEquals(FORMAT_1_KNOWN_VALUE, crypto.encrypt("Summer2026!"));
+  public void testOriginalFormatUnchanged() {
+    MorphTestKeys.assignKey1("abcd1234");
+    assertEquals("Summer2026!", Morph.decrypt(ORIGINAL_KNOWN_VALUE));
+    assertEquals(ORIGINAL_KNOWN_VALUE, Morph.encrypt("Summer2026!"));
+    assertTrue(Morph.isEncrypted(ORIGINAL_KNOWN_VALUE));
   }
 
   /**
-   * format 2 round trips and has the m2:keyId: header
+   * once key 2 has started, values are written in m2 with key 2, and still read
    */
-  public void testFormat2RoundTrip() {
-    Crypto crypto = new Crypto("ert234mN54w").assignWriteVersion(2);
-    String encrypted = crypto.encrypt("whatever");
-    assertTrue(encrypted, encrypted.matches("^m2:[0-9a-f]{8}:[A-Za-z0-9+/]+={0,2}$"));
-    assertTrue(Crypto.isFormat2(encrypted));
-    assertEquals("whatever", crypto.decrypt(encrypted));
-    assertEquals("", crypto.decrypt(crypto.encrypt("")));
+  public void testM2RoundTrip() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String encrypted = Morph.encrypt("whatever");
+    assertTrue(encrypted, encrypted.matches("^m2:2:[A-Za-z0-9+/]+={0,2}$"));
+    assertEquals(MorphFormat.M2, MorphFormat.forValue(encrypted));
+    assertEquals("whatever", Morph.decrypt(encrypted));
+    assertEquals("", Morph.decrypt(Morph.encrypt("")));
+    assertTrue(Morph.isEncrypted(encrypted));
+    assertEquals("whatever", Morph.decryptIfFile(encrypted));
   }
 
   /**
-   * format 2 encrypts the same value differently each time, with the same key id
+   * m2 encrypts the same value differently each time
    */
-  public void testFormat2NotDeterministic() {
-    Crypto crypto = new Crypto("ert234mN54w").assignWriteVersion(2);
-    String encrypted1 = crypto.encrypt("whatever");
-    String encrypted2 = crypto.encrypt("whatever");
+  public void testM2NotDeterministic() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String encrypted1 = Morph.encrypt("whatever");
+    String encrypted2 = Morph.encrypt("whatever");
     assertFalse(encrypted1.equals(encrypted2));
-    assertEquals(encrypted1.substring(0, 12), encrypted2.substring(0, 12));
-    assertEquals("whatever", crypto.decrypt(encrypted1));
-    assertEquals("whatever", crypto.decrypt(encrypted2));
+    assertEquals("whatever", Morph.decrypt(encrypted1));
+    assertEquals("whatever", Morph.decrypt(encrypted2));
   }
 
   /**
-   * format 2 is UTF-8, not the platform charset
+   * m2 is UTF-8, not the platform charset
    */
-  public void testFormat2NonAscii() {
-    Crypto crypto = new Crypto("Gr\u00fc\u00dfe-Geheim-xyz-w").assignWriteVersion(2);
+  public void testM2NonAscii() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
     String clearText = "Pa\u00dfwort-\u00fc-\u65e5\u672c";
-    assertEquals(clearText, crypto.decrypt(crypto.encrypt(clearText)));
+    assertEquals(clearText, Morph.decrypt(Morph.encrypt(clearText)));
   }
 
   /**
-   * any change to a format 2 value is detected instead of decrypting to garbage
+   * any change to an m2 value is detected instead of decrypting to garbage, including the key number
    */
-  public void testFormat2ChangeDetected() {
-    Crypto crypto = new Crypto("ert234mN54w").assignWriteVersion(2);
-    String encrypted = crypto.encrypt("role=readonly...user=alice");
+  public void testM2ChangeDetected() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(10));
+    String encrypted = Morph.encrypt("role=readonly...user=alice");
 
-    // change one character of the encrypted part
     int index = encrypted.length() - 5;
     char replacement = encrypted.charAt(index) == 'A' ? 'B' : 'A';
     String changed = encrypted.substring(0, index) + replacement + encrypted.substring(index + 1);
     try {
-      crypto.decrypt(changed);
+      Morph.decrypt(changed);
       fail("a changed value must not decrypt");
     } catch (RuntimeException re) {
-      // expected
+      assertTrue(re.getMessage(), re.getMessage().contains("changed"));
     }
 
-    // cut off the end
     try {
-      crypto.decrypt(encrypted.substring(0, encrypted.length() - 8));
+      Morph.decrypt(encrypted.substring(0, encrypted.length() - 8));
       fail("a cut off value must not decrypt");
     } catch (RuntimeException re) {
       // expected
     }
+
+    // the header is authenticated: the same bytes under key 3 do not decrypt
+    MorphTestKeys.assignNewKey(3, MorphTestKeys.daysAgo(1));
+    try {
+      Morph.decrypt("m2:3:" + encrypted.substring("m2:2:".length()));
+      fail("a changed key number must not decrypt");
+    } catch (RuntimeException re) {
+      // expected
+    }
   }
 
   /**
-   * a format 2 value from another secret is always refused, never garbage
+   * a value from a different secret for the same key number is refused, never garbage
    */
-  public void testFormat2WrongKeyRefused() {
-    String encrypted = new Crypto("ert234mN54w").assignWriteVersion(2).encrypt("whatever");
+  public void testM2DifferentSecretRefused() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String encrypted = Morph.encrypt("whatever");
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
     try {
-      new Crypto("someOtherSecretw").decrypt(encrypted);
+      Morph.decrypt(encrypted);
       fail("a value from another secret must not decrypt");
     } catch (RuntimeException re) {
-      assertTrue(re.getMessage(), re.getMessage().contains("key id"));
+      assertTrue(re.getMessage(), re.getMessage().contains("different secret"));
     }
   }
 
   /**
-   * after the secret changes, values from the previous secret are read in both formats, and new values
-   * use the new secret
+   * after key 2 is added, original format values are still read and new values are m2
    */
-  public void testPreviousKey() {
-    Crypto oldCrypto = new Crypto("ert234mN54w");
-    String format1 = oldCrypto.assignWriteVersion(1).encrypt("old format 1 value");
-    String format2 = oldCrypto.assignWriteVersion(2).encrypt("old format 2 value");
+  public void testOriginalReadAfterKey2() {
+    String original = Morph.encrypt("old value");
+    assertEquals(MorphFormat.ORIGINAL, MorphFormat.forValue(original));
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(5));
+    assertEquals("old value", Morph.decrypt(original));
+    assertEquals("old value", Morph.decryptIfFile(original));
+    assertTrue(Morph.isEncrypted(original));
+    assertTrue(Morph.encrypt("new value").startsWith("m2:2:"));
+  }
 
-    Crypto newCrypto = new Crypto("aNewSecretValue123w", Arrays.asList("ert234mN54w")).assignWriteVersion(2);
-    assertEquals("old format 1 value", newCrypto.decrypt(format1));
-    assertEquals("old format 2 value", newCrypto.decrypt(format2));
+  /**
+   * a key before its start timestamp decrypts but does not encrypt
+   */
+  public void testKeyBeforeStartDecryptsOnly() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(10));
+    String key3 = MorphTestKeys.assignNewKey(3, MorphTestKeys.daysAgo(1));
+    String fromKey3 = Morph.encrypt("from key 3");
+    assertTrue(fromKey3, fromKey3.startsWith("m2:3:"));
 
-    String newValue = newCrypto.encrypt("new value");
-    assertFalse(newValue.substring(0, 12).equals(format2.substring(0, 12)));
+    // key 3 moved to start in an hour: it still decrypts, key 2 encrypts
+    MorphTestKeys.assignKey(3, key3, Instant.now().plus(1, ChronoUnit.HOURS));
+    assertEquals("from key 3", Morph.decrypt(fromKey3));
+    assertTrue(Morph.encrypt("x").startsWith("m2:2:"));
+  }
+
+  /**
+   * rotation: key 3 encrypts, key 2 values still read until key 2 retires
+   */
+  public void testRotation() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(100));
+    String fromKey2 = Morph.encrypt("from key 2");
+    MorphTestKeys.assignNewKey(3, MorphTestKeys.daysAgo(1));
+    assertTrue(Morph.encrypt("x").startsWith("m2:3:"));
+    assertEquals("from key 2", Morph.decrypt(fromKey2));
+  }
+
+  /**
+   * a value under a retired key fails with a clear error
+   */
+  public void testRetiredKeyError() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(100));
+    String fromKey2 = Morph.encrypt("from key 2");
+    MorphTestKeys.assignNewKey(3, MorphTestKeys.daysAgo(61));
     try {
-      oldCrypto.decrypt(newValue);
-      fail("the old secret must not decrypt values from the new secret");
+      Morph.decrypt(fromKey2, "grouper.properties some.secret (database)");
+      fail("a value under a retired key must not decrypt");
     } catch (RuntimeException re) {
-      // expected
+      assertTrue(re.getMessage(), re.getMessage().contains("retired"));
+      assertTrue(re.getMessage(), re.getMessage().contains("grouper.properties some.secret (database)"));
     }
+    // still counts as encrypted, so it is not encrypted again
+    assertTrue(Morph.isEncrypted(fromKey2));
   }
 
   /**
-   * a crypto object which writes format 2 still reads format 1
+   * an early retire timestamp retires a key before its 60 days
    */
-  public void testFormat1ReadWhenWritingFormat2() {
-    Crypto crypto = new Crypto("abcd1234w").assignWriteVersion(2);
-    assertEquals("Summer2026!", crypto.decrypt(FORMAT_1_KNOWN_VALUE));
-  }
-
-  /**
-   * only 1 and 2 are valid write versions
-   */
-  public void testInvalidWriteVersion() {
+  public void testEarlyRetire() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(100));
+    String fromKey2 = Morph.encrypt("from key 2");
+    MorphTestKeys.assignNewKey(3, MorphTestKeys.daysAgo(10));
+    assertEquals("from key 2", Morph.decrypt(fromKey2));
+    MorphStringConfig.retrieveConfig().propertiesOverrideMap().put("encrypt.key.2.retireTimestamp",
+        MorphKeys.formatTimestamp(MorphTestKeys.daysAgo(1)));
+    MorphKeys.clearCache();
     try {
-      new Crypto("ert234mN54w").assignWriteVersion(3).encrypt("whatever");
-      fail("write version 3 must be refused");
+      Morph.decrypt(fromKey2);
+      fail("an early retired key must not decrypt");
     } catch (RuntimeException re) {
-      assertTrue(re.getMessage(), re.getMessage().contains(Morph.WRITE_VERSION));
+      assertTrue(re.getMessage(), re.getMessage().contains("retired"));
     }
   }
 
   /**
-   * Morph writes format 2 when encrypt.writeVersion is 2, and isEncrypted and decryptIfFile handle it
+   * once key 1 is retired, anything not in m2 is plain text
    */
-  public void testMorphFormat2FromConfig() {
-    Morph.testMorphKey = "ert234mN54";
-    MorphStringConfig.retrieveConfig().propertiesOverrideMap().put(Morph.WRITE_VERSION, "2");
-    try {
-      String encrypted = Morph.encrypt("whatever");
-      assertTrue(encrypted, encrypted.startsWith(Crypto.FORMAT_2_PREFIX));
-      assertEquals("whatever", Morph.decrypt(encrypted));
-      assertTrue(Morph.isEncrypted(encrypted));
-      assertEquals("whatever", Morph.decryptIfFile(encrypted));
-
-      // looks like format 2 but is not a value of ours
-      assertFalse(Morph.isEncrypted("m2:deadbeef:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
-      assertFalse(Morph.isEncrypted("m2: some text"));
-      // plain text which happens to start with the prefix is passed through like other plain text
-      assertEquals("m2: some text", Morph.decryptIfFile("m2: some text"));
-    } finally {
-      MorphStringConfig.retrieveConfig().propertiesOverrideMap().remove(Morph.WRITE_VERSION);
-    }
+  public void testOriginalRetiredIsPlainText() {
+    String original = Morph.encrypt("old value");
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(61));
+    assertEquals(original, Morph.decrypt(original));
+    assertEquals(original, Morph.decryptIfFile(original));
+    assertFalse(Morph.isEncrypted(original));
+    assertEquals("plain", Morph.decrypt("plain"));
+    assertEquals("", Morph.decrypt(""));
   }
 
   /**
-   * a format 2 value which does not decrypt is an error from decryptIfFile, rather than the encrypted
-   * text being used as if it were the password
+   * a site with no key 1: anything not in m2 is plain text
    */
-  public void testDecryptIfFileFormat2WrongKeyThrows() {
-    Morph.testMorphKey = "ert234mN54";
-    String encrypted = new Crypto("someOtherSecretw").assignWriteVersion(2).encrypt("whatever");
+  public void testNoKey1() {
+    MorphTestKeys.assignKey1("");
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    assertEquals("plain", Morph.decrypt("plain"));
+    assertEquals("whatever", Morph.decrypt(Morph.encrypt("whatever")));
+  }
+
+  /**
+   * an m2 value under a key which is not configured: an error, but it counts as encrypted
+   */
+  public void testUnknownKey() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String encrypted = Morph.encrypt("whatever");
+    String unknown = "m2:7:" + encrypted.substring("m2:2:".length());
+    assertTrue(Morph.isEncrypted(unknown));
     try {
-      Morph.decryptIfFile(encrypted);
-      fail("a format 2 value from another secret must not be passed through");
+      Morph.decrypt(unknown);
+      fail("an unknown key must not decrypt");
     } catch (RuntimeException re) {
-      // expected
+      assertTrue(re.getMessage(), re.getMessage().contains("not configured"));
     }
   }
-  
+
+  /**
+   * shapes which start like m2 but are not a whole value
+   */
+  public void testM2LookAlikes() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    assertFalse(Morph.isEncrypted("m2:deadbeef:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
+    assertFalse(Morph.isEncrypted("m2: some text"));
+    assertFalse(Morph.isEncrypted("m2:2:short"));
+    // plain text which happens to start with the prefix is passed through like other plain text
+    assertEquals("m2: some text", Morph.decryptIfFile("m2: some text"));
+    try {
+      Morph.decrypt("m2:2:short");
+      fail("an incomplete m2 value must not decrypt");
+    } catch (RuntimeException re) {
+      assertTrue(re.getMessage(), re.getMessage().contains("not a complete value"));
+    }
+  }
+
+  /**
+   * an m2 value which does not decrypt is an error from decryptIfFile, rather than the encrypted text being
+   * used as if it were the password
+   */
+  public void testDecryptIfFileM2WrongKeyThrows() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String encrypted = Morph.encrypt("whatever");
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    try {
+      Morph.decryptIfFile(encrypted, "grouper-loader.properties ldap.personLdap.pass (file)");
+      fail("an m2 value from another secret must not be passed through");
+    } catch (RuntimeException re) {
+      assertTrue(re.getMessage(), re.getMessage().contains("ldap.personLdap.pass"));
+    }
+  }
+
+  /**
+   * values grouperClient wrote use the grouperClient variant of key 1: decryptClientValue reads them, and m2
+   * values are the same for both
+   */
+  public void testDecryptClientValue() {
+    @SuppressWarnings("deprecation")
+    String clientKey = GrouperClientUtils.encryptKey();
+    String clientValue = new Crypto(clientKey).encrypt("client secret");
+    assertEquals("client secret", Morph.decryptClientValue(clientValue));
+    assertEquals("client secret", new Crypto(clientKey).decrypt(clientValue));
+
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String m2Value = Morph.encrypt("m2 secret");
+    assertEquals("m2 secret", Morph.decryptClientValue(m2Value));
+    // the grouperClient crypto object reads m2 too
+    assertEquals("m2 secret", new Crypto(clientKey).decrypt(m2Value));
+    assertEquals("client secret", Morph.decryptClientValue(clientValue));
+
+    // after key 1 retires the client variant is plain text too
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(61));
+    assertEquals(clientValue, Morph.decryptClientValue(clientValue));
+  }
+
+  /**
+   * the default crypto object routes to Morph
+   */
+  public void testCryptoRoutesToMorph() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String encrypted = new Crypto().encrypt("whatever");
+    assertTrue(encrypted.startsWith("m2:2:"));
+    assertEquals("whatever", new Crypto().decrypt(encrypted));
+  }
+
+  /**
+   * a bad key 2 stops encrypting and decrypting with a clear error
+   */
+  public void testBadKeyConfigFails() {
+    MorphStringConfig.retrieveConfig().propertiesOverrideMap().put("encrypt.key.2", "notAGeneratedKey");
+    MorphStringConfig.retrieveConfig().propertiesOverrideMap().put("encrypt.key.2.encryptStartTimestamp",
+        MorphKeys.formatTimestamp(MorphTestKeys.daysAgo(1)));
+    MorphKeys.clearCache();
+    try {
+      Morph.encrypt("whatever");
+      fail("a key which is not generated must not load");
+    } catch (RuntimeException re) {
+      assertTrue(re.getMessage(), re.getMessage().contains("not a generated key"));
+      assertFalse(re.getMessage(), re.getMessage().contains("notAGeneratedKey"));
+    }
+  }
+
 }

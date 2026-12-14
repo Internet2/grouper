@@ -34,10 +34,16 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 public class Encrypt {
 
   /**
-   * if an arg is dontMask, then it wont try the fancy masking stuff
+   * if an arg is dontMask, then it wont try the fancy masking stuff.  If the arg is generateKey, print a new
+   * random key for encrypt.key.N in morphString.properties instead
    * @param args
    */
   public static void main(String[] args) {
+
+    if (args.length == 1 && GrouperClientUtils.equals("generateKey", args[0])) {
+      System.out.println(Morph.generateKey());
+      return;
+    }
 
     //allow this in case the other way messes up for some reason
     boolean dontMask = (args.length == 1 && GrouperClientUtils.equals("dontMask", args[0]));
@@ -70,7 +76,8 @@ public class Encrypt {
   }
 
   /**
-   * encrypt user input, perhaps dont mask
+   * encrypt user input, perhaps dont mask.  Uses the encrypting key in morphString.properties, so the output is
+   * m2 once a key 2 or higher has started
    * @param dontMask
    */
   public static void encryptInput(boolean dontMask) {

@@ -20,12 +20,13 @@ import java.util.List;
 import edu.internet2.middleware.grouper.app.config.check.morphString.MorphStringEncryptionConfigurationCheck;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.morphString.Morph;
+import edu.internet2.middleware.morphString.MorphKeys;
 import edu.internet2.middleware.morphString.MorphStringConfig;
 import junit.textui.TestRunner;
 
 /**
  * tests for {@link MorphStringEncryptionConfigurationCheck}.  Drives the check with values rather than
- * changing the morphString secret of the JVM, which thread local Crypto objects keep
+ * changing the morphString keys of the JVM
  */
 public class MorphStringEncryptionConfigurationCheckTest extends GrouperTest {
 
@@ -50,9 +51,6 @@ public class MorphStringEncryptionConfigurationCheckTest extends GrouperTest {
     TestRunner.run(new MorphStringEncryptionConfigurationCheckTest("testExampleSecretError"));
   }
 
-  /** a strong secret */
-  private static final String STRONG_SECRET = "q8Zr2LkW0vTn5YbH3sJd7FgP";
-
   /**
    * @param results
    * @param propertyName
@@ -68,10 +66,10 @@ public class MorphStringEncryptionConfigurationCheckTest extends GrouperTest {
   }
 
   /**
-   * strong secret and format 2: nothing to report
+   * a long secret which is not an example: nothing to report
    */
-  public void testStrongSecretFormat2NoFinding() {
-    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(STRONG_SECRET, 2, null);
+  public void testStrongSecretNoFinding() {
+    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(24, false);
     assertEquals("expected no findings but got " + results, 0, results.size());
   }
 
@@ -79,74 +77,39 @@ public class MorphStringEncryptionConfigurationCheckTest extends GrouperTest {
    * an example secret is an error, and the secret is not put in the finding
    */
   public void testExampleSecretError() {
-    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues("abcd1234", 2, null);
+    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(8, true);
     assertEquals("expected one finding but got " + results, 1, results.size());
     ConfigurationCheckResult result = findingFor(results, Morph.ENCRYPT_KEY);
     assertNotNull(result);
     assertEquals(ConfigurationCheckSeverity.ERROR, result.getSeverity());
     assertNull(result.getCurrentValue());
-    assertFalse(result.getMessage().contains("abcd1234"));
-    assertFalse(result.getRecommendation().contains("abcd1234"));
   }
 
   /**
    * a short secret is a warning
    */
   public void testShortSecretWarning() {
-    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues("Xk29fjQp", 2, null);
+    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(8, false);
     ConfigurationCheckResult result = findingFor(results, Morph.ENCRYPT_KEY);
     assertNotNull("expected a finding but got " + results, result);
     assertEquals(ConfigurationCheckSeverity.WARNING, result.getSeverity());
     assertNull(result.getCurrentValue());
-    assertFalse(result.getMessage().contains("Xk29fjQp"));
   }
 
   /**
-   * no secret configured is not reported here
+   * no key 1 configured is not reported here
    */
   public void testNoSecretNoSecretFinding() {
-    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(null, 2, null);
+    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(0, false);
     assertNull(findingFor(results, Morph.ENCRYPT_KEY));
   }
 
   /**
-   * the original format is a warning
-   */
-  public void testWriteVersion1Warning() {
-    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(STRONG_SECRET, 1, null);
-    assertEquals("expected one finding but got " + results, 1, results.size());
-    ConfigurationCheckResult result = findingFor(results, Morph.WRITE_VERSION);
-    assertNotNull(result);
-    assertEquals(ConfigurationCheckSeverity.WARNING, result.getSeverity());
-  }
-
-  /**
-   * a write version other than 1 or 2 makes encrypting fail, so it is an error
-   */
-  public void testWriteVersionInvalidError() {
-    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(STRONG_SECRET, 3, null);
-    ConfigurationCheckResult result = findingFor(results, Morph.WRITE_VERSION);
-    assertNotNull("expected a finding but got " + results, result);
-    assertEquals(ConfigurationCheckSeverity.ERROR, result.getSeverity());
-  }
-
-  /**
-   * a write version which cannot be read is an error
-   */
-  public void testWriteVersionUnreadableError() {
-    List<ConfigurationCheckResult> results = new MorphStringEncryptionConfigurationCheck().checkValues(STRONG_SECRET, null, "not an integer");
-    ConfigurationCheckResult result = findingFor(results, Morph.WRITE_VERSION);
-    assertNotNull("expected a finding but got " + results, result);
-    assertEquals(ConfigurationCheckSeverity.ERROR, result.getSeverity());
-    assertTrue(result.getMessage().contains("not an integer"));
-  }
-
-  /**
-   * the check is registered with the engine
+   * the check is registered with the engine (the test config's key 1 is an example value, so it reports)
    */
   public void testRegisteredWithEngine() {
-    // format 1 always gives the write version warning, whatever the secret is
-    MorphStringConfig.retrieveConfig().propertiesOverrideMap().put(Morph.WRITE_VERSION, "1");
+    MorphStringConfig.retrieveConfig().propertiesOverrideMap().put(Morph.ENCRYPT_KEY, "abcd1234");
+    MorphKeys.clearCache();
     try {
       boolean found = false;
       for (ConfigurationCheckResult result : GrouperConfigurationCheckEngine.checkConfiguration()) {
@@ -156,7 +119,8 @@ public class MorphStringEncryptionConfigurationCheckTest extends GrouperTest {
       }
       assertTrue("expected a morphStringEncryption finding from the engine", found);
     } finally {
-      MorphStringConfig.retrieveConfig().propertiesOverrideMap().remove(Morph.WRITE_VERSION);
+      MorphStringConfig.retrieveConfig().propertiesOverrideMap().remove(Morph.ENCRYPT_KEY);
+      MorphKeys.clearCache();
     }
   }
 
