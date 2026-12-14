@@ -36,7 +36,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsParam;
 import edu.internet2.middleware.grouperClient.ws.beans.WsPermissionEnvVar;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestGetPermissionAssignmentsRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 
 /**
@@ -96,8 +96,7 @@ public class GcGetPermissionAssignments {
    * @return this for chaining
    */
   public GcGetPermissionAssignments assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcGetPermissionAssignments wsPassEncrypted"));
   }
   
   /**

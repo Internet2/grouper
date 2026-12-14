@@ -40,7 +40,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsParam;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestAssignAttributesRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsStemLookup;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 
 /**
@@ -100,8 +100,7 @@ public class GcAssignAttributes {
    * @return this for chaining
    */
   public GcAssignAttributes assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcAssignAttributes wsPassEncrypted"));
   }
   
   /**

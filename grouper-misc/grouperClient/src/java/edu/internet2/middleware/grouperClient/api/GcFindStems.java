@@ -33,7 +33,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsRestFindStemsRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsStemLookup;
 import edu.internet2.middleware.grouperClient.ws.beans.WsStemQueryFilter;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 
 /**
@@ -93,8 +93,7 @@ public class GcFindStems {
    * @return this for chaining
    */
   public GcFindStems assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcFindStems wsPassEncrypted"));
   }
   
   /**

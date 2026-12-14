@@ -577,6 +577,7 @@ public class GrouperClient {
    * @param shouldSaveResultsToFile
    * @return result
    */
+  @SuppressWarnings("deprecation")
   private static String encryptText(Map<String, String> argMap,
       Map<String, String> argMapNotUsed,
       boolean shouldSaveResultsToFile) {
@@ -1130,8 +1131,7 @@ public class GrouperClient {
       {
         String wsPassEncrypted = GrouperClientUtils.argMapString(argMap, argMapNotUsed, "wsPassEncrypted", false);
         if (!StringUtils.isBlank(wsPassEncrypted)) {
-          String encryptKey = GrouperClientUtils.encryptKey();
-          grouperClientWs.assignWsPass(new Crypto(encryptKey).decrypt(wsPassEncrypted));
+          grouperClientWs.assignWsPass(Morph.decryptClientValue(wsPassEncrypted, "argument wsPassEncrypted"));
         }
       }
 
@@ -1145,8 +1145,9 @@ public class GrouperClient {
       {
         String wsPassFileEncrypted = GrouperClientUtils.argMapString(argMap, argMapNotUsed, "wsPassFileEncrypted", false);
         if (!StringUtils.isBlank(wsPassFileEncrypted)) {
-          String encryptKey = GrouperClientUtils.encryptKey();
-          grouperClientWs.assignWsPass(new Crypto(encryptKey).decrypt(GrouperClientUtils.readFileIntoString(new File(wsPassFileEncrypted))));
+          grouperClientWs.assignWsPass(Morph.decryptClientValue(
+              GrouperClientUtils.readFileIntoString(new File(wsPassFileEncrypted)), "argument wsPassFileEncrypted (file "
+              + wsPassFileEncrypted + ")"));
         }
       }
       

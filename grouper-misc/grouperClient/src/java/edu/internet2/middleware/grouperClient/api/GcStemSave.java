@@ -32,7 +32,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsRestStemSaveRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsStemSaveResults;
 import edu.internet2.middleware.grouperClient.ws.beans.WsStemToSave;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 
 /**
@@ -92,8 +92,7 @@ public class GcStemSave {
    * @return this for chaining
    */
   public GcStemSave assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcStemSave wsPassEncrypted"));
   }
   
   /**

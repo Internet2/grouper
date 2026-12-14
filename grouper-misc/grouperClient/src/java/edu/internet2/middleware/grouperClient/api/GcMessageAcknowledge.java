@@ -25,7 +25,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsMessageAcknowledgeResul
 import edu.internet2.middleware.grouperClient.ws.beans.WsParam;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestAcknowledgeMessageRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 /**
  * @author vsachdeva
@@ -84,8 +84,7 @@ public class GcMessageAcknowledge {
    * @return this for chaining
    */
   public GcMessageAcknowledge assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcMessageAcknowledge wsPassEncrypted"));
   }
   
   /**

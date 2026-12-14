@@ -102,7 +102,8 @@ public class GrouperConfigHibernateTest extends GrouperTest {
     grouperConfigHibernate.setConfigFileName(ConfigFileName.GROUPER_PROPERTIES);
     grouperConfigHibernate.setConfigKey("some.key");
     
-    String randomValue = RandomStringUtils.randomAscii(2999);
+    // not starting or ending with a space: the config trims values when it reads them
+    String randomValue = "a" + RandomStringUtils.randomAscii(2997) + "a";
     
     grouperConfigHibernate.setValueToSave(randomValue);
     grouperConfigHibernate.saveOrUpdate(true);
@@ -147,7 +148,8 @@ public class GrouperConfigHibernateTest extends GrouperTest {
     grouperConfigHibernate.setConfigFileName(ConfigFileName.GROUPER_PROPERTIES);
     grouperConfigHibernate.setConfigKey("some.key.1");
     
-    String randomValue = RandomStringUtils.randomAscii(3001);
+    // not starting or ending with a space: the config trims values when it reads them
+    String randomValue = "a" + RandomStringUtils.randomAscii(2999) + "a";
     
     grouperConfigHibernate.setValueToSave(randomValue);
     grouperConfigHibernate.saveOrUpdate(true);

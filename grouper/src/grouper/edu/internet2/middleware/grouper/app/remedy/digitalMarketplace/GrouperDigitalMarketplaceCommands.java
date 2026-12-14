@@ -22,7 +22,7 @@ import edu.internet2.middleware.grouperClient.util.ExpirableCache;
 import edu.internet2.middleware.grouperClient.util.GrouperClientConfig;
 import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 
 
@@ -315,8 +315,8 @@ public class GrouperDigitalMarketplaceCommands {
         
           if (!GrouperClientUtils.equals(wsPass, wsPassFromFile)) {
         
-            String encryptKey = GrouperClientUtils.encryptKey();
-            wsPass = new Crypto(encryptKey).decrypt(wsPassFromFile);
+            wsPass = Morph.decryptClientValue(wsPassFromFile,
+                "grouper.client.properties grouperDigitalMarketplace.pass (file " + wsPass + ")");
             
           }
         

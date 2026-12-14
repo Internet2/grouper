@@ -29,7 +29,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsGetAttributeAssignActio
 import edu.internet2.middleware.grouperClient.ws.beans.WsParam;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestGetAttributeAssignActionsRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 /**
  * class to run a get attribute assign actions web service call
@@ -288,8 +288,7 @@ public class GcGetAttributeAssignActions {
    * @return this for chaining
    */
   public GcGetAttributeAssignActions assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcGetAttributeAssignActions wsPassEncrypted"));
   }
   
   /**

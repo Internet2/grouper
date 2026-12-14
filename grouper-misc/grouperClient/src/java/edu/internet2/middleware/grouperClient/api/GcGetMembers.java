@@ -40,8 +40,8 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsRestGetMembersRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsResultMeta;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubject;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
+import edu.internet2.middleware.morphString.Morph;
 import org.apache.commons.logging.Log;
-import edu.internet2.middleware.morphString.Crypto;
 
 
 /**
@@ -100,8 +100,7 @@ public class GcGetMembers {
    * @return this for chaining
    */
   public GcGetMembers assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcGetMembers wsPassEncrypted"));
   }
   
   /**

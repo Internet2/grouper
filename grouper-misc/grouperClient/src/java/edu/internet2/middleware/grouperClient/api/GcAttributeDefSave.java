@@ -30,7 +30,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsAttributeDefToSave;
 import edu.internet2.middleware.grouperClient.ws.beans.WsParam;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestAttributeDefSaveRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 /**
  * class to run an attributeDef save web service call
@@ -89,8 +89,7 @@ public class GcAttributeDefSave {
    * @return this for chaining
    */
   public GcAttributeDefSave assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcAttributeDefSave wsPassEncrypted"));
   }
   
   /**

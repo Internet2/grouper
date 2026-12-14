@@ -9,7 +9,7 @@ import edu.internet2.middleware.grouperClient.ws.GrouperClientWs;
 import edu.internet2.middleware.grouperClient.ws.beans.WsDataProviderSubjectListSyncResult;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestDataProviderSubjectListSyncRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 
 /**
@@ -69,8 +69,7 @@ public class GcDataProviderSubjectListSync {
    * @return this for chaining
    */
   public GcDataProviderSubjectListSync assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcDataProviderSubjectListSync wsPassEncrypted"));
   }
   
   /**

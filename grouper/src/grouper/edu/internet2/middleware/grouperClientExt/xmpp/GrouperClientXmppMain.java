@@ -58,7 +58,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsGetMembersResults;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubject;
 import org.apache.commons.logging.Log;
 import edu.internet2.middleware.grouperClientExt.xmpp.GrouperClientXmppJob.XmppJobEventAction;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 /**
 * run an xmpp job to manage memberships in groups
@@ -166,25 +166,12 @@ public class GrouperClientXmppMain {
     String pass = GrouperClientConfig.retrieveConfig().propertyValueStringRequired("grouperClient.xmpp.pass");
     String passFromFile = GrouperClientUtils.readFromFileIfFile(pass, disableExternalFileLookup);
     
-    if (GrouperClientConfig.retrieveConfig().propertyValueBoolean("encrypt.encryptLikeServer", false)) {
-      if (!GrouperClientUtils.equals(pass, passFromFile)) {
-  
-        String encryptKey = GrouperClientUtils.encryptKey();
-        pass = new Crypto(encryptKey).decrypt(passFromFile);
-        
-      }
-
-      return pass;
-    }
     if (!GrouperClientUtils.equals(pass, passFromFile)) {
-
-      String encryptKey = GrouperClientConfig.retrieveConfig().propertyValueStringRequired("encrypt.key");
-      encryptKey = GrouperClientUtils.readFromFileIfFile(encryptKey, disableExternalFileLookup);
-      passFromFile = new Crypto(encryptKey).decrypt(passFromFile);
-
+      // the grouperClient variant of key 1 (honors encrypt.encryptLikeServer), or m2
+      return Morph.decryptClientValue(passFromFile, "grouper.client.properties grouperClient.xmpp.pass (file " + pass + ")");
     }
 
-    return passFromFile;
+    return pass;
   }
 
   /**

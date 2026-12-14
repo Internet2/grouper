@@ -29,7 +29,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsFindAttributeDefsResult
 import edu.internet2.middleware.grouperClient.ws.beans.WsParam;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestFindAttributeDefsRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 /**
  * class to run find attributeDefs
@@ -88,8 +88,7 @@ public class GcFindAttributeDefs {
    * @return this for chaining
    */
   public GcFindAttributeDefs assignWsPassEncrypted(String theWsPassEncrypted) {
-    String encryptKey = GrouperClientUtils.encryptKey();
-    return this.assignWsPass(new Crypto(encryptKey).decrypt(theWsPassEncrypted));
+    return this.assignWsPass(Morph.decryptClientValue(theWsPassEncrypted, "GcFindAttributeDefs wsPassEncrypted"));
   }
   
   /**

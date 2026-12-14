@@ -22,8 +22,21 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.config.ConfigPropertiesCascadeBase;
 import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 import edu.internet2.middleware.morphString.Morph;
+import edu.internet2.middleware.morphString.MorphFormat;
 
 public class DbConfigEngine {
+
+  /**
+   * @param storedValue an encrypted database config value
+   * @return the clear text, or null if it does not decrypt here
+   */
+  private static String decryptQuietly(String storedValue) {
+    try {
+      return Morph.decrypt(storedValue);
+    } catch (RuntimeException re) {
+      return null;
+    }
+  }
 
   /**
    * 
@@ -133,9 +146,32 @@ public class DbConfigEngine {
       // text (e.g. a data-provider-query SQL statement) is not misdetected as
       // ciphertext and silently stored encrypted/masked.
       boolean isAlreadyEncrypted = Morph.isEncrypted(valueString);
-      
+
+      // an encrypted value pasted in (e.g. copied from another environment) must decrypt here, otherwise it is
+      // encrypted with a different secret and would only fail later when it is used
+      if (isAlreadyEncrypted && MorphFormat.M2.matches(StringUtils.trim(valueString))) {
+        try {
+          Morph.decrypt(valueString, configFileName.getConfigFileName() + " " + propertyNameString + " (being saved)");
+        } catch (RuntimeException re) {
+          LOG.warn("Not saving " + configFileName.getConfigFileName() + " " + propertyNameString
+              + ", the encrypted value does not decrypt here: " + re.getMessage());
+          message.append(GrouperTextContainer.retrieveFromRequest().getText().get("configurationFilesValueOtherSecret"));
+          if (fromUi) {
+            errorsToDisplay.add(message.toString());
+          } else {
+            System.out.println(message.toString());
+          }
+          error[0] = true;
+          return false;
+        }
+      }
+
+      // the clear text, to tell if an encrypted value really changed (m2 encrypts the same text differently
+      // every time)
+      String clearValue = null;
       if (isPassword || isAlreadyEncrypted) {
         if (!isAlreadyEncrypted) {
+          clearValue = valueString;
           valueString = Morph.encrypt(valueString);
         }
       }
@@ -150,6 +186,10 @@ public class DbConfigEngine {
           String value = grouperConfigHibernate.retrieveValue();
           
           if (StringUtils.equals(valueString, value)) {
+            added[0] = null;
+          } else if (clearValue != null && grouperConfigHibernate.isConfigEncrypted()
+              && StringUtils.equals(clearValue, decryptQuietly(value))) {
+            // the same password typed again: keep the stored value
             added[0] = null;
           } else {
             added[0] = false;

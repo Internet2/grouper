@@ -543,7 +543,7 @@ public class ConfigDatabaseLogic {
     cachedHibernateUrl  = dbUrl;
     String dbUser = grouperHibernateConfig.propertyValueString("hibernate.connection.username");
     String dbPass = grouperHibernateConfig.propertyValueString("hibernate.connection.password");
-    dbPass = Morph.decryptIfFile(dbPass);
+    dbPass = Morph.decryptIfFile(dbPass, "grouper.hibernate.properties hibernate.connection.password");
     String driver = grouperHibernateConfig.propertyValueString("hibernate.connection.driver_class");
     driver = ConfigDatabaseLogic.convertUrlToDriverClassIfNeeded(dbUrl, driver);
 
@@ -745,7 +745,7 @@ public class ConfigDatabaseLogic {
         if (booleanValue(configEncrypted, false)) {
           try {
             // TODO dont decrypt this in memory?
-            value = Morph.decrypt(value);
+            value = Morph.decrypt(value, configFileName + " " + configKey + " (database)");
           } catch (RuntimeException re) {            
             RuntimeException re2 = GrouperClientCommonUtils.createRuntimeExceptionWithMessage(re, " Problem with configFile: '" + configFileName + "', configKey: '" + configKey + "' ");
             

@@ -67,6 +67,7 @@ public class FindImports {
       "edu.internet2.middleware.grouper.app.loader.db",
       "edu.internet2.middleware.grouper.app.loader.ldap",
       "edu.internet2.middleware.grouper.app.messaging",
+      "edu.internet2.middleware.grouper.app.morphString",
       "edu.internet2.middleware.grouper.app.provisioning",
       "edu.internet2.middleware.grouper.app.reports",
       "edu.internet2.middleware.grouper.app.serviceLifecycle",

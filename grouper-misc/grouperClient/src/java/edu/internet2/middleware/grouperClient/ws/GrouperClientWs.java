@@ -50,7 +50,7 @@ import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 import edu.internet2.middleware.grouperClient.ws.beans.ResultMetadataHolder;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestResultProblem;
 import edu.internet2.middleware.grouperClient.ws.beans.WsResultMeta;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 
 /**
@@ -322,8 +322,8 @@ public class GrouperClientWs {
     
           passPrefix = "WebService pass: reading encrypted value from file: " + theWsPass;
     
-          String encryptKey = GrouperClientUtils.encryptKey();
-          theWsPass = new Crypto(encryptKey).decrypt(wsPassFromFile);
+          theWsPass = Morph.decryptClientValue(wsPassFromFile,
+              "grouper.client.properties grouperClient.webService.password (file " + theWsPass + ")");
           
         } else {
           passPrefix = "WebService pass: reading scalar value from grouper.client.properties";

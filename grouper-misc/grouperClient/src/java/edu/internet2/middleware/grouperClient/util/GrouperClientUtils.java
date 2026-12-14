@@ -92,7 +92,7 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsGroupLookup;
 import edu.internet2.middleware.grouperClient.ws.beans.WsRestAddMemberRequest;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubject;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 import edu.internet2.middleware.morphString.MorphStringConfig;
 
 /**
@@ -1012,9 +1012,14 @@ public class GrouperClientUtils extends GrouperClientCommonUtils {
   }
 
   /**
-   * 
+   * The grouperClient variant of key 1 for the original format: morphString.properties encrypt.key (or
+   * grouper.client.properties encrypt.key if there is no morphString config), plus "w" when
+   * encrypt.encryptLikeServer is true.
    * @return the encrypt key
+   * @deprecated decrypt with Morph.decryptClientValue(), which also reads m2 values and the numbered keys, and
+   * encrypt with Morph.encrypt().  Kept for code outside Grouper
    */
+  @Deprecated
   public static String encryptKey() {
     String encryptKey = null;
     boolean disableExternalFileLookup = false;
@@ -1060,8 +1065,7 @@ public class GrouperClientUtils extends GrouperClientCommonUtils {
         logInfo.append("reading encrypted value from file: " + pass);
       }
       
-      String encryptKey = encryptKey();
-      pass = new Crypto(encryptKey).decrypt(passFromFile);
+      pass = Morph.decryptClientValue(passFromFile, "value in file " + pass);
       
     } else {
       if (logInfo != null) {
@@ -1233,8 +1237,8 @@ public class GrouperClientUtils extends GrouperClientCommonUtils {
 
       passPrefix = "WebService pass: reading encrypted value from file: " + wsPass;
 
-      String encryptKey = GrouperClientUtils.encryptKey();
-      wsPass = new Crypto(encryptKey).decrypt(wsPassFromFile);
+      wsPass = Morph.decryptClientValue(wsPassFromFile, "grouper.client.properties grouperClient.webService."
+          + serviceAuthn + ".pass (file " + wsPass + ")");
       
     } else {
       passPrefix = "WebService pass: reading scalar value from grouper.client.properties";

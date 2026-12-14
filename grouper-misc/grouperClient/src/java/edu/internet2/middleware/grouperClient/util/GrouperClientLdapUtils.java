@@ -36,7 +36,7 @@ import javax.naming.directory.SearchResult;
 import javax.net.SocketFactory;
 
 import org.apache.commons.logging.Log;
-import edu.internet2.middleware.morphString.Crypto;
+import edu.internet2.middleware.morphString.Morph;
 
 /**
  * @author mchyzer
@@ -121,9 +121,8 @@ public class GrouperClientLdapUtils {
         
         passPrefix = "LDAP pass: reading encrypted value from file: " + ldapPass;
         
-        String encryptKey = GrouperClientUtils.encryptKey();
-        
-        ldapPass = new Crypto(encryptKey).decrypt(ldapPassFromFile);
+        ldapPass = Morph.decryptClientValue(ldapPassFromFile,
+            "grouper.client.properties grouperClient.ldap.password (file " + ldapPass + ")");
         
       } else {
         passPrefix = "LDAP pass: reading scalar value from grouper.client.properties";
