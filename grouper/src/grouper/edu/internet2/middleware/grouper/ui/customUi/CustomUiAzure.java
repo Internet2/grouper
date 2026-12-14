@@ -94,7 +94,7 @@ public class CustomUiAzure extends CustomUiUserQueryBase {
       grouperHttpClient.addBodyParameter("client_id", clientId);
   
       String clientSecret = GrouperConfig.retrieveConfig().propertyValueStringRequired("grouper.azureConnector." + configId + ".client_secret");
-      clientSecret = Morph.decryptIfFile(clientSecret);
+      clientSecret = Morph.decryptIfFile(clientSecret, "grouper.properties grouper.azureConnector." + configId + ".client_secret");
       grouperHttpClient.addBodyParameter("client_secret", clientSecret);
   
       grouperHttpClient.addBodyParameter("grant_type", "client_credentials");

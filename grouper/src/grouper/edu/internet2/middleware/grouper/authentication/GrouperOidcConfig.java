@@ -459,7 +459,8 @@ public class GrouperOidcConfig {
     //  # secret to ws
     //  # grouper.oidcExternalSystem.myOidcConfigId.clientSecret =
     grouperOidcConfig.clientSecret = GrouperConfig.retrieveConfig().propertyValueStringRequired("grouper.oidcExternalSystem." + externalSystemConfigId + ".clientSecret");
-    grouperOidcConfig.clientSecret = Morph.decryptIfFile(grouperOidcConfig.clientSecret);
+    grouperOidcConfig.clientSecret = Morph.decryptIfFile(grouperOidcConfig.clientSecret,
+        "grouper.properties grouper.oidcExternalSystem." + externalSystemConfigId + ".clientSecret");
     
     //   
     //  # if this oidc connector is enabled

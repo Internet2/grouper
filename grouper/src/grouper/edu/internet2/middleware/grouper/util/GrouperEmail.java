@@ -592,7 +592,7 @@ public class GrouperEmail {
         
         String smtpPass = GrouperConfig.retrieveConfig().propertyValueString("mail.smtp.pass"); 
         
-        final String SMTP_PASS = StringUtils.isBlank(smtpPass) ? null : Morph.decryptIfFile(smtpPass);
+        final String SMTP_PASS = StringUtils.isBlank(smtpPass) ? null : Morph.decryptIfFile(smtpPass, "grouper.properties mail.smtp.pass");
         
         if (!StringUtils.isBlank(SMTP_USER)) {
           properties.setProperty("mail." + propertyProtocol + ".submitter", SMTP_USER);

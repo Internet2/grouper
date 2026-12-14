@@ -168,7 +168,7 @@ public class JDBCSourceAdapter2 extends JDBCSourceAdapter {
       //        log.error(error + ", dbPwd param is required");
       //        return;
       //      }
-      dbPwd = Morph.decryptIfFile(dbPwd);
+      dbPwd = Morph.decryptIfFile(dbPwd, "subject.properties source " + this.getId() + " dbPwd");
 
       try {
 
@@ -700,7 +700,7 @@ public class JDBCSourceAdapter2 extends JDBCSourceAdapter {
 
     String dbUser = props.getProperty("dbUser");
     String dbPwd = props.getProperty("dbPwd");
-    dbPwd = Morph.decryptIfFile(dbPwd);
+    dbPwd = Morph.decryptIfFile(dbPwd, "subject.properties source " + this.getId() + " dbPwd");
 
     //defaults to true
     Boolean readOnly = GrouperUtil.booleanObjectValue(props.getProperty("readOnly"));

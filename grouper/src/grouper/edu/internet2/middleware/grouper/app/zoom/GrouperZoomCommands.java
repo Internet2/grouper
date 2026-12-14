@@ -317,7 +317,7 @@ public class GrouperZoomCommands {
     }
     // lets get a new bearer token
     String apiSecret = GrouperLoaderConfig.retrieveConfig().propertyValueStringRequired("zoom." + configId + ".jwtApiSecretPassword");
-    apiSecret = Morph.decryptIfFile(apiSecret);
+    apiSecret = Morph.decryptIfFile(apiSecret, "grouper-loader.properties zoom." + configId + ".jwtApiSecretPassword");
     Algorithm algorithmHS = Algorithm.HMAC256(apiSecret);
     String apiKey = GrouperLoaderConfig.retrieveConfig().propertyValueStringRequired("zoom." + configId + ".jwtApiKey");
     

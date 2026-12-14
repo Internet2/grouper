@@ -249,7 +249,7 @@ public class AzureGrouperExternalSystem extends GrouperExternalSystem {
 
       if (useCertificate) {
         String privateKeyPem = GrouperLoaderConfig.retrieveConfig().propertyValueStringRequired("grouper.azureConnector." + configId + ".privateKey");
-        privateKeyPem = Morph.decryptIfFile(privateKeyPem);
+        privateKeyPem = Morph.decryptIfFile(privateKeyPem, "grouper-loader.properties grouper.azureConnector." + configId + ".privateKey");
         String thumbprintHex = GrouperLoaderConfig.retrieveConfig().propertyValueStringRequired("grouper.azureConnector." + configId + ".certificateThumbprint");
 
         String clientAssertion;
@@ -271,7 +271,7 @@ public class AzureGrouperExternalSystem extends GrouperExternalSystem {
         grouperHttpClient.addBodyParameter("scope", effectiveScope);
       } else {
         String clientSecret = GrouperLoaderConfig.retrieveConfig().propertyValueStringRequired("grouper.azureConnector." + configId + ".clientSecret");
-        clientSecret = Morph.decryptIfFile(clientSecret);
+        clientSecret = Morph.decryptIfFile(clientSecret, "grouper-loader.properties grouper.azureConnector." + configId + ".clientSecret");
         grouperHttpClient.addBodyParameter("client_secret", clientSecret);
         grouperHttpClient.addBodyParameter("grant_type", "client_credentials");
         if (explicitScope) {

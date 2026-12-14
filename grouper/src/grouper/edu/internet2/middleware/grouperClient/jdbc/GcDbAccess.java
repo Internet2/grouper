@@ -3091,7 +3091,7 @@ public class GcDbAccess {
  
     String user = GrouperClientConfig.retrieveConfig().propertyValueStringRequired("grouperClient.jdbc." + connectionName + ".user");
     String pass = GrouperClientConfig.retrieveConfig().propertyValueString("grouperClient.jdbc." + connectionName + ".pass");
-    pass = Morph.decryptIfFile(pass);
+    pass = Morph.decryptIfFile(pass, "grouper.client.properties grouperClient.jdbc." + connectionName + ".pass");
     connection = DriverManager.getConnection(url[0], user, pass);
     return connection;
   }

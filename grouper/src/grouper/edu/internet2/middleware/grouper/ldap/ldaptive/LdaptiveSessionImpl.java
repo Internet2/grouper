@@ -985,7 +985,7 @@ public class LdaptiveSessionImpl implements LdapSession {
     if (validator == null || !valid) {
       String user = GrouperLoaderConfig.retrieveConfig().propertyValueString("ldap." + ldapServerId + ".user");
       String pass = GrouperLoaderConfig.retrieveConfig().propertyValueString("ldap." + ldapServerId + ".pass");
-      pass = Morph.decryptIfFile(pass);
+      pass = Morph.decryptIfFile(pass, "grouper-loader.properties ldap." + ldapServerId + ".pass");
       authenticate(ldapServerId, user, pass);
     }
     return valid;

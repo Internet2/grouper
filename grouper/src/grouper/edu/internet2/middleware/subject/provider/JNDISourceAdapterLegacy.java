@@ -390,7 +390,7 @@ public class JNDISourceAdapterLegacy extends BaseSourceAdapter {
     }
 
     String password = props.getProperty("SECURITY_CREDENTIALS");
-    password = Morph.decryptIfFile(password);
+    password = Morph.decryptIfFile(password, "subject.properties source " + this.getId() + " SECURITY_CREDENTIALS");
 
     if (password != null) {
     this.environment.put(Context.SECURITY_CREDENTIALS, password);

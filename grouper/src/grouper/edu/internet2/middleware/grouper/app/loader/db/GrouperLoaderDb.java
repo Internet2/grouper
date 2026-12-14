@@ -493,7 +493,7 @@ public class GrouperLoaderDb {
       this.user = theUser;
       this.pass = thePass;
 
-      this.pass = Morph.decryptIfFile(this.pass);
+      this.pass = Morph.decryptIfFile(this.pass, "database connection " + this.connectionName + " pass");
       
       this.useQuotedColumnsInSql = GrouperUtil.booleanValue(databaseConfigType.configValue(this.connectionName, "useQuotedColumnsInSql"), true);
       if (!this.useQuotedColumnsInSql) {

@@ -361,7 +361,7 @@ public class Authentication {
             } else {
               String configKey = "grouperPasswordConfigOverride_" + application.name() + "_" + user+ "_pass";
               String configPassword = GrouperHibernateConfig.retrieveConfig().propertyValueString(configKey);
-              configPassword = Morph.decryptIfFile(configPassword);
+              configPassword = Morph.decryptIfFile(configPassword, "grouper.hibernate.properties " + configKey);
 
               if (StringUtils.isBlank(configPassword)) {
                 return false;

@@ -604,7 +604,7 @@ public class DuoRoleMockServiceHandler extends MockServiceHandler {
     }
 
     String clientSecret = GrouperLoaderConfig.retrieveConfig().propertyValueStringRequired("grouper.azureConnector." + configId + ".clientSecret");
-    clientSecret = Morph.decryptIfFile(clientSecret);
+    clientSecret = Morph.decryptIfFile(clientSecret, "grouper-loader.properties grouper.azureConnector." + configId + ".clientSecret");
     if (!StringUtils.equals(clientSecret, mockServiceRequest.getHttpServletRequest().getParameter("client_secret"))) {
       throw new RuntimeException("Cant find client secret!");
     }

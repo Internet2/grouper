@@ -1914,7 +1914,7 @@ public class GrouperCheckConfig {
         
       }
       
-      dbPassword = Morph.decryptIfFile(dbPassword);
+      dbPassword = Morph.decryptIfFile(dbPassword, databaseDescription);
       
       driverClassName = GrouperDdlUtils.convertUrlToDriverClassIfNeeded(connectionUrl, driverClassName);
       

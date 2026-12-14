@@ -204,7 +204,7 @@ public class XmppConnectionBean {
    */
   public String xmppPass() {
     String pass = StringUtils.isBlank(this.pass) ? GrouperLoaderConfig.retrieveConfig().propertyValueStringRequired("xmpp.pass") : this.pass;
-    return Morph.decryptIfFile(pass);
+    return Morph.decryptIfFile(pass, StringUtils.isBlank(this.pass) ? "grouper-loader.properties xmpp.pass" : "xmpp connection pass");
   }
 
   /**

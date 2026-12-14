@@ -156,7 +156,7 @@ public class BplogixProvisionerDao extends GrouperProvisionerTargetDaoBase {
       url = GrouperUtil.stripLastSlashIfExists(url);
       String user = GrouperConfig.retrieveConfig().propertyValueStringRequired("bplogixUser" + this.configSuffix);
       String pass = GrouperConfig.retrieveConfig().propertyValueStringRequired("bplogixPassword" + this.configSuffix);
-      pass = Morph.decryptIfFile(pass);
+      pass = Morph.decryptIfFile(pass, "grouper.properties bplogixPassword" + this.configSuffix);
       
       
       this.bplogixCommands = new BplogixCommands(url, user, pass);

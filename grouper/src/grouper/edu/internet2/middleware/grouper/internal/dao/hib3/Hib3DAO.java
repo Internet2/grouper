@@ -235,7 +235,8 @@ public abstract class Hib3DAO {
       
       //unencrypt pass
       if (p.containsKey("hibernate.connection.password")) {
-        String newPass = Morph.decryptIfFile(p.getProperty("hibernate.connection.password"));
+        String newPass = Morph.decryptIfFile(p.getProperty("hibernate.connection.password"),
+            "grouper.hibernate.properties hibernate.connection.password");
         p.setProperty("hibernate.connection.password", newPass);
       }
       

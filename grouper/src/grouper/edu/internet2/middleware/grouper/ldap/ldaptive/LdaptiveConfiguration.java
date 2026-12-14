@@ -237,7 +237,7 @@ final class LdaptiveConfiguration {
     // Go through the properties that can be encrypted and decrypt them if they're Morph files
     for (String encryptablePropertyKey : ENCRYPTABLE_LDAPTIVE_PROPERTIES) {
       String value = ldaptiveProperties.getProperty(encryptablePropertyKey);
-      value = Morph.decryptIfFile(value);
+      value = Morph.decryptIfFile(value, "grouper-loader.properties ldap." + ldapServerId + ".pass");
       if (!StringUtils.isBlank(value)) {
         ldaptiveProperties.put(encryptablePropertyKey, value);
       }

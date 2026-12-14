@@ -131,7 +131,7 @@ public class GrouperClientEmail {
       
       String smtpPass = GrouperClientConfig.retrieveConfig().propertyValueString("grouperClient.mail.smtp.pass"); 
       
-      final String SMTP_PASS = GrouperClientUtils.isBlank(smtpPass) ? null : Morph.decryptIfFile(smtpPass);
+      final String SMTP_PASS = GrouperClientUtils.isBlank(smtpPass) ? null : Morph.decryptIfFile(smtpPass, "grouper.client.properties grouperClient.mail.smtp.pass");
       
       Properties properties = new Properties();
       
