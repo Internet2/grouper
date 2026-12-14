@@ -12,7 +12,7 @@ import static edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowInsta
 import static edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowSettings.workflowStemName;
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.nio.file.Files;
 import java.io.FileOutputStream;
 import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
@@ -25,12 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import javax.crypto.Cipher;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-import javax.xml.bind.DatatypeConverter;
 
-import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 import org.jsoup.Jsoup;
@@ -44,11 +39,8 @@ import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.auth.AWSStaticCredentialsProvider;
 import com.amazonaws.auth.BasicAWSCredentials;
 import com.amazonaws.services.s3.AmazonS3;
-import com.amazonaws.services.s3.AmazonS3EncryptionClientBuilder;
 import com.amazonaws.services.s3.AmazonS3URI;
-import com.amazonaws.services.s3.model.EncryptionMaterials;
 import com.amazonaws.services.s3.model.S3Object;
-import com.amazonaws.services.s3.model.StaticEncryptionMaterialsProvider;
 
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupFinder;
@@ -65,6 +57,7 @@ import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.text.GrouperTextContainer;
 import edu.internet2.middleware.grouper.file.GrouperFile;
 import edu.internet2.middleware.grouper.file.GrouperFileDao;
+import edu.internet2.middleware.grouper.file.GrouperFileEncryption;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
 import edu.internet2.middleware.grouper.misc.GrouperObject;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
@@ -85,7 +78,8 @@ public class GrouperWorkflowInstanceService {
   private static ExpirableCache<Subject, List<String>> subjectWaitingForApprovalInstances = new ExpirableCache<Subject, List<String>>(5);
   
   private static final String GROUPER_WORKFLOW_FILE_PATH_PREFIX = "/grouperWorkflow";
-  private static final String GROUPER_WORKFLOW_SYSTEM_NAME = "workflow";
+  /** grouper_file system_name of these files */
+  public static final String GROUPER_WORKFLOW_SYSTEM_NAME = "workflow";
   
   /**
    * get workflow instance by attribute assign id
@@ -378,7 +372,9 @@ public class GrouperWorkflowInstanceService {
       Subject subject, Map<GrouperWorkflowConfigParam, String> paramNamesValues, Group group) {
     
     Date now = new Date();
-    String randomEncryptionKey = RandomStringUtils.random(16, true, true);
+    // GRP-7676: used for files on the file system or S3 (an instance can have files in more than one place if the
+    // storage option changes), files in the Grouper database are plain text
+    String randomEncryptionKey = GrouperFileEncryption.generateInstanceKey();
     
     GrouperWorkflowInstance instance = new GrouperWorkflowInstance();
     instance.setWorkflowInstanceState(INITIATE_STATE);
@@ -456,11 +452,11 @@ public class GrouperWorkflowInstanceService {
       saveFileToFileSystem(workflowFileOutputDirectory, randomEncryptionKey, 
           instance, fileContents, fileInfo, workflowConfig);
     } else if (workflowFileDestinationType.equals("database")) {
-      String encryptedContents = getEncryptedFileContents(randomEncryptionKey, fileContents);
+      // database: plain text
       String id = GrouperUuid.getUuid();
       GrouperFile grouperFile = new GrouperFile();
       grouperFile.setId(id);
-      grouperFile.setValueToSave(encryptedContents);
+      grouperFile.setValueToSave(GrouperFileEncryption.databaseValue(fileContents));
       
       // 113: name holds the instance uuid so two instances saved in the same second do not collide
       String fileName = GrouperWorkflowFileNames.fileName(workflowConfig, instance);
@@ -712,19 +708,12 @@ public class GrouperWorkflowInstanceService {
     // 113: name holds the instance uuid so two instances saved in the same second do not collide
     String fileName = GrouperWorkflowFileNames.fileName(workflowConfig, instance);
     
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    EncryptionMaterials encryptionMaterials = new EncryptionMaterials(encryptionKeySecret);
-    
     try {
       
       AWSCredentials credentials = new BasicAWSCredentials(accessKey, secretKey);
       AWSCredentialsProvider credentialsProvider = new AWSStaticCredentialsProvider(credentials);
       
-      AmazonS3 s3Client = AmazonS3EncryptionClientBuilder.standard()
-              .withRegion(region)
-              .withCredentials(credentialsProvider)
-              .withEncryptionMaterials(new StaticEncryptionMaterialsProvider(encryptionMaterials))
-              .build();
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, region);
       
       // 113: never overwrite another snapshot (best effort, the uuid in the name is the real guarantee)
       if (s3Client.doesObjectExist(bucketName, fileName)) {
@@ -799,13 +788,7 @@ public class GrouperWorkflowInstanceService {
    */
   private static String getCurrentHtmlFormFromDatabase(GrouperWorkflowInstance instance) {
     
-    String encryptionKey = Morph.decrypt(instance.getWorkflowInstanceEncryptionKey());
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    
-    Cipher cipher;
     try {
-      cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.DECRYPT_MODE, encryptionKeySecret);
       
       int lastIndex = instance.getGrouperWorkflowInstanceFilesInfo()
           .getFileNamesAndPointers().size() - 1;
@@ -818,12 +801,8 @@ public class GrouperWorkflowInstanceService {
         throw new RuntimeException("Could not find entry in grouper_file table for id "+fileInfo.getFilePointer());
       }
       
-      String encryptedText = grouperFile.retrieveValue();
-      
-      byte[] encryptedBytes = DatatypeConverter.parseBase64Binary(encryptedText);
-      String decrypted = new String(cipher.doFinal(encryptedBytes)); 
-      
-      return decrypted;
+      // plain text, or the original format until the morphString re-encrypt daemon converts it
+      return GrouperFileEncryption.databaseValueToContents(grouperFile.retrieveValue(), instance.getWorkflowInstanceEncryptionKey());
       
     } catch (Exception e) {
       throw new RuntimeException("Error in getting report content from grouper_file table", e);
@@ -838,12 +817,8 @@ public class GrouperWorkflowInstanceService {
   private static String getCurrentHtmlFormFromFileSystem(GrouperWorkflowInstance instance) {
     
     String encryptionKey = Morph.decrypt(instance.getWorkflowInstanceEncryptionKey());
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
     
-    Cipher cipher;
     try {
-      cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.DECRYPT_MODE, encryptionKeySecret);
       
       int lastIndex = instance.getGrouperWorkflowInstanceFilesInfo()
           .getFileNamesAndPointers().size() - 1;
@@ -851,13 +826,8 @@ public class GrouperWorkflowInstanceService {
       GrouperWorkflowInstanceFileInfo fileInfo = instance.getGrouperWorkflowInstanceFilesInfo()
       .getFileNamesAndPointers().get(lastIndex);
       
-      FileInputStream inputStream = new FileInputStream(fileInfo.getFilePointer());
-      File file = new File(fileInfo.getFilePointer());
-      byte[] inputBytes = new byte[(int) file.length()];
-      inputStream.read(inputBytes);
-       
-      byte[] outputBytes = cipher.doFinal(inputBytes);
-      inputStream.close();
+      byte[] inputBytes = Files.readAllBytes(new File(fileInfo.getFilePointer()).toPath());
+      byte[] outputBytes = GrouperFileEncryption.decrypt(inputBytes, encryptionKey);
       return new String(outputBytes);
       
     } catch (Exception e) {
@@ -876,8 +846,6 @@ public class GrouperWorkflowInstanceService {
     String secretKey = GrouperConfig.retrieveConfig().propertyValueString("workflow.s3.secret.key");
     
     String encryptionKey = Morph.decrypt(instance.getWorkflowInstanceEncryptionKey());
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    EncryptionMaterials encryptionMaterials = new EncryptionMaterials(encryptionKeySecret);
     
     try {
       
@@ -891,11 +859,7 @@ public class GrouperWorkflowInstanceService {
       .getFileNamesAndPointers().get(lastIndex);
       
       AmazonS3URI s3Uri = new AmazonS3URI(fileInfo.getFilePointer());
-      AmazonS3 s3Client = AmazonS3EncryptionClientBuilder.standard()
-              .withRegion(s3Uri.getRegion())
-              .withCredentials(credentialsProvider)
-              .withEncryptionMaterials(new StaticEncryptionMaterialsProvider(encryptionMaterials))
-              .build();
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, s3Uri.getRegion());
       
       // Download and decrypt the object.
       S3Object downloadedObject = s3Client.getObject(s3Uri.getBucket(), s3Uri.getKey());     
@@ -903,25 +867,6 @@ public class GrouperWorkflowInstanceService {
       return new String(decrypted);
     } catch (Exception e) {
       throw new RuntimeException("Error getting report content from S3", e);
-    }
-  }
-  
-  private static String getEncryptedFileContents(String encryptionKey, String fileContents) {
-    
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    
-    try {
-      
-      Cipher cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.ENCRYPT_MODE, encryptionKeySecret);
-
-      byte[] outputBytes = cipher.doFinal(fileContents.getBytes());
-      
-      String encryptedString = DatatypeConverter.printBase64Binary(outputBytes);
-       
-      return encryptedString;
-    } catch (Exception e) {
-      throw new RuntimeException("Error in saving report to file system", e);
     }
   }
   
@@ -933,17 +878,12 @@ public class GrouperWorkflowInstanceService {
     
     String baseDirectory = directory.endsWith(File.separator) ? directory: directory + File.separator;
     
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    
     // 113: name holds the instance uuid so two instances saved in the same second do not collide
     String fileName = GrouperWorkflowFileNames.fileName(workflowConfig, instance);
     
     try {
       
-      Cipher cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.ENCRYPT_MODE, encryptionKeySecret);
-       
-      byte[] outputBytes = cipher.doFinal(fileContents.getBytes());
+      byte[] outputBytes = GrouperFileEncryption.encrypt(fileContents.getBytes(), encryptionKey);
       
       GrouperUtil.mkdirs(new File(baseDirectory));
        

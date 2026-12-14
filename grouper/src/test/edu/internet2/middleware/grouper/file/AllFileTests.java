@@ -30,6 +30,7 @@ public class AllFileTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.file");
     //$JUnit-BEGIN$
     suite.addTestSuite(GrouperFileDaoTest.class);
+    suite.addTestSuite(GrouperFileEncryptionTest.class);
     //$JUnit-END$
     return suite;
   }

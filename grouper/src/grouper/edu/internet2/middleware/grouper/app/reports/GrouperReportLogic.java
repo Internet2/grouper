@@ -5,21 +5,17 @@
 package edu.internet2.middleware.grouper.app.reports;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.Set;
 
-import javax.crypto.Cipher;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-import javax.xml.bind.DatatypeConverter;
 
 import org.apache.commons.io.FileUtils;
-import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 
@@ -30,13 +26,10 @@ import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.auth.AWSStaticCredentialsProvider;
 import com.amazonaws.auth.BasicAWSCredentials;
 import com.amazonaws.services.s3.AmazonS3;
-import com.amazonaws.services.s3.AmazonS3EncryptionClientBuilder;
 import com.amazonaws.services.s3.AmazonS3URI;
-import com.amazonaws.services.s3.model.EncryptionMaterials;
 import com.amazonaws.services.s3.model.ObjectMetadata;
 import com.amazonaws.services.s3.model.PutObjectRequest;
 import com.amazonaws.services.s3.model.S3Object;
-import com.amazonaws.services.s3.model.StaticEncryptionMaterialsProvider;
 
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupFinder;
@@ -50,6 +43,7 @@ import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.exception.GrouperSessionException;
 import edu.internet2.middleware.grouper.file.GrouperFile;
 import edu.internet2.middleware.grouper.file.GrouperFileDao;
+import edu.internet2.middleware.grouper.file.GrouperFileEncryption;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
 import edu.internet2.middleware.grouper.misc.GrouperObject;
 import edu.internet2.middleware.grouper.misc.GrouperSessionHandler;
@@ -68,7 +62,8 @@ public class GrouperReportLogic {
   private static final Log LOG = GrouperUtil.getLog(GrouperReportLogic.class);
   
   private static final String GROUPER_REPORT_FILE_PATH_PREFIX = "/grouperReports";
-  private static final String GROUPER_REPORT_SYSTEM_NAME = "report";
+  /** grouper_file system_name of these files */
+  public static final String GROUPER_REPORT_SYSTEM_NAME = "report";
 
   /**
    * run report
@@ -126,13 +121,17 @@ public class GrouperReportLogic {
       long endTime = System.currentTimeMillis();
       reportInstance.setReportElapsedMillis(endTime - startTime);
   
-      String randomEncryptionKey = RandomStringUtils.random(16, true, true);
-      
-      reportInstance.setReportInstanceEncryptionKey(Morph.encrypt(randomEncryptionKey));
-
       fileToDelete = reportInstance.getReportFileUnencrypted();
       
       String reportDestination = GrouperConfig.retrieveConfig().propertyValueString("reporting.storage.option", "database");
+
+      // GRP-7676: files on the file system or S3 are encrypted with a new random key for this instance, files in the
+      // Grouper database are plain text (like the rest of the data there) and the instance has no key
+      String randomEncryptionKey = null;
+      if (!reportDestination.equals("database")) {
+        randomEncryptionKey = GrouperFileEncryption.generateInstanceKey();
+        reportInstance.setReportInstanceEncryptionKey(Morph.encrypt(randomEncryptionKey));
+      }
         
       if (reportDestination.equals("S3")) {
         String s3Url = uploadFileToS3(reportInstance.getReportFileUnencrypted(), randomEncryptionKey);
@@ -145,12 +144,18 @@ public class GrouperReportLogic {
         String filePath = saveFileToFileSystem(reportInstance.getReportFileUnencrypted(), randomEncryptionKey, reportOutputDirectory);
         reportInstance.setReportInstanceFilePointer(filePath);
       } else if (reportDestination.equals("database")) {
-        // database
-        String encryptedContents = getEncryptedBase64FileContents(reportInstance.getReportFileUnencrypted(), randomEncryptionKey);
+        // database: plain text
+        // the report file was written with the platform charset (FileWriter)
+        String contents = null;
+        try {
+          contents = new String(Files.readAllBytes(reportInstance.getReportFileUnencrypted().toPath()));
+        } catch (IOException ioe) {
+          throw new RuntimeException("Cannot read report file", ioe);
+        }
         String id = GrouperUuid.getUuid();
         GrouperFile grouperFile = new GrouperFile();
         grouperFile.setId(id);
-        grouperFile.setValueToSave(encryptedContents);
+        grouperFile.setValueToSave(GrouperFileEncryption.databaseValue(contents));
         grouperFile.setFileName(reportInstance.getReportFileUnencrypted().getName());
         grouperFile.setFilePath(GROUPER_REPORT_FILE_PATH_PREFIX + "/" + reportInstance.getReportFileUnencrypted().getName());
         grouperFile.setSystemName(GROUPER_REPORT_SYSTEM_NAME);
@@ -446,8 +451,6 @@ public class GrouperReportLogic {
     String secretKey = GrouperConfig.retrieveConfig().propertyValueString("reporting.s3.secret.key");
     
     String encryptionKey = Morph.decrypt(reportInstance.getReportInstanceEncryptionKey());
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    EncryptionMaterials encryptionMaterials = new EncryptionMaterials(encryptionKeySecret);
     
     try {
       
@@ -455,11 +458,7 @@ public class GrouperReportLogic {
       AWSCredentialsProvider credentialsProvider = new AWSStaticCredentialsProvider(credentials);
       
       AmazonS3URI s3Uri = new AmazonS3URI(reportInstance.getReportInstanceFilePointer());
-      AmazonS3 s3Client = AmazonS3EncryptionClientBuilder.standard()
-              .withRegion(s3Uri.getRegion())
-              .withCredentials(credentialsProvider)
-              .withEncryptionMaterials(new StaticEncryptionMaterialsProvider(encryptionMaterials))
-              .build();
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, s3Uri.getRegion());
       
       // Download and decrypt the object.
       S3Object downloadedObject = s3Client.getObject(s3Uri.getBucket(), s3Uri.getKey());     
@@ -477,20 +476,11 @@ public class GrouperReportLogic {
   private static String getReportContentFromFileSystem(GrouperReportInstance reportInstance) {
     
     String encryptionKey = Morph.decrypt(reportInstance.getReportInstanceEncryptionKey());
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
     
-    Cipher cipher;
     try {
-      cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.DECRYPT_MODE, encryptionKeySecret);
       
-      FileInputStream inputStream = new FileInputStream(reportInstance.getReportInstanceFilePointer());
-      File file = new File(reportInstance.getReportInstanceFilePointer());
-      byte[] inputBytes = new byte[(int) file.length()];
-      inputStream.read(inputBytes);
-       
-      byte[] outputBytes = cipher.doFinal(inputBytes);
-      inputStream.close();
+      byte[] inputBytes = Files.readAllBytes(new File(reportInstance.getReportInstanceFilePointer()).toPath());
+      byte[] outputBytes = GrouperFileEncryption.decrypt(inputBytes, encryptionKey);
       return new String(outputBytes);
       
     } catch (Exception e) {
@@ -505,55 +495,20 @@ public class GrouperReportLogic {
    */
   private static String getReportContentFromDatabase(GrouperReportInstance reportInstance) {
     
-    String encryptionKey = Morph.decrypt(reportInstance.getReportInstanceEncryptionKey());
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    
-    Cipher cipher;
     try {
-      cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.DECRYPT_MODE, encryptionKeySecret);
       
       GrouperFile grouperFile = GrouperFileDao.findById(reportInstance.getReportInstanceFilePointer(), false);
       if (grouperFile == null) {
         throw new RuntimeException("Could not find entry in grouper_file table for id "+reportInstance.getReportInstanceFilePointer());
       }
       
-      String encryptedText = grouperFile.retrieveValue();
-      
-      byte[] encryptedBytes = DatatypeConverter.parseBase64Binary(encryptedText);
-      String decrypted = new String(cipher.doFinal(encryptedBytes)); 
-      
-      return decrypted;
+      // plain text, or the original format until the morphString re-encrypt daemon converts it
+      return GrouperFileEncryption.databaseValueToContents(grouperFile.retrieveValue(), reportInstance.getReportInstanceEncryptionKey());
       
     } catch (Exception e) {
       throw new RuntimeException("Error in getting report content from grouper_file table", e);
     }
     
-  }
-  
-  private static String getEncryptedBase64FileContents(File file, String encryptionKey) {
-    
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    
-    try {
-      
-      Cipher cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.ENCRYPT_MODE, encryptionKeySecret);
-      
-      FileInputStream inputStream = new FileInputStream(file);
-      byte[] inputBytes = new byte[(int) file.length()];
-      inputStream.read(inputBytes);
-       
-      byte[] outputBytes = cipher.doFinal(inputBytes);
-      
-      String encryptedString = DatatypeConverter.printBase64Binary(outputBytes);
-       
-      inputStream.close();
-      
-      return encryptedString;
-    } catch (Exception e) {
-      throw new RuntimeException("Error in saving report to file system", e);
-    }
   }
   
   /**
@@ -574,18 +529,10 @@ public class GrouperReportLogic {
         + StringUtils.leftPad(""+(calendar.get(Calendar.MONTH)+1), 2, '0') + File.separator + StringUtils.leftPad(""+calendar.get(Calendar.DAY_OF_MONTH), 2, '0')
         + File.separator + GrouperUtil.uniqueId();
     
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    
     try {
       
-      Cipher cipher = Cipher.getInstance("AES");
-      cipher.init(Cipher.ENCRYPT_MODE, encryptionKeySecret);
-      
-      FileInputStream inputStream = new FileInputStream(file);
-      byte[] inputBytes = new byte[(int) file.length()];
-      inputStream.read(inputBytes);
-       
-      byte[] outputBytes = cipher.doFinal(inputBytes);
+      byte[] inputBytes = Files.readAllBytes(file.toPath());
+      byte[] outputBytes = GrouperFileEncryption.encrypt(inputBytes, encryptionKey);
       
       GrouperUtil.mkdirs(new File(reportDirectoryPath));
        
@@ -595,7 +542,6 @@ public class GrouperReportLogic {
       FileOutputStream outputStream = new FileOutputStream(outputFile);
       outputStream.write(outputBytes);
        
-      inputStream.close();
       outputStream.close();
       
     } catch (Exception e) {
@@ -647,8 +593,6 @@ public class GrouperReportLogic {
     String secretKey = GrouperConfig.retrieveConfig().propertyValueString("reporting.s3.secret.key");
     
     String encryptionKey = Morph.decrypt(reportInstance.getReportInstanceEncryptionKey());
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    EncryptionMaterials encryptionMaterials = new EncryptionMaterials(encryptionKeySecret);
     
     try {
       
@@ -656,11 +600,7 @@ public class GrouperReportLogic {
       AWSCredentialsProvider credentialsProvider = new AWSStaticCredentialsProvider(credentials);
       
       AmazonS3URI s3Uri = new AmazonS3URI(reportInstance.getReportInstanceFilePointer());
-      AmazonS3 s3Client = AmazonS3EncryptionClientBuilder.standard()
-              .withRegion(s3Uri.getRegion())
-              .withCredentials(credentialsProvider)
-              .withEncryptionMaterials(new StaticEncryptionMaterialsProvider(encryptionMaterials))
-              .build();
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, s3Uri.getRegion());
       
       s3Client.deleteObject(s3Uri.getBucket(), s3Uri.getKey());
       
@@ -686,19 +626,12 @@ public class GrouperReportLogic {
     
     String fileObjKeyName = file.getName();
     
-    SecretKey encryptionKeySecret = new SecretKeySpec(encryptionKey.getBytes(), "AES");
-    EncryptionMaterials encryptionMaterials = new EncryptionMaterials(encryptionKeySecret);
-    
     try {
       
       AWSCredentials credentials = new BasicAWSCredentials(accessKey, secretKey);
       AWSCredentialsProvider credentialsProvider = new AWSStaticCredentialsProvider(credentials);
       
-      AmazonS3 s3Client = AmazonS3EncryptionClientBuilder.standard()
-              .withRegion(region)
-              .withCredentials(credentialsProvider)
-              .withEncryptionMaterials(new StaticEncryptionMaterialsProvider(encryptionMaterials))
-              .build();
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, region);
       
       // Upload a file as a new object with ContentType and title specified.
       PutObjectRequest request = new PutObjectRequest(bucketName, fileObjKeyName, file);

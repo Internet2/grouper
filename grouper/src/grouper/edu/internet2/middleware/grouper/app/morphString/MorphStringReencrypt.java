@@ -18,6 +18,7 @@ package edu.internet2.middleware.grouper.app.morphString;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,11 +32,18 @@ import org.apache.commons.logging.Log;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.EncryptedSetting;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.ScanResult;
 import edu.internet2.middleware.grouper.app.reports.GrouperReportInstanceAttributeNames;
+import edu.internet2.middleware.grouper.app.reports.GrouperReportLogic;
 import edu.internet2.middleware.grouper.app.reports.GrouperReportSettings;
 import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowInstanceAttributeNames;
+import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowInstanceService;
 import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowSettings;
 import edu.internet2.middleware.grouper.attr.value.AttributeAssignValue;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperConfigHibernate;
+import edu.internet2.middleware.grouper.ddl.GrouperDdlUtils;
+import edu.internet2.middleware.grouper.file.GrouperFile;
+import edu.internet2.middleware.grouper.file.GrouperFileDao;
+import edu.internet2.middleware.grouper.file.GrouperFileEncryption;
+import edu.internet2.middleware.grouper.file.GrouperFileInstanceReferences;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.config.ConfigPropertiesCascadeBase;
@@ -55,9 +63,10 @@ import edu.internet2.middleware.morphString.MorphKeys;
  * grouper_oauth_client secrets, report and workflow instance encryption keys.  From
  * {@link MorphStringKeyStatus#FILE_VALUES_MOVED_DAYS_BEFORE_RETIRE} days before an older key retires, values in
  * config files layered with database config are saved to database config, re-encrypted (the file value is then
- * no longer used).  grouper.hibernate.properties values are only reported.
+ * no longer used).  grouper.hibernate.properties values are only reported.  Report and workflow files in
+ * grouper_file in the original format are saved as plain text (GRP-7676), whatever key encrypts.
  * <p>
- * Only writes once a key 2+ encrypts.  A value is only rewritten when it decrypts with the key its format names
+ * Except those files, only writes once a key 2+ encrypts.  A value is only rewritten when it decrypts with the key its format names
  * (never by trying keys), the clear text is plausible for the source, the new value decrypts back to the same
  * text, and the stored value has not changed meanwhile.  Database config and attribute values are saved normally
  * (audit and history), so a conversion can be reverted.  Values (clear or encrypted) are never logged, only where
@@ -78,8 +87,11 @@ public class MorphStringReencrypt {
   private static final Pattern OAUTH_SECRET_PATTERN = Pattern.compile(
       "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
 
-  /** report and workflow instance keys: 16 letters and digits */
-  private static final Pattern INSTANCE_KEY_PATTERN = Pattern.compile("^[A-Za-z0-9]{16}$");
+  /** report and workflow instance keys: 16 letters and digits, or (v7.11.0+) base64 of 32 bytes */
+  private static final Pattern INSTANCE_KEY_PATTERN = Pattern.compile("^([A-Za-z0-9]{16}|[A-Za-z0-9+/]{43}=)$");
+
+  /** grouper_file rows converted to plain text per batch */
+  private static final int FILE_BATCH_SIZE = 20;
 
   /** true to count and report only */
   private boolean dryRun = false;
@@ -116,7 +128,8 @@ public class MorphStringReencrypt {
 
   /**
    * @return counts by name: alreadyCurrent, convertedFromOriginal, convertedFromOldKey, notDecryptable,
-   * suspicious, verifyFailed, changedMeanwhile, fileValuesOnOldKey, fileValuesMoved, hibernateFileValuesOnOldKey
+   * suspicious, verifyFailed, changedMeanwhile, fileValuesOnOldKey, fileValuesMoved, hibernateFileValuesOnOldKey,
+   * databaseFilesConverted, databaseFilesNoInstanceKey
    */
   public Map<String, Integer> getCounts() {
     return this.counts;
@@ -180,6 +193,8 @@ public class MorphStringReencrypt {
     this.reencryptConfigRows();
     this.reencryptPasswords();
     this.reencryptOAuthClientSecrets();
+    // before the instance keys, and whatever key encrypts: this does not depend on key 2
+    this.convertDatabaseFilesToPlain();
     this.reencryptInstanceKeys(GrouperReportSettings.reportConfigStemName() + ":"
         + GrouperReportInstanceAttributeNames.GROUPER_REPORT_INSTANCE_ENCRYPTION_KEY, "report instance key");
     this.reencryptInstanceKeys(GrouperWorkflowSettings.workflowStemName() + ":"
@@ -399,6 +414,104 @@ public class MorphStringReencrypt {
         this.note("changedMeanwhile", batchLocations.get(i));
       }
     }
+  }
+
+  /**
+   * GRP-7676: report and workflow files in grouper_file are plain text.  Rows in the original format are
+   * decrypted with their instance key and saved as plain text, in batches.  A row whose instance (and so key)
+   * is not found is counted and listed, it cannot be read anyway.  Contents are never logged
+   */
+  private void convertDatabaseFilesToPlain() {
+    this.counts.put("databaseFilesConverted", 0);
+    this.counts.put("databaseFilesNoInstanceKey", 0);
+
+    // only rows which are not plain yet: varchar, or clob (the first characters)
+    String clobStart = GrouperDdlUtils.isOracle() ? "dbms_lob.substr(file_contents_clob, 6, 1)" : "substr(file_contents_clob, 1, 6)";
+    List<String> fileIds = new GcDbAccess().sql("select id from grouper_file where system_name in (?, ?) and ("
+        + "(file_contents_varchar is not null and file_contents_varchar not like ?) "
+        + "or (file_contents_varchar is null and file_contents_clob is not null and " + clobStart + " <> ?))")
+        .addBindVar(GrouperReportLogic.GROUPER_REPORT_SYSTEM_NAME).addBindVar(GrouperWorkflowInstanceService.GROUPER_WORKFLOW_SYSTEM_NAME)
+        .addBindVar(GrouperFileEncryption.DATABASE_PLAIN_PREFIX + "%").addBindVar(GrouperFileEncryption.DATABASE_PLAIN_PREFIX)
+        .selectList(String.class);
+    if (GrouperUtil.length(fileIds) == 0) {
+      return;
+    }
+
+    Map<String, String> encryptedKeyByFileId = new HashMap<String, String>();
+    try {
+      encryptedKeyByFileId.putAll(GrouperFileInstanceReferences.reportFileKeys());
+      encryptedKeyByFileId.putAll(GrouperFileInstanceReferences.workflowFileKeys());
+    } catch (RuntimeException re) {
+      LOG.error("Cannot find the report and workflow instance keys, not converting files", re);
+      this.note("notDecryptable", "report and workflow files (instances could not be read)");
+      return;
+    }
+
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    List<String> batchLocations = new ArrayList<String>();
+    for (String fileId : fileIds) {
+      String location = "report or workflow file (grouper_file id " + fileId + ")";
+      String encryptedKey = encryptedKeyByFileId.get(fileId);
+      if (StringUtils.isBlank(encryptedKey)) {
+        this.note("databaseFilesNoInstanceKey", location);
+        continue;
+      }
+      GrouperFile grouperFile = GrouperFileDao.findById(fileId, false);
+      if (grouperFile == null) {
+        this.note("changedMeanwhile", location);
+        continue;
+      }
+      String stored = grouperFile.retrieveValue();
+      if (GrouperFileEncryption.isDatabaseValuePlain(stored)) {
+        continue;
+      }
+      String contents = null;
+      try {
+        contents = GrouperFileEncryption.databaseValueToContents(stored, encryptedKey);
+      } catch (RuntimeException re) {
+        // never log the value or the key
+        this.note("notDecryptable", location);
+        continue;
+      }
+      if (!isPlausibleText(contents)) {
+        this.note("suspicious", location);
+        continue;
+      }
+      this.increment("databaseFilesConverted");
+      if (this.dryRun) {
+        continue;
+      }
+      // GrouperFile is optimistic locked, which the batch store does not do, so: an update which only applies if
+      // the row has not changed since it was read (same version)
+      Long oldVersion = grouperFile.getHibernateVersionNumber();
+      grouperFile.setValueToSave(GrouperFileEncryption.databaseValue(contents));
+      long nowMicros = System.currentTimeMillis() * 1000L;
+      if (grouperFile.getUpdatedOnMicros() != null && nowMicros <= grouperFile.getUpdatedOnMicros()) {
+        nowMicros = grouperFile.getUpdatedOnMicros() + 1;
+      }
+      batchBindVars.add(GrouperUtil.toListObject(grouperFile.getFileContentsVarcharDb(), grouperFile.getFileContentsClobDb(),
+          grouperFile.getFileContentsBytes(), nowMicros, oldVersion == null ? 1L : oldVersion + 1, fileId, oldVersion));
+      batchLocations.add(location);
+      if (batchBindVars.size() == FILE_BATCH_SIZE) {
+        this.executeFileBatch(batchBindVars, batchLocations);
+        batchBindVars.clear();
+        batchLocations.clear();
+      }
+    }
+    if (batchBindVars.size() > 0) {
+      this.executeFileBatch(batchBindVars, batchLocations);
+    }
+  }
+
+  /**
+   * save a batch of grouper_file rows as plain text, each only if its version did not change
+   * @param batchBindVars varchar, clob, bytes, updated micros, new version, id, old version
+   * @param batchLocations where each is, for the report
+   */
+  private void executeFileBatch(List<List<Object>> batchBindVars, List<String> batchLocations) {
+    this.executeConditionalBatch("update grouper_file set file_contents_varchar = ?, file_contents_clob = ?, "
+        + "file_contents_bytes = ?, updated_on_micros = ?, hibernate_version_number = ? "
+        + "where id = ? and hibernate_version_number = ?", batchBindVars, batchLocations);
   }
 
   /**

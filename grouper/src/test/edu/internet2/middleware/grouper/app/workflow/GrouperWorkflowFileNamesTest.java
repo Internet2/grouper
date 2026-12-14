@@ -15,6 +15,8 @@ import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.text.GrouperTextContainer;
 import edu.internet2.middleware.grouper.group.TypeOfGroup;
+import edu.internet2.middleware.grouper.file.GrouperFileDao;
+import edu.internet2.middleware.grouper.file.GrouperFileEncryption;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.helper.SubjectTestHelper;
 import edu.internet2.middleware.grouper.misc.GrouperCheckConfig;
@@ -161,6 +163,13 @@ public class GrouperWorkflowFileNamesTest extends GrouperTest {
   public void testDatabaseStorageSameSecond() {
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("workflow.storage.option", "database");
     twoInstancesSameSecond();
+
+    // GRP-7676: files in the Grouper database are plain text
+    for (GrouperWorkflowInstance instance : GrouperWorkflowInstanceService.getWorkflowInstances(this.ownerGroup, "wfFiles")) {
+      String filePointer = instance.getGrouperWorkflowInstanceFilesInfo().getFileNamesAndPointers().get(0).getFilePointer();
+      String stored = GrouperFileDao.findById(filePointer, true).retrieveValue();
+      assertTrue(stored.startsWith(GrouperFileEncryption.DATABASE_PLAIN_PREFIX));
+    }
   }
 
   /**

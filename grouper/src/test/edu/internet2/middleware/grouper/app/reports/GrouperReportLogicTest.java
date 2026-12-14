@@ -3,6 +3,10 @@ package edu.internet2.middleware.grouper.app.reports;
 import static edu.internet2.middleware.grouper.app.reports.GrouperReportSettings.reportConfigStemName;
 import static org.apache.commons.lang3.BooleanUtils.toStringTrueFalse;
 
+import java.io.File;
+import java.nio.file.Files;
+import java.util.Base64;
+
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.StemSave;
@@ -11,11 +15,15 @@ import edu.internet2.middleware.grouper.attr.assign.AttributeAssign;
 import edu.internet2.middleware.grouper.attr.finder.AttributeDefNameFinder;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.file.GrouperFile;
+import edu.internet2.middleware.grouper.app.morphString.MorphStringReencrypt;
 import edu.internet2.middleware.grouper.file.GrouperFileDao;
+import edu.internet2.middleware.grouper.file.GrouperFileEncryption;
+import edu.internet2.middleware.grouper.file.GrouperFileEncryptionTest;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.misc.GrouperCheckConfig;
 import edu.internet2.middleware.grouper.session.GrouperSessionResult;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.morphString.Morph;
 import junit.textui.TestRunner;
 
 public class GrouperReportLogicTest extends GrouperTest {
@@ -45,7 +53,7 @@ public class GrouperReportLogicTest extends GrouperTest {
     GrouperCheckConfig.waitUntilDoneWithExtraConfig();
   }
 
-  public void testRunReport() {
+  public void testRunReport() throws Exception {
     //Given
     GrouperSessionResult grouperSessionResult = GrouperSession.startRootSessionIfNotStarted();
     GrouperSession grouperSession = grouperSessionResult.getGrouperSession();
@@ -74,6 +82,12 @@ public class GrouperReportLogicTest extends GrouperTest {
     assertNotNull(newReportInstance.getReportDateMillis());
     assertNotNull(newReportInstance.getReportInstanceEncryptionKey());
     assertNotNull(newReportInstance.getReportInstanceRows());
+
+    // GRP-7676: the file on the file system is encrypted (AES-GCM) and reads back
+    byte[] fileBytes = Files.readAllBytes(new File(newReportInstance.getReportInstanceFilePointer()).toPath());
+    assertTrue(new String(fileBytes, 0, 13).equals("grouperFile2:"));
+    String contents = GrouperReportLogic.getReportContent(newReportInstance);
+    assertTrue(contents, GrouperUtil.length(contents) > 0);
    
   }
   
@@ -103,7 +117,8 @@ public class GrouperReportLogicTest extends GrouperTest {
     assertEquals(GrouperReportInstance.STATUS_SUCCESS, newReportInstance.getReportInstanceStatus());
     assertNotNull(newReportInstance.getAttributeAssignId());
     assertNotNull(newReportInstance.getReportDateMillis());
-    assertNotNull(newReportInstance.getReportInstanceEncryptionKey());
+    // GRP-7676: files in the Grouper database are plain text, the instance has no key
+    assertNull(newReportInstance.getReportInstanceEncryptionKey());
     assertNotNull(newReportInstance.getReportInstanceRows());
     
     GrouperFile grouperFile = GrouperFileDao.findById(newReportInstance.getReportInstanceFilePointer(), false);
@@ -113,6 +128,61 @@ public class GrouperReportLogicTest extends GrouperTest {
     assertNotNull(grouperFile.getFilePath());
     assertTrue(grouperFile.getFilePath().startsWith("/grouperReports/"));
     assertNotNull(grouperFile.getFileContentsBytes());
+    assertTrue(grouperFile.retrieveValue().startsWith(GrouperFileEncryption.DATABASE_PLAIN_PREFIX));
+    assertEquals(grouperFile.retrieveValue().substring(GrouperFileEncryption.DATABASE_PLAIN_PREFIX.length()),
+        GrouperReportLogic.getReportContent(newReportInstance));
+  }
+
+  /**
+   * GRP-7676: a report file in grouper_file in the original format still reads, and the morphString re-encrypt
+   * daemon saves it as plain text (a dry run only counts it)
+   * @throws Exception
+   */
+  public void testConvertOriginalDatabaseFile() throws Exception {
+    GrouperSession grouperSession = GrouperSession.startRootSessionIfNotStarted().getGrouperSession();
+
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("grouperReporting.enable", "true");
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("reporting.storage.option", "database");
+
+    Stem stem0 = new StemSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test").save();
+    AttributeAssign configAttributeAssign = saveReportConfigAttributeMetadata(stem0, "test config");
+    GrouperReportConfigurationBean reportConfigBean = GrouperReportConfigService.getGrouperReportConfigBean(configAttributeAssign.getId());
+
+    GrouperReportInstance reportInstance = new GrouperReportInstance();
+    reportInstance.setGrouperReportConfigurationBean(reportConfigBean);
+    reportInstance.setReportInstanceConfigMarkerAssignmentId(reportConfigBean.getAttributeAssignmentMarkerId());
+    reportInstance.setReportInstanceMillisSince1970(System.currentTimeMillis());
+    reportInstance.setReportInstanceDownloadCount(0L);
+    GrouperReportLogic.runReport(reportConfigBean, reportInstance, stem0);
+    String contents = GrouperReportLogic.getReportContent(reportInstance);
+
+    // make it look like a report saved before v7.11.0: a 16 character key and the file in the original format
+    String originalKey = "abcdEFGH12345678";
+    reportInstance.setReportInstanceEncryptionKey(Morph.encrypt(originalKey));
+    GrouperReportInstanceService.saveReportInstanceAttributes(reportInstance, stem0);
+    GrouperFile grouperFile = GrouperFileDao.findById(reportInstance.getReportInstanceFilePointer(), true);
+    String original = Base64.getEncoder().encodeToString(GrouperFileEncryptionTest.encryptOriginal(contents, originalKey));
+    grouperFile.setValueToSave(original);
+    GrouperFileDao.store(grouperFile);
+    assertEquals(contents, GrouperReportLogic.getReportContent(reportInstance));
+
+    MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt().assignDryRun(true);
+    morphStringReencrypt.reencrypt();
+    assertTrue(morphStringReencrypt.count("databaseFilesConverted") >= 1);
+    assertEquals(original, GrouperFileDao.findById(reportInstance.getReportInstanceFilePointer(), true).retrieveValue());
+
+    morphStringReencrypt = new MorphStringReencrypt();
+    String report = morphStringReencrypt.reencrypt();
+    assertTrue(morphStringReencrypt.count("databaseFilesConverted") >= 1);
+    assertFalse(report, report.contains(contents));
+    String stored = GrouperFileDao.findById(reportInstance.getReportInstanceFilePointer(), true).retrieveValue();
+    assertEquals(GrouperFileEncryption.DATABASE_PLAIN_PREFIX + contents, stored);
+    assertEquals(contents, GrouperReportLogic.getReportContent(reportInstance));
+
+    // nothing left to convert
+    morphStringReencrypt = new MorphStringReencrypt();
+    morphStringReencrypt.reencrypt();
+    assertEquals(0, morphStringReencrypt.count("databaseFilesConverted"));
   }
   
   private static AttributeAssign saveReportConfigAttributeMetadata(Stem stem, String reportConfigName) {
