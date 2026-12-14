@@ -49,7 +49,8 @@ import edu.internet2.middleware.morphString.MorphFormat.OriginalKeyVariant;
  *   <li>grouper.hibernate.properties (no database layer): hibernate.connection.password and
  *   grouperPasswordConfigOverride_*_pass.</li>
  * </ul>
- * Never returns or logs a value, only where it is and which key encrypted it.
+ * Never returns or logs a clear text value: only where it is, which key encrypted it, and (for the conversion
+ * daemon) the encrypted value.
  */
 public class MorphStringValueScanner {
 
@@ -83,6 +84,12 @@ public class MorphStringValueScanner {
     /** the key which encrypted it */
     private final int keyNumber;
 
+    /** the encrypted value (read from the file if the setting names a file), never the clear text */
+    private String encryptedValue;
+
+    /** true if an original format value uses the grouperClient variant of key 1 */
+    private boolean clientVariant;
+
     /**
      * @param configFileName1
      * @param configKey1
@@ -97,6 +104,31 @@ public class MorphStringValueScanner {
       this.database = database1;
       this.location = location1;
       this.keyNumber = keyNumber1;
+    }
+
+    /**
+     * @return the encrypted value (not the clear text), for the conversion daemon.  Never log it
+     */
+    public String retrieveEncryptedValue() {
+      return this.encryptedValue;
+    }
+
+    /**
+     * @param encryptedValue1
+     * @param clientVariant1 true if an original format value uses the grouperClient variant of key 1
+     * @return this for chaining
+     */
+    public EncryptedSetting assignEncryptedValue(String encryptedValue1, boolean clientVariant1) {
+      this.encryptedValue = encryptedValue1;
+      this.clientVariant = clientVariant1;
+      return this;
+    }
+
+    /**
+     * @return true if an original format value uses the grouperClient variant of key 1
+     */
+    public boolean isClientVariant() {
+      return this.clientVariant;
     }
 
     /**
@@ -193,7 +225,8 @@ public class MorphStringValueScanner {
       Integer keyNumber = Morph.keyNumberOf(grouperConfigHibernate.retrieveValue(), OriginalKeyVariant.SERVER);
       if (keyNumber != null) {
         scanResult.encryptedSettings.add(new EncryptedSetting(grouperConfigHibernate.getConfigFileNameDb(),
-            grouperConfigHibernate.getConfigKey(), true, "database", keyNumber));
+            grouperConfigHibernate.getConfigKey(), true, "database", keyNumber)
+            .assignEncryptedValue(grouperConfigHibernate.retrieveValue(), false));
       }
     }
 
@@ -306,14 +339,17 @@ public class MorphStringValueScanner {
       // not a readable file, use the value
     }
     Integer keyNumber = null;
+    boolean clientVariant = false;
     if (client) {
       keyNumber = Morph.keyNumberOf(resolved, OriginalKeyVariant.CLIENT);
+      clientVariant = keyNumber != null;
     }
     if (keyNumber == null) {
       keyNumber = Morph.keyNumberOf(resolved, OriginalKeyVariant.SERVER);
     }
     if (keyNumber != null) {
-      scanResult.encryptedSettings.add(new EncryptedSetting(configFileName, configKey, false, location, keyNumber));
+      scanResult.encryptedSettings.add(new EncryptedSetting(configFileName, configKey, false, location, keyNumber)
+          .assignEncryptedValue(resolved.trim(), clientVariant));
     }
   }
 }

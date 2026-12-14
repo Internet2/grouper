@@ -1,0 +1,502 @@
+/**
+ * Copyright 2026 Internet2
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package edu.internet2.middleware.grouper.app.morphString;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.logging.Log;
+
+import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.EncryptedSetting;
+import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.ScanResult;
+import edu.internet2.middleware.grouper.app.reports.GrouperReportInstanceAttributeNames;
+import edu.internet2.middleware.grouper.app.reports.GrouperReportSettings;
+import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowInstanceAttributeNames;
+import edu.internet2.middleware.grouper.app.workflow.GrouperWorkflowSettings;
+import edu.internet2.middleware.grouper.attr.value.AttributeAssignValue;
+import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperConfigHibernate;
+import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
+import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.config.ConfigPropertiesCascadeBase;
+import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
+import edu.internet2.middleware.morphString.Morph;
+import edu.internet2.middleware.morphString.MorphFormat.OriginalKeyVariant;
+import edu.internet2.middleware.morphString.MorphKey;
+import edu.internet2.middleware.morphString.MorphKeys;
+
+/**
+ * Re-encrypts stored values with the key which encrypts now, so older keys (and the original format) can
+ * retire.  Run daily by the daemon OTHER_JOB_morphStringReencrypt, or from GSH:
+ * <pre>
+ * new MorphStringReencrypt().assignDryRun(true).reencrypt()
+ * </pre>
+ * Sources: database config rows marked encrypted (including OAuth signing keys), grouper_password password hashes,
+ * grouper_oauth_client secrets, report and workflow instance encryption keys.  From
+ * {@link MorphStringKeyStatus#FILE_VALUES_MOVED_DAYS_BEFORE_RETIRE} days before an older key retires, values in
+ * config files layered with database config are saved to database config, re-encrypted (the file value is then
+ * no longer used).  grouper.hibernate.properties values are only reported.
+ * <p>
+ * Only writes once a key 2+ encrypts.  A value is only rewritten when it decrypts with the key its format names
+ * (never by trying keys), the clear text is plausible for the source, the new value decrypts back to the same
+ * text, and the stored value has not changed meanwhile.  Database config and attribute values are saved normally
+ * (audit and history), so a conversion can be reverted.  Values (clear or encrypted) are never logged, only where
+ * they are.
+ */
+public class MorphStringReencrypt {
+
+  /** logger */
+  private static final Log LOG = GrouperUtil.getLog(MorphStringReencrypt.class);
+
+  /** most locations listed per kind in the report */
+  private static final int MAX_LISTED = 20;
+
+  /** password hash: SHA-256 hex */
+  private static final Pattern PASSWORD_HASH_PATTERN = Pattern.compile("^[0-9a-f]{64}$");
+
+  /** OAuth client secret: a UUID */
+  private static final Pattern OAUTH_SECRET_PATTERN = Pattern.compile(
+      "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+
+  /** report and workflow instance keys: 16 letters and digits */
+  private static final Pattern INSTANCE_KEY_PATTERN = Pattern.compile("^[A-Za-z0-9]{16}$");
+
+  /** true to count and report only */
+  private boolean dryRun = false;
+
+  /** when it runs, for tests */
+  private Instant now = null;
+
+  /** counts by name, in a stable order */
+  private final Map<String, Integer> counts = new LinkedHashMap<String, Integer>();
+
+  /** locations by kind of problem or action */
+  private final Map<String, Set<String>> locations = new LinkedHashMap<String, Set<String>>();
+
+  /** the key which encrypts, or null if nothing is written */
+  private MorphKey encryptingKey = null;
+
+  /**
+   * @param dryRun1 true to count and report only
+   * @return this for chaining
+   */
+  public MorphStringReencrypt assignDryRun(boolean dryRun1) {
+    this.dryRun = dryRun1;
+    return this;
+  }
+
+  /**
+   * @param now1 when it runs (tests)
+   * @return this for chaining
+   */
+  public MorphStringReencrypt assignNow(Instant now1) {
+    this.now = now1;
+    return this;
+  }
+
+  /**
+   * @return counts by name: alreadyCurrent, convertedFromOriginal, convertedFromOldKey, notDecryptable,
+   * suspicious, verifyFailed, changedMeanwhile, fileValuesOnOldKey, fileValuesMoved, hibernateFileValuesOnOldKey
+   */
+  public Map<String, Integer> getCounts() {
+    return this.counts;
+  }
+
+  /**
+   * @param name
+   * @return the count, 0 if none
+   */
+  public int count(String name) {
+    Integer count = this.counts.get(name);
+    return count == null ? 0 : count;
+  }
+
+  /**
+   * @return true if some values could not be converted (not decryptable, suspicious, or did not verify)
+   */
+  public boolean hasProblems() {
+    return this.count("notDecryptable") > 0 || this.count("suspicious") > 0 || this.count("verifyFailed") > 0;
+  }
+
+  /**
+   * @param name
+   */
+  private void increment(String name) {
+    this.counts.put(name, this.count(name) + 1);
+  }
+
+  /**
+   * @param kind
+   * @param location e.g. grouper_password id abc, never a value
+   */
+  private void note(String kind, String location) {
+    this.increment(kind);
+    Set<String> set = this.locations.get(kind);
+    if (set == null) {
+      set = new TreeSet<String>();
+      this.locations.put(kind, set);
+    }
+    set.add(location);
+  }
+
+  /**
+   * re-encrypt everything which can be
+   * @return the report, no values
+   */
+  public String reencrypt() {
+    if (this.now == null) {
+      this.now = Instant.now();
+    }
+    for (String name : new String[] {"alreadyCurrent", "convertedFromOriginal", "convertedFromOldKey", "notDecryptable",
+        "suspicious", "verifyFailed", "changedMeanwhile"}) {
+      this.counts.put(name, 0);
+    }
+    MorphKeys morphKeys = MorphKeys.retrieve();
+    MorphKey currentKey = morphKeys.encryptingKey(this.now);
+    if (currentKey != null && currentKey.getNumber() >= 2) {
+      this.encryptingKey = currentKey;
+    }
+
+    this.reencryptConfigRows();
+    this.reencryptPasswords();
+    this.reencryptOAuthClientSecrets();
+    this.reencryptInstanceKeys(GrouperReportSettings.reportConfigStemName() + ":"
+        + GrouperReportInstanceAttributeNames.GROUPER_REPORT_INSTANCE_ENCRYPTION_KEY, "report instance key");
+    this.reencryptInstanceKeys(GrouperWorkflowSettings.workflowStemName() + ":"
+        + GrouperWorkflowInstanceAttributeNames.GROUPER_WORKFLOW_INSTANCE_ENCRYPTION_KEY, "workflow instance key");
+    this.fileValues(morphKeys);
+
+    String report = this.report(currentKey);
+    if (this.hasProblems()) {
+      LOG.error(report);
+    } else {
+      LOG.info(report);
+    }
+    return report;
+  }
+
+  /**
+   * @param currentKey the key which encrypts now, or null
+   * @return the report, no values
+   */
+  private String report(MorphKey currentKey) {
+    StringBuilder result = new StringBuilder();
+    if (this.encryptingKey == null) {
+      result.append("Nothing re-encrypted: ").append(currentKey == null ? "no key encrypts yet"
+          : "key 1 is the only key, add a key 2 (MorphStringGsh.newKeySettings())").append(".  ");
+    } else if (this.dryRun) {
+      result.append("Dry run, nothing saved, would re-encrypt with key ").append(this.encryptingKey.getNumber()).append(".  ");
+    } else {
+      result.append("Re-encrypted with key ").append(this.encryptingKey.getNumber()).append(".  ");
+    }
+    result.append(GrouperUtil.mapToString(this.counts));
+    for (Map.Entry<String, Set<String>> entry : this.locations.entrySet()) {
+      result.append("\n").append(entry.getKey()).append(": ");
+      int i = 0;
+      for (String location : entry.getValue()) {
+        if (i == MAX_LISTED) {
+          result.append(", and ").append(entry.getValue().size() - MAX_LISTED).append(" more");
+          break;
+        }
+        result.append(i == 0 ? "" : ", ").append(location);
+        i++;
+      }
+    }
+    return result.toString();
+  }
+
+  /**
+   * whether a decrypted value looks like text Grouper encrypted: no control characters except tab, CR and LF,
+   * and no replacement characters (bytes which were not valid text)
+   * @param clearText
+   * @return true if plausible
+   */
+  public static boolean isPlausibleText(String clearText) {
+    if (clearText == null) {
+      return false;
+    }
+    for (int i = 0; i < clearText.length(); i++) {
+      char c = clearText.charAt(i);
+      if (c == '\uFFFD') {
+        return false;
+      }
+      if (Character.isISOControl(c) && c != '\t' && c != '\r' && c != '\n') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The new value for a stored value, or null if it is left as it is (counted, and noted if it is a problem)
+   * @param stored the stored encrypted value
+   * @param location where it is, for the report
+   * @param shape the clear text must match this, or null for any plausible text
+   * @return the value encrypted with the key which encrypts now, or null to leave it
+   */
+  private String newValue(String stored, String location, Pattern shape) {
+    Integer keyNumber = Morph.keyNumberOf(stored, OriginalKeyVariant.SERVER);
+    if (keyNumber == null) {
+      // not encrypted, or the original format after key 1 retired
+      this.note("notDecryptable", location);
+      return null;
+    }
+    // decrypt even values on the current key: one encrypted with a different secret for that key number (e.g.
+    // copied from another environment) does not work here and is reported
+    String clearText = null;
+    try {
+      clearText = Morph.decryptWithKey(stored, keyNumber);
+    } catch (RuntimeException re) {
+      this.note("notDecryptable", location);
+      return null;
+    }
+    if (this.encryptingKey != null && keyNumber == this.encryptingKey.getNumber()) {
+      this.increment("alreadyCurrent");
+      return null;
+    }
+    if (!isPlausibleText(clearText) || (shape != null && !shape.matcher(clearText).matches())) {
+      this.note("suspicious", location);
+      return null;
+    }
+    if (this.encryptingKey == null) {
+      // nothing is written until a key 2+ encrypts
+      this.increment(keyNumber == 1 ? "onOriginal" : "onOldKey");
+      return null;
+    }
+    String encrypted = Morph.encrypt(clearText);
+    String check = null;
+    try {
+      check = Morph.decryptWithKey(encrypted, this.encryptingKey.getNumber());
+    } catch (RuntimeException re) {
+      // counted below
+    }
+    if (!StringUtils.equals(clearText, check)) {
+      this.note("verifyFailed", location);
+      return null;
+    }
+    this.increment(keyNumber == 1 ? "convertedFromOriginal" : "convertedFromOldKey");
+    return encrypted;
+  }
+
+  /**
+   * database config rows marked encrypted, saved normally (audit and history)
+   */
+  private void reencryptConfigRows() {
+    Set<GrouperConfigHibernate> grouperConfigHibernates = GrouperDAOFactory.getFactory().getConfig().findAll(null, null, null);
+    boolean changed = false;
+    for (GrouperConfigHibernate grouperConfigHibernate : GrouperUtil.nonNull(grouperConfigHibernates)) {
+      if (!grouperConfigHibernate.isConfigEncrypted()) {
+        continue;
+      }
+      String location = "database config " + grouperConfigHibernate.getConfigFileNameDb() + " "
+          + grouperConfigHibernate.getConfigKey();
+      String stored = grouperConfigHibernate.retrieveValue();
+      String encrypted = this.newValue(stored, location, null);
+      if (encrypted == null || this.dryRun) {
+        continue;
+      }
+      // read it again, it may have been edited meanwhile
+      GrouperConfigHibernate current = GrouperDAOFactory.getFactory().getConfig().findById(grouperConfigHibernate.getId(), false);
+      if (current == null || !current.isConfigEncrypted() || !StringUtils.equals(stored, current.retrieveValue())) {
+        this.note("changedMeanwhile", location);
+        continue;
+      }
+      current.setValueToSave(encrypted);
+      current.saveOrUpdate(false);
+      changed = true;
+    }
+    if (changed) {
+      ConfigPropertiesCascadeBase.clearCache();
+    }
+  }
+
+  /**
+   * grouper_password password hashes (public key rows are not encrypted).  Written in a batch, each row only if
+   * it still has the value which was read
+   */
+  private void reencryptPasswords() {
+    List<Object[]> rows = new GcDbAccess().sql("select id, username, the_password from grouper_password where is_hashed = 'T'")
+        .selectList(Object[].class);
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    List<String> batchLocations = new ArrayList<String>();
+    for (Object[] row : GrouperUtil.nonNull(rows)) {
+      String location = "grouper_password " + row[1] + " (id " + row[0] + ")";
+      String stored = (String)row[2];
+      if (StringUtils.isBlank(stored)) {
+        continue;
+      }
+      String encrypted = this.newValue(stored, location, PASSWORD_HASH_PATTERN);
+      if (encrypted != null) {
+        batchBindVars.add(GrouperUtil.toListObject(encrypted, row[0], stored));
+        batchLocations.add(location);
+      }
+    }
+    this.executeConditionalBatch("update grouper_password set the_password = ? where id = ? and the_password = ?",
+        batchBindVars, batchLocations);
+  }
+
+  /**
+   * grouper_oauth_client secrets which are encrypted (old rows may hold a clear secret, which is left: such a
+   * client should be registered again).  Written in a batch, each row only if it still has the value which was read
+   */
+  private void reencryptOAuthClientSecrets() {
+    List<Object[]> rows = new GcDbAccess().sql(
+        "select internal_id, client_id, client_secret from grouper_oauth_client where client_secret is not null")
+        .selectList(Object[].class);
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    List<String> batchLocations = new ArrayList<String>();
+    for (Object[] row : GrouperUtil.nonNull(rows)) {
+      String stored = (String)row[2];
+      if (StringUtils.isBlank(stored) || !Morph.isEncrypted(stored)) {
+        continue;
+      }
+      String location = "grouper_oauth_client " + row[1];
+      String encrypted = this.newValue(stored, location, OAUTH_SECRET_PATTERN);
+      if (encrypted != null) {
+        batchBindVars.add(GrouperUtil.toListObject(encrypted, row[0], stored));
+        batchLocations.add(location);
+      }
+    }
+    this.executeConditionalBatch(
+        "update grouper_oauth_client set client_secret = ? where internal_id = ? and client_secret = ?",
+        batchBindVars, batchLocations);
+  }
+
+  /**
+   * run a batch of updates which each only apply if the row still has the old value
+   * @param sql update ... set col = ? where id = ? and col = ?
+   * @param batchBindVars new value, id, old value
+   * @param batchLocations where each is, for the report
+   */
+  private void executeConditionalBatch(String sql, List<List<Object>> batchBindVars, List<String> batchLocations) {
+    if (this.dryRun || batchBindVars.size() == 0) {
+      return;
+    }
+    int[] results = new GcDbAccess().sql(sql).batchBindVars(batchBindVars).executeBatchSql();
+    for (int i = 0; i < batchLocations.size() && results != null && i < results.length; i++) {
+      // 0 rows: edited meanwhile (some drivers report SUCCESS_NO_INFO, which is less than 0)
+      if (results[i] == 0) {
+        this.note("changedMeanwhile", batchLocations.get(i));
+      }
+    }
+  }
+
+  /**
+   * report or workflow instance encryption keys, attribute values saved normally (history)
+   * @param attributeDefNameName
+   * @param label
+   */
+  private void reencryptInstanceKeys(String attributeDefNameName, String label) {
+    List<Object[]> rows = new GcDbAccess().sql("select v.id, v.value_string from grouper_attribute_assign_value v, "
+        + "grouper_attribute_assign a, grouper_attribute_def_name n where v.attribute_assign_id = a.id "
+        + "and a.attribute_def_name_id = n.id and n.name = ? and v.value_string is not null")
+        .addBindVar(attributeDefNameName).selectList(Object[].class);
+    for (Object[] row : GrouperUtil.nonNull(rows)) {
+      String id = (String)row[0];
+      String stored = (String)row[1];
+      String location = label + " (attribute value id " + id + ")";
+      String encrypted = this.newValue(stored, location, INSTANCE_KEY_PATTERN);
+      if (encrypted == null || this.dryRun) {
+        continue;
+      }
+      AttributeAssignValue attributeAssignValue = GrouperDAOFactory.getFactory().getAttributeAssignValue().findById(id, false);
+      if (attributeAssignValue == null || !StringUtils.equals(stored, attributeAssignValue.getValueString())) {
+        this.note("changedMeanwhile", location);
+        continue;
+      }
+      attributeAssignValue.setValueString(encrypted);
+      attributeAssignValue.saveOrUpdate();
+    }
+  }
+
+  /**
+   * Values in config files on an older key: reported.  From FILE_VALUES_MOVED_DAYS_BEFORE_RETIRE days before the
+   * key retires, saved re-encrypted to database config (same file and key) unless database config already has the
+   * setting.  grouper.hibernate.properties has no database layer, so it is only reported
+   * @param morphKeys
+   */
+  private void fileValues(MorphKeys morphKeys) {
+    if (this.encryptingKey == null) {
+      return;
+    }
+    ScanResult scanResult = MorphStringValueScanner.scan();
+    Set<String> databaseSettings = new TreeSet<String>();
+    for (EncryptedSetting encryptedSetting : scanResult.getEncryptedSettings()) {
+      if (encryptedSetting.isDatabase()) {
+        databaseSettings.add(encryptedSetting.getConfigFileName() + " " + encryptedSetting.getConfigKey());
+      }
+    }
+    for (EncryptedSetting encryptedSetting : scanResult.getEncryptedSettings()) {
+      if (encryptedSetting.isDatabase() || encryptedSetting.getKeyNumber() >= this.encryptingKey.getNumber()) {
+        continue;
+      }
+      String setting = encryptedSetting.getConfigFileName() + " " + encryptedSetting.getConfigKey();
+      if (StringUtils.equals(MorphStringValueScanner.HIBERNATE_CONFIG_FILE, encryptedSetting.getConfigFileName())) {
+        this.note("hibernateFileValuesOnOldKey", encryptedSetting.toString());
+        continue;
+      }
+      MorphKey oldKey = morphKeys.key(encryptedSetting.getKeyNumber());
+      Instant retire = oldKey == null ? null : oldKey.getRetireTimestamp();
+      boolean moveNow = retire != null
+          && !this.now.isBefore(retire.minus(MorphStringKeyStatus.FILE_VALUES_MOVED_DAYS_BEFORE_RETIRE, ChronoUnit.DAYS));
+      if (!moveNow || databaseSettings.contains(setting)) {
+        this.note("fileValuesOnOldKey", encryptedSetting.toString());
+        continue;
+      }
+      String clearText = null;
+      try {
+        clearText = encryptedSetting.isClientVariant() ? Morph.decryptClientValue(encryptedSetting.retrieveEncryptedValue())
+            : Morph.decrypt(encryptedSetting.retrieveEncryptedValue());
+      } catch (RuntimeException re) {
+        this.note("notDecryptable", encryptedSetting.toString());
+        continue;
+      }
+      if (!isPlausibleText(clearText)) {
+        this.note("suspicious", encryptedSetting.toString());
+        continue;
+      }
+      if (this.dryRun) {
+        this.note("fileValuesToMove", encryptedSetting.toString());
+        continue;
+      }
+      String encrypted = Morph.encrypt(clearText);
+      if (!StringUtils.equals(clearText, Morph.decrypt(encrypted))) {
+        this.note("verifyFailed", encryptedSetting.toString());
+        continue;
+      }
+      GrouperConfigHibernate grouperConfigHibernate = new GrouperConfigHibernate();
+      grouperConfigHibernate.setConfigEncrypted(true);
+      grouperConfigHibernate.setConfigFileHierarchyDb("INSTITUTION");
+      grouperConfigHibernate.setConfigFileNameDb(encryptedSetting.getConfigFileName());
+      grouperConfigHibernate.setConfigKey(encryptedSetting.getConfigKey());
+      grouperConfigHibernate.setConfigComment("Saved by the morphString conversion daemon, re-encrypted from the config "
+          + "file, so the value keeps working after key " + encryptedSetting.getKeyNumber() + " retires.  To move it back: "
+          + "copy this encrypted value into the file and delete this entry");
+      grouperConfigHibernate.setValueToSave(encrypted);
+      grouperConfigHibernate.saveOrUpdate(true);
+      databaseSettings.add(setting);
+      this.note("fileValuesMoved", encryptedSetting.toString() + ", the file value is no longer used: remove it");
+    }
+    ConfigPropertiesCascadeBase.clearCache();
+  }
+}

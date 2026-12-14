@@ -27,6 +27,7 @@ import edu.internet2.middleware.grouper.app.gsh.AllGshTests;
 import edu.internet2.middleware.grouper.app.ldapToSql.AllLdapToSqlTests;
 import edu.internet2.middleware.grouper.app.loader.AllLoaderTests;
 import edu.internet2.middleware.grouper.app.membershipRequire.AllMembershipRequireTests;
+import edu.internet2.middleware.grouper.app.morphString.AllMorphStringTests;
 import edu.internet2.middleware.grouper.app.messaging.AllAppMessagingTests;
 import edu.internet2.middleware.grouper.app.messaging.MessageConsumerDaemonTest;
 import edu.internet2.middleware.grouper.app.provisioning.AllProvisioningTests;
@@ -84,6 +85,7 @@ public class AllAppTests {
     suite.addTest(AllGshTemplateProvisionerTests.suite());
     suite.addTest(AllJexlTesterTests.suite());
     suite.addTest(AllMembershipRequireTests.suite());
+    suite.addTest(AllMorphStringTests.suite());
     suite.addTest(AllLdapToSqlTests.suite());
     suite.addTest(AllProvisioningTests.suite());
     suite.addTest(AllReportsTests.suite());
