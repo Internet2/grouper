@@ -84,6 +84,19 @@ own space and breaks. Dev-notes pages also add a TOC right after it:
 <p><ac:structured-macro ac:name="toc" ac:schema-version="1" /></p>
 Omit ac:macro-id and ri:version-at-save on new macros -- Confluence assigns them.
 
+## Use the grpWiki.py tool first
+grpWiki.py (next to this file) does the GET and PUT below. It loads credentials
+with grpJira.load_credentials() from the sibling grouper-jira skill, so the token
+never appears in a shell command. Standard library only; run with python3 -I and
+keep work files in a scratch dir:
+
+  python3 -I ~/.claude/skills/grouper-wiki-edit/grpWiki.py get <PAGEID> <scratch>/page
+  python3 -I ~/.claude/skills/grouper-wiki-edit/grpWiki.py put <PAGEID> <scratch>/page.new.xhtml "<TITLE>" <SPACEKEY> <current+1>
+
+put refuses unless the Navigation include appears exactly once. Edit the .xhtml
+with an exact, unique string replace, then get the page again to verify. The curl
+steps below cover what the tool does not (create, attachments).
+
 ## Edit an existing page
 Updates are optimistic-locked: PUT the whole body back with version = current + 1.
 Put temp files (body, payload) in a scratch dir, not a repo.
