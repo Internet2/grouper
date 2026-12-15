@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -1227,64 +1228,81 @@ public enum GcTableSyncSubtype {
       
       if (GrouperClientUtils.length(primaryKeysToDeleteInput) > 0) {
         
-        // memory problems if doing too much at much
-        int batchSize = 10000;
-        
-        //List
-        List<MultiKey> primaryKeysToDeleteList = new ArrayList<MultiKey>(primaryKeysToDeleteInput);
+        GcTableSyncTableMetadata gcTableSyncTableMetadata = gcTableSyncTableBeanTo.getTableMetadata();
+        boolean isSnowflake = GcDbAccess.connectionIsSnowflake(gcTableSyncTableMetadata.getConnectionName());
 
-        int numberOfBatches = GrouperClientUtils.batchNumberOfBatches(primaryKeysToDeleteList, batchSize);
-        
-        for (int batchIndex = 0;batchIndex < numberOfBatches; batchIndex++) {
+        // keys with the same null columns share one sql with "col is null" for those columns
+        for (List<MultiKey> primaryKeysToDeleteList : groupPrimaryKeysByNullColumns(primaryKeysToDeleteInput).values()) {
 
-          List<MultiKey> primaryKeysToDeleteBatch = GrouperClientUtils.batchList(primaryKeysToDeleteList, batchSize, batchIndex);
-              
-          GcTableSyncTableMetadata gcTableSyncTableMetadata = gcTableSyncTableBeanTo.getTableMetadata();
-          sql = "delete from " + gcTableSyncTableMetadata.getTableName() + " where "
-              + gcTableSyncTableMetadata.queryWherePrimaryKey();
-    
-          GcDbAccess gcDbAccess = new GcDbAccess().connectionName(gcTableSyncTableMetadata.getConnectionName());
-    
-          List<List<Object>> bindVars = convertToListOfBindVars(primaryKeysToDeleteBatch);
-          
-          gcDbAccess.batchBindVars(bindVars);
-    
-          gcDbAccess.batchSize(gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncConfiguration().getBatchSize());
-          
-          int[] batchResults = gcDbAccess.sql(sql).executeBatchSql();
+          MultiKey firstPrimaryKey = primaryKeysToDeleteList.get(0);
+          boolean hasNullColumn = primaryKeyHasNull(firstPrimaryKey);
 
-          int deletes = GrouperClientUtils.length(batchResults);
-          int actualDeletes = 0;
-          int missedDeletes = 0;
-          int multiDeleteInstances = 0;
+          // snowflake batch deletes only match "col = ?" columns, so "col is null" would be dropped and delete too much
+          if (hasNullColumn && isSnowflake) {
+            logIncrement(debugMap, queryLogLabel + "SkippedNullPrimaryKey", primaryKeysToDeleteList.size());
+            continue;
+          }
+
+          String sqlForNullColumns = "delete from " + gcTableSyncTableMetadata.getTableName() + " where "
+              + gcTableSyncTableMetadata.queryWherePrimaryKey(firstPrimaryKey);
+
+          // memory problems if doing too much at much
+          int batchSize = 10000;
           
-          if (GrouperClientUtils.length(batchResults) > 0) {
-            for (int result : batchResults) {
-              // issue with it being negative for some reason
-              actualDeletes += Math.max(result, 0);
-              if (result == 0) {
-                missedDeletes++;
-              }
-              if (result>1) {
-                multiDeleteInstances++;
+          int numberOfBatches = GrouperClientUtils.batchNumberOfBatches(primaryKeysToDeleteList, batchSize);
+          
+          for (int batchIndex = 0;batchIndex < numberOfBatches; batchIndex++) {
+  
+            List<MultiKey> primaryKeysToDeleteBatch = GrouperClientUtils.batchList(primaryKeysToDeleteList, batchSize, batchIndex);
+                
+            sql = sqlForNullColumns;
+      
+            GcDbAccess gcDbAccess = new GcDbAccess().connectionName(gcTableSyncTableMetadata.getConnectionName());
+      
+            List<List<Object>> bindVars = convertToListOfBindVars(primaryKeysToDeleteBatch);
+            
+            gcDbAccess.batchBindVars(bindVars);
+      
+            gcDbAccess.batchSize(gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncConfiguration().getBatchSize());
+            
+            int[] batchResults = gcDbAccess.sql(sql).executeBatchSql();
+  
+            int deletes = GrouperClientUtils.length(batchResults);
+            int actualDeletes = 0;
+            int missedDeletes = 0;
+            int multiDeleteInstances = 0;
+            
+            if (GrouperClientUtils.length(batchResults) > 0) {
+              for (int result : batchResults) {
+                // issue with it being negative for some reason
+                actualDeletes += Math.max(result, 0);
+                if (result == 0) {
+                  missedDeletes++;
+                }
+                // target rows with a null key all have the same key in memory, so one delete removes all of them
+                if (result>1 && !hasNullColumn) {
+                  multiDeleteInstances++;
+                }
               }
             }
+            totalDeletes += actualDeletes;
+            logIncrement(debugMap,queryLogLabel + "Count", actualDeletes);
+            if (hasNullColumn) {
+              logIncrement(debugMap,queryLogLabel + "NullPrimaryKeyCount", actualDeletes);
+            }
+            if (deletes != actualDeletes) {
+              logIncrement(debugMap,queryLogLabel + "IntendedCount", deletes);
+            }
+            if (missedDeletes > 0) {
+              logIncrement(debugMap,queryLogLabel + "MissedDeletes", missedDeletes);
+            }
+            if (multiDeleteInstances > 0) {
+              logIncrement(debugMap, queryLogLabel + "PrimaryKeyProblems", multiDeleteInstances);
+            }
+  
+            gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncOutput().addDelete(actualDeletes);
+  
           }
-          totalDeletes += actualDeletes;
-          logIncrement(debugMap,queryLogLabel + "Count", actualDeletes);
-          if (deletes != actualDeletes) {
-            logIncrement(debugMap,queryLogLabel + "IntendedCount", deletes);
-          }
-          if (missedDeletes > 0) {
-            logIncrement(debugMap,queryLogLabel + "MissedDeletes", missedDeletes);
-          }
-          if (multiDeleteInstances > 0) {
-            logIncrement(debugMap, queryLogLabel + "PrimaryKeyProblems", multiDeleteInstances);
-          }
-
-          gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncOutput().addDelete(actualDeletes);
-
-          
         }
         
       }
@@ -1335,13 +1353,59 @@ public enum GcTableSyncSubtype {
     
     for (MultiKey multiKey : setOfMultiKeys) {
       
-      List<Object> bindVarRow = new ArrayList<Object>();
-      for (Object bindVar : multiKey.getKeys()) {
-        bindVarRow.add(bindVar);
-      }
-      bindVars.add(bindVarRow);
+      bindVars.add(primaryKeyNonNullValues(multiKey));
     }
     return bindVars;
+  }
+
+  /**
+   * null values in a primary key are "col is null" in the where clause, so they are not bind variables
+   * @param primaryKey
+   * @return the non null values in order
+   */
+  private static List<Object> primaryKeyNonNullValues(MultiKey primaryKey) {
+    List<Object> result = new ArrayList<Object>();
+    for (Object value : primaryKey.getKeys()) {
+      if (value != null) {
+        result.add(value);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * @param primaryKey
+   * @return true if any value in the primary key is null
+   */
+  private static boolean primaryKeyHasNull(MultiKey primaryKey) {
+    for (Object value : primaryKey.getKeys()) {
+      if (value == null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * group primary keys by which columns are null, so each group can be one batched sql with "col is null" for those columns
+   * @param primaryKeys
+   * @return the groups, keyed by null columns
+   */
+  private static Map<String, List<MultiKey>> groupPrimaryKeysByNullColumns(Collection<MultiKey> primaryKeys) {
+    Map<String, List<MultiKey>> result = new LinkedHashMap<String, List<MultiKey>>();
+    for (MultiKey primaryKey : primaryKeys) {
+      StringBuilder nullColumns = new StringBuilder();
+      for (Object value : primaryKey.getKeys()) {
+        nullColumns.append(value == null ? 'N' : 'V');
+      }
+      List<MultiKey> group = result.get(nullColumns.toString());
+      if (group == null) {
+        group = new ArrayList<MultiKey>();
+        result.put(nullColumns.toString(), group);
+      }
+      group.add(primaryKey);
+    }
+    return result;
   }
 
   /**
@@ -1861,9 +1925,7 @@ public enum GcTableSyncSubtype {
       for (Object bindVar : gcTableSyncRowData.getNonPrimaryKey().getKeys()) {
         bindVarRow.add(bindVar);
       }
-      for (Object bindVar : gcTableSyncRowData.getPrimaryKey().getKeys()) {
-        bindVarRow.add(bindVar);
-      }
+      bindVarRow.addAll(primaryKeyNonNullValues(gcTableSyncRowData.getPrimaryKey()));
       bindVars.add(bindVarRow);
     }
     return bindVars;
@@ -1890,64 +1952,76 @@ public enum GcTableSyncSubtype {
       
       if (GrouperClientUtils.length(primaryKeysToUpdateInput) > 0) {
         
-        // memory problems if doing too much at much
-        int batchSize = 10000;
-        
-        //List
-        List<MultiKey> primaryKeysToUpdateList = new ArrayList<MultiKey>(primaryKeysToUpdateInput);
+        GcTableSyncTableMetadata gcTableSyncTableMetadata = gcTableSyncTableBeanTo.getTableMetadata();
+        boolean isSnowflake = GcDbAccess.connectionIsSnowflake(gcTableSyncTableMetadata.getConnectionName());
 
-        int numberOfBatches = GrouperClientUtils.batchNumberOfBatches(primaryKeysToUpdateList, batchSize);
-        
-        for (int batchIndex = 0;batchIndex < numberOfBatches; batchIndex++) {
+        // keys with the same null columns share one sql with "col is null" for those columns
+        for (List<MultiKey> primaryKeysToUpdateList : groupPrimaryKeysByNullColumns(primaryKeysToUpdateInput).values()) {
 
-          List<MultiKey> primaryKeysToUpdateBatch = GrouperClientUtils.batchList(primaryKeysToUpdateList, batchSize, batchIndex);
+          MultiKey firstPrimaryKey = primaryKeysToUpdateList.get(0);
 
-          //
-          GcTableSyncTableMetadata gcTableSyncTableMetadata = gcTableSyncTableBeanTo.getTableMetadata();
-          sql = "update " 
+          // snowflake batch updates only match "col = ?" columns, so "col is null" would be dropped and update too much
+          if (isSnowflake && primaryKeyHasNull(firstPrimaryKey)) {
+            logIncrement(debugMap, queryLogLabel + "SkippedNullPrimaryKey", primaryKeysToUpdateList.size());
+            continue;
+          }
+
+          String sqlForNullColumns = "update " 
               + gcTableSyncTableMetadata.getTableName() + " set  " 
               + gcTableSyncTableMetadata.queryUpdateNonPrimaryKey()
-              +  " where " + gcTableSyncTableMetadata.queryWherePrimaryKey() ;
-      
-          GcDbAccess gcDbAccess = new GcDbAccess().connectionName(gcTableSyncTableMetadata.getConnectionName());
-      
-          List<List<Object>> bindVars = convertToListOfBindVarsUpdate(primaryKeysToUpdateBatch, allIndexByPrimaryKey);
-          
-          gcDbAccess.batchBindVars(bindVars);
-      
-          gcDbAccess.batchSize(gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncConfiguration().getBatchSize());
-          
-          int[] batchResults = gcDbAccess.sql(sql).executeBatchSql();
-          
-          int updates = GrouperClientUtils.length(primaryKeysToUpdateBatch);
-          int actualUpdates = 0;
-          int missedUpdates = 0;
-          int multiUpdateInstances = 0;
+              +  " where " + gcTableSyncTableMetadata.queryWherePrimaryKey(firstPrimaryKey) ;
 
-          if (GrouperClientUtils.length(batchResults) > 0) {
-            for (int result : batchResults) {
-              actualUpdates += Math.max(result, 0);
-              if (result == 0) {
-                missedUpdates++;
-              }
-              // why would this happen???
-              if (result>1) {
-                multiUpdateInstances++;
+          // memory problems if doing too much at much
+          int batchSize = 10000;
+          
+          int numberOfBatches = GrouperClientUtils.batchNumberOfBatches(primaryKeysToUpdateList, batchSize);
+          
+          for (int batchIndex = 0;batchIndex < numberOfBatches; batchIndex++) {
+  
+            List<MultiKey> primaryKeysToUpdateBatch = GrouperClientUtils.batchList(primaryKeysToUpdateList, batchSize, batchIndex);
+  
+            sql = sqlForNullColumns;
+        
+            GcDbAccess gcDbAccess = new GcDbAccess().connectionName(gcTableSyncTableMetadata.getConnectionName());
+        
+            List<List<Object>> bindVars = convertToListOfBindVarsUpdate(primaryKeysToUpdateBatch, allIndexByPrimaryKey);
+            
+            gcDbAccess.batchBindVars(bindVars);
+        
+            gcDbAccess.batchSize(gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncConfiguration().getBatchSize());
+            
+            int[] batchResults = gcDbAccess.sql(sql).executeBatchSql();
+            
+            int updates = GrouperClientUtils.length(primaryKeysToUpdateBatch);
+            int actualUpdates = 0;
+            int missedUpdates = 0;
+            int multiUpdateInstances = 0;
+  
+            if (GrouperClientUtils.length(batchResults) > 0) {
+              for (int result : batchResults) {
+                actualUpdates += Math.max(result, 0);
+                if (result == 0) {
+                  missedUpdates++;
+                }
+                // why would this happen???
+                if (result>1) {
+                  multiUpdateInstances++;
+                }
               }
             }
+            totalUpdates += actualUpdates;
+            logIncrement(debugMap,queryLogLabel + "Count", actualUpdates);
+            if (updates != actualUpdates) {
+              logIncrement(debugMap,queryLogLabel + "IntendedCount", updates);
+            }
+            if (missedUpdates > 0) {
+              logIncrement(debugMap,queryLogLabel + "MissedUpdates", missedUpdates);
+            }
+            if (multiUpdateInstances > 0) {
+              logIncrement(debugMap,queryLogLabel + "PrimaryKeyProblems", multiUpdateInstances);
+            }
+            gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncOutput().addUpdate(actualUpdates);
           }
-          totalUpdates += actualUpdates;
-          logIncrement(debugMap,queryLogLabel + "Count", actualUpdates);
-          if (updates != actualUpdates) {
-            logIncrement(debugMap,queryLogLabel + "IntendedCount", updates);
-          }
-          if (missedUpdates > 0) {
-            logIncrement(debugMap,queryLogLabel + "MissedUpdates", missedUpdates);
-          }
-          if (multiUpdateInstances > 0) {
-            logIncrement(debugMap,queryLogLabel + "PrimaryKeyProblems", multiUpdateInstances);
-          }
-          gcTableSyncTableBeanTo.getGcTableSync().getGcTableSyncOutput().addUpdate(actualUpdates);
         }
       }
 
@@ -2073,13 +2147,11 @@ public enum GcTableSyncSubtype {
 
       List<MultiKey> primaryKeysList = new ArrayList<MultiKey>(primaryKeys);
       
-      String queryWherePrimaryKey = gcTableSyncTableBean.getTableMetadata().queryWherePrimaryKey();
-      
       for (int batchIndex=0;batchIndex<numberOfBatches;batchIndex++) {
         List<MultiKey> primaryKeyBatch = GrouperClientUtils.batchList(primaryKeysList, batchSize, batchIndex);
         
-        Object[] bindVars = new Object[GrouperClientUtils.length(primaryKeyBatch) * numberOfPrimaryKeyColumns];
-        int bindVarIndex = 0;
+        // null key values are "col is null" and not bind variables
+        List<Object> bindVars = new ArrayList<Object>();
         
         StringBuilder sql = new StringBuilder("select " + gcTableSyncTableBean.getTableMetadata().columnListAllQuoted() 
             + " from " + gcTableSyncTableBean.getTableMetadata().getTableName() 
@@ -2090,18 +2162,20 @@ public enum GcTableSyncSubtype {
           if (primaryKeyIndex > 0) {
             sql.append(" or ");
           }
+          MultiKey primaryKey = primaryKeyBatch.get(primaryKeyIndex);
           sql.append(" ( ");
-          sql.append(queryWherePrimaryKey);
+          sql.append(gcTableSyncTableBean.getTableMetadata().queryWherePrimaryKey(primaryKey));
           sql.append(" ) ");
 
           // assign bind vars
-          MultiKey primaryKey = primaryKeyBatch.get(primaryKeyIndex);
           int keyIndex = 0;
           for (Object primaryKeyValue : primaryKey.getKeys()) {
 
-            GcTableSyncColumnMetadata keyColumnMetadata = gcTableSyncTableBean.getTableMetadata().getPrimaryKey().get(keyIndex);
-            
-            bindVars[bindVarIndex++] = keyColumnMetadata.getColumnType().convertToType(primaryKeyValue);
+            if (primaryKeyValue != null) {
+              GcTableSyncColumnMetadata keyColumnMetadata = gcTableSyncTableBean.getTableMetadata().getPrimaryKey().get(keyIndex);
+              
+              bindVars.add(keyColumnMetadata.getColumnType().convertToType(primaryKeyValue));
+            }
             
             keyIndex++;
           }
@@ -2110,7 +2184,7 @@ public enum GcTableSyncSubtype {
         }
 
         GcTableSyncTableData gcTableSyncTableData = runQuery(debugMap, gcTableSyncTableBean, 
-            sql.toString(), gcTableSyncTableBean.getTableMetadata().columnListAll(), "selectAllColumns", bindVars, isFrom );
+            sql.toString(), gcTableSyncTableBean.getTableMetadata().columnListAll(), "selectAllColumns", bindVars.toArray(), isFrom );
         for (GcTableSyncRowData gcTableSyncRowData : gcTableSyncTableData.getRows()) {
           results.put(gcTableSyncRowData.getPrimaryKey(), gcTableSyncRowData);
         }

@@ -87,22 +87,35 @@ public class GcTableSyncTableMetadata {
    * @param sql
    */
   public String queryWherePrimaryKey() {
+    return queryWherePrimaryKey(null);
+  }
+
+  /**
+   * append the primary key where clause.  "col = ?" never matches a null, so null values in the primary key
+   * are "col is null" and are not bind variables (see GcTableSyncSubtype.primaryKeyNonNullValues())
+   * @param primaryKey values in primary key column order, or null for "col = ?" on every column
+   * @return the where clause
+   */
+  public String queryWherePrimaryKey(MultiKey primaryKey) {
 
     if (GrouperClientUtils.length(this.getPrimaryKey()) == 0) {
       throw new RuntimeException("No primary key for '" + this.tableName + "'!");
     }
-    boolean first = true;
+    if (primaryKey != null && primaryKey.size() != this.getPrimaryKey().size()) {
+      throw new RuntimeException("Expecting " + this.getPrimaryKey().size() + " primary key values for '" + this.tableName + "' but was " + primaryKey.size());
+    }
     StringBuilder result = new StringBuilder();
     
-    for (GcTableSyncColumnMetadata gcTableSyncColumnMetadata : this.getPrimaryKey()) {
+    for (int i=0; i<this.getPrimaryKey().size(); i++) {
       
-      if (!first) {
+      GcTableSyncColumnMetadata gcTableSyncColumnMetadata = this.getPrimaryKey().get(i);
+      
+      if (i > 0) {
         result.append(" and ");
       }
       
-      result.append(" ").append(quoteForColumnsInSql()).append(gcTableSyncColumnMetadata.getColumnName()).append(quoteForColumnsInSql()).append(" = ? ");
-      
-      first = false;
+      result.append(" ").append(quoteForColumnsInSql()).append(gcTableSyncColumnMetadata.getColumnName()).append(quoteForColumnsInSql());
+      result.append(primaryKey != null && primaryKey.getKey(i) == null ? " is null " : " = ? ");
     }
     
     return result.toString();

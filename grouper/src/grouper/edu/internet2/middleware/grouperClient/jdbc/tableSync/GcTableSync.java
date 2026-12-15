@@ -578,6 +578,17 @@ public class GcTableSync {
         debugMap.put("errorMultipleSourceRecordsMatchSameKey", "You can allow this in config or change the number of keys or adjust the source data");
       }
       
+      int nullSourcePrimaryKeyCount = GrouperClientUtils.intValue(debugMap.get("nullSourcePrimaryKeyCount"), 0);
+      if (nullSourcePrimaryKeyCount > 0) {
+        String warning = nullSourcePrimaryKeyCount + " source rows have a null value in a primary key column, "
+            + "rows with the same null key are the same row to the sync (see duplicateSourceKeyCount), fix the source data or the primary key columns";
+        debugMap.put("warningNullSourcePrimaryKey", warning);
+        LOG.warn("Table sync '" + this.gcTableSyncConfiguration.getConfigKey() + "': " + warning);
+        if (gcGrouperSyncLog.getStatus() == GcGrouperSyncLogState.SUCCESS) {
+          gcGrouperSyncLog.setStatus(GcGrouperSyncLogState.WARNING);
+        }
+      }
+      
     } catch (RuntimeException re) {
       if (gcGrouperSyncLog.getStatus() == null || !gcGrouperSyncLog.getStatus().isError()) {
         gcGrouperSyncLog.setStatus(GcGrouperSyncLogState.ERROR);

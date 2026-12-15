@@ -3104,7 +3104,7 @@ public class GcDbAccess {
   /**
    * see if this connection is to snowflake
    */
-  private static boolean connectionIsSnowflake(String connectionName) {
+  public static boolean connectionIsSnowflake(String connectionName) {
 
     if (connectionNameToIsSnowflake.containsKey(connectionName)) {
       return connectionNameToIsSnowflake.get(connectionName);

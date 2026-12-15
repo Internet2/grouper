@@ -253,6 +253,15 @@ public class GcTableSyncTableData {
       
       MultiKey rowPrimaryKey = row.getPrimaryKey();
       
+      if (isFrom) {
+        for (Object primaryKeyValue : rowPrimaryKey.getKeys()) {
+          if (primaryKeyValue == null) {
+            GrouperClientUtils.mapAddValue(this.gcTableSyncTableBean.getGcTableSync().getDebugMap(), "nullSourcePrimaryKeyCount", 1);
+            break;
+          }
+        }
+      }
+      
       if (this.indexByPrimaryKey.containsKey(rowPrimaryKey) && isFrom) {
         GrouperClientUtils.mapAddValue(this.gcTableSyncTableBean.getGcTableSync().getDebugMap(), "duplicateSourceKeyCount", 1);
       }

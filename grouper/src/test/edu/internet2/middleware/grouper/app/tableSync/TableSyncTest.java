@@ -66,7 +66,7 @@ public class TableSyncTest extends GrouperTest {
     
     
 //    TestRunner.run(new TableSyncTest("testTableSyncMetadata"));
-    TestRunner.run(new TableSyncTest("testPersonSyncFullMinRecords"));
+    TestRunner.run(new TableSyncTest("testPersonSyncFullNullPrimaryKey"));
     
 //    BigDecimal a = new BigDecimal(1);
 //    BigDecimal b = new BigDecimal(1.000);
@@ -1154,6 +1154,93 @@ public class TableSyncTest extends GrouperTest {
     assertEquals(0, out.getInsert());
     assertEquals(0, out.getUpdate());
     assertEquals(0, out.getDelete());
+  }
+
+  /**
+   * GRP-7679: target rows with a null primary key value must be deleted by a full sync (e.g. a column was added
+   * and made part of the primary key, so existing target rows are null there).  "col = ?" never matches a null,
+   * and the null key rows are the same key in memory, so all of them need to be deleted
+   */
+  public void testPersonSyncFullNullPrimaryKey() {
+
+    GrouperClientConfig.retrieveConfig().propertiesOverrideMap().put("grouperClient.syncTable.personSourceTest.databaseFrom", "grouper");
+    GrouperClientConfig.retrieveConfig().propertiesOverrideMap().put("grouperClient.syncTable.personSourceTest.tableFrom", "testgrouper_sync_subject_from");
+    GrouperClientConfig.retrieveConfig().propertiesOverrideMap().put("grouperClient.syncTable.personSourceTest.databaseTo", "grouper");
+    GrouperClientConfig.retrieveConfig().propertiesOverrideMap().put("grouperClient.syncTable.personSourceTest.tableTo", "testgrouper_sync_subject_to");
+    GrouperClientConfig.retrieveConfig().propertiesOverrideMap().put("grouperClient.syncTable.personSourceTest.columns", "*");
+    GrouperClientConfig.retrieveConfig().propertiesOverrideMap().put("grouperClient.syncTable.personSourceTest.primaryKeyColumns", "net_id, the_group");
+
+    String insertSql = "insert into testgrouper_sync_subject_from (person_id, hibernate_version_number, net_id, some_int, the_group) values (?, 0, ?, ?, ?)";
+
+    List<List<Object>> fromRows = new ArrayList<List<Object>>();
+    for (int i = 1; i <= 3; i++) {
+      fromRows.add(GrouperUtil.toListObject(i, "netId_" + i, i, "grp"));
+    }
+    new GcDbAccess().sql(insertSql).batchBindVars(fromRows).executeBatchSql();
+
+    // stale target rows from before the_group was in the key, three of them have the same key (stale, null)
+    List<List<Object>> toRows = new ArrayList<List<Object>>();
+    toRows.add(GrouperUtil.toListObject(101, "stale", 101, null));
+    toRows.add(GrouperUtil.toListObject(102, "stale", 102, null));
+    toRows.add(GrouperUtil.toListObject(103, "stale", 103, null));
+    toRows.add(GrouperUtil.toListObject(104, "netId_1", 104, null));
+    new GcDbAccess().sql(insertSql.replace("testgrouper_sync_subject_from", "testgrouper_sync_subject_to")).batchBindVars(toRows).executeBatchSql();
+
+    GcTableSync gcTableSync = new GcTableSync();
+    GcTableSyncOutput out = gcTableSync.sync("personSourceTest", GcTableSyncSubtype.fullSyncFull);
+
+    assertEquals(out.getMessage(), 3, out.getInsert());
+    assertEquals(out.getMessage(), 0, out.getUpdate());
+    assertEquals(out.getMessage(), 4, out.getDelete());
+
+    int countTo = new GcDbAccess().sql("select count(*) from testgrouper_sync_subject_to").select(int.class);
+    assertEquals(3, countTo);
+    int countNullTo = new GcDbAccess().sql("select count(*) from testgrouper_sync_subject_to where the_group is null").select(int.class);
+    assertEquals(0, countNullTo);
+    assertFalse(gcTableSync.getDebugMap().containsKey("warningNullSourcePrimaryKey"));
+
+    // a source row with a null key value is inserted, and there is a warning
+    new GcDbAccess().sql(insertSql).addBindVar(4).addBindVar("netId_4").addBindVar(4).addBindVar(null).executeSql();
+
+    gcTableSync = new GcTableSync();
+    out = gcTableSync.sync("personSourceTest", GcTableSyncSubtype.fullSyncFull);
+
+    assertEquals(out.getMessage(), 1, out.getInsert());
+    assertEquals(out.getMessage(), 0, out.getUpdate());
+    assertEquals(out.getMessage(), 0, out.getDelete());
+    assertTrue(out.getMessage(), gcTableSync.getDebugMap().containsKey("warningNullSourcePrimaryKey"));
+
+    // the null key row matches, nothing to do
+    gcTableSync = new GcTableSync();
+    out = gcTableSync.sync("personSourceTest", GcTableSyncSubtype.fullSyncFull);
+
+    assertEquals(out.getMessage(), 0, out.getInsert());
+    assertEquals(out.getMessage(), 0, out.getUpdate());
+    assertEquals(out.getMessage(), 0, out.getDelete());
+
+    // the null key row can be updated
+    new GcDbAccess().sql("update testgrouper_sync_subject_from set some_int = 44 where net_id = 'netId_4'").executeSql();
+
+    gcTableSync = new GcTableSync();
+    out = gcTableSync.sync("personSourceTest", GcTableSyncSubtype.fullSyncFull);
+
+    assertEquals(out.getMessage(), 0, out.getInsert());
+    assertEquals(out.getMessage(), 1, out.getUpdate());
+    assertEquals(out.getMessage(), 0, out.getDelete());
+    int someInt = new GcDbAccess().sql("select some_int from testgrouper_sync_subject_to where net_id = 'netId_4' and the_group is null").select(int.class);
+    assertEquals(44, someInt);
+
+    // the null key row is deleted when it leaves the source
+    new GcDbAccess().sql("delete from testgrouper_sync_subject_from where net_id = 'netId_4'").executeSql();
+
+    gcTableSync = new GcTableSync();
+    out = gcTableSync.sync("personSourceTest", GcTableSyncSubtype.fullSyncFull);
+
+    assertEquals(out.getMessage(), 0, out.getInsert());
+    assertEquals(out.getMessage(), 0, out.getUpdate());
+    assertEquals(out.getMessage(), 1, out.getDelete());
+    countTo = new GcDbAccess().sql("select count(*) from testgrouper_sync_subject_to").select(int.class);
+    assertEquals(3, countTo);
   }
 
   /**
