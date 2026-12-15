@@ -1,6 +1,10 @@
 package edu.internet2.middleware.grouper.abac;
 
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
@@ -17,6 +21,7 @@ import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperDbConfig;
 import edu.internet2.middleware.grouper.cfg.text.GrouperTextContainer;
 import edu.internet2.middleware.grouper.dataField.GrouperDataEngine;
+import edu.internet2.middleware.grouper.dataField.GrouperDataProviderFullSyncJob;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 import edu.internet2.middleware.subject.Subject;
@@ -760,6 +765,148 @@ public class GrouperAbacScriptTest extends GrouperTest {
     assertTrue(members.contains(member2));
     assertTrue(members.contains(member3));
 
+  }
+
+  /**
+   * "field == null" and "field != null" inside hasRow, for every field data type (integer, string,
+   * boolean, timestamp). The data provider never stores a null: a null source value means the row
+   * simply has no grouper_data_row_field_assign entry for that field. So "== null" must mean
+   * "the row has no value for the field" and "!= null" must mean "the row has a value".
+   * Previously "== null" generated "exists ... is null", which could never match anyone.
+   *
+   * Affiliation rows used (see GrouperAbacTestHelper), with the overrides made in this test:
+   * <pre>
+   * subject  code   active  org   deptNumber  deptDate
+   * s0       staff  T       engl  135         set
+   * s0       alum   T       math  246         set
+   * s1       stu    F       comp  null        null
+   * s1       contr  T       phys  468         set
+   * s2       staff  null    span  579         set
+   * s3       fac    T       engl  135         set
+   * s3       emer   T       null  246         set
+   * </pre>
+   */
+  public void testRowAttributeNullCheckAllDataTypes() {
+    GrouperAbacTestHelper.setupDataFields();
+
+    // add a timestamp row column (affiliationDeptDate, set only where dept_number_primary is set) and make
+    // test.subject.2's only row have a null boolean (active), so every data type has a missing value.
+    // The test table's active column is not null, so null it out in the provider query instead.
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationDeptDate.fieldAliases").value("affiliationDeptDate").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationDeptDate.fieldDataType").value("timestamp").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationDeptDate.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationDeptDate.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationDeptDate.descriptionHtml").value("<b>dept date</b>").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.affiliation.rowNumberOfDataFields").value("7").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.affiliation.rowDataField.6.colDataFieldConfigId").value("affiliationDeptDate").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQuerySqlQuery")
+      .value("select subject_id, affiliation_code, case when subject_id = 'test.subject.2' then null else active end as active, "
+          + "org, dept_number, affiliation_code_primary, dept_number_primary, "
+          // timestamp column: a fixed date string (GrouperUtil.TIMESTAMP_FORMAT) when dept_number_primary is set,
+          // else null. A string converts on every database; a BIGINT may come back from JDBC as a type
+          // the timestamp field type does not accept
+          + "case when dept_number_primary is null then null else '2026/01/15 00:00:00.000' end as dept_date "
+          + "from testgrouper_field_row_affil").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryNumberOfDataFields").value("7").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.6.providerDataFieldConfigId").value("affiliationDeptDate").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.6.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.6.providerDataFieldAttribute").value("dept_date").store();
+
+    // reload the data with the new column and the null boolean
+    GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProvider1");
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    // script -> expected subject ids (sorted), all evaluated in one full sync
+    Map<String, String> groupExtensionToScript = new LinkedHashMap<String, String>();
+    Map<String, Set<String>> groupExtensionToExpected = new LinkedHashMap<String, Set<String>>();
+
+    // integer
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "intEqNull",
+        "affiliationDeptNumber == null", "test.subject.1");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "intNotNull",
+        "affiliationDeptNumber != null", "test.subject.0", "test.subject.1", "test.subject.2", "test.subject.3");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "intNotNotNull",
+        "!(affiliationDeptNumber != null)", "test.subject.1");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "intNotEqNull",
+        "!(affiliationDeptNumber == null)", "test.subject.0", "test.subject.1", "test.subject.2", "test.subject.3");
+    // the null and the value must be on the SAME row: contr has a dept number, stu does not
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "intEqNullSameRow",
+        "affiliationCode == 'contr' && affiliationDeptNumber == null");
+    // the common "in range or not set" pattern
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "intOrNull",
+        "affiliationDeptNumber > 400 || affiliationDeptNumber == null", "test.subject.1", "test.subject.2");
+
+    // string
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "strEqNull",
+        "affiliationOrg == null", "test.subject.3");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "strNotNull",
+        "affiliationOrg != null", "test.subject.0", "test.subject.1", "test.subject.2", "test.subject.3");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "strNotNullSameRow",
+        "affiliationCode == 'emer' && affiliationOrg != null");
+
+    // boolean
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "boolEqNull",
+        "affiliationActive == null", "test.subject.2");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "boolNotNullSameRow",
+        "affiliationCode == 'staff' && affiliationActive != null", "test.subject.0");
+
+    // timestamp
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "tsEqNull",
+        "affiliationDeptDate == null", "test.subject.1");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "tsNotNull",
+        "affiliationDeptDate != null", "test.subject.0", "test.subject.1", "test.subject.2", "test.subject.3");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "tsNotNullSameRow",
+        "affiliationCode == 'stu' && affiliationDeptDate != null");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "tsOrNull",
+        "affiliationCode == 'staff' || affiliationDeptDate == null", "test.subject.0", "test.subject.1", "test.subject.2");
+
+    AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
+    AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
+
+    Map<String, Group> groupExtensionToGroup = new LinkedHashMap<String, Group>();
+    for (String groupExtension : groupExtensionToScript.keySet()) {
+      Group group = new GroupSave().assignName("test:" + groupExtension).assignCreateParentStemsIfNotExist(true).save();
+      AttributeAssign attributeAssign = new AttributeAssignSave(grouperSession).assignOwnerGroup(group)
+          .assignAttributeDefName(attributeDefNameMarker).save();
+      attributeAssign.getAttributeValueDelegate().assignValueString(attributeDefNameScript.getName(),
+          "entity.hasRow('affiliation', \"" + groupExtensionToScript.get(groupExtension) + "\")");
+      groupExtensionToGroup.put(groupExtension, group);
+    }
+
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+    GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
+
+    // compare every group, collect all mismatches so one run shows every failing case
+    StringBuilder failures = new StringBuilder();
+    for (String groupExtension : groupExtensionToGroup.keySet()) {
+      Set<String> actual = new TreeSet<String>();
+      for (Member member : groupExtensionToGroup.get(groupExtension).getMembers()) {
+        actual.add(member.getSubjectId());
+      }
+      Set<String> expected = groupExtensionToExpected.get(groupExtension);
+      if (!expected.equals(actual)) {
+        failures.append(groupExtension).append(" [").append(groupExtensionToScript.get(groupExtension))
+          .append("] expected ").append(expected).append(" but was ").append(actual).append("\n");
+      }
+    }
+    assertTrue("null check mismatches:\n" + failures, failures.length() == 0);
+  }
+
+  /**
+   * register one hasRow null-check case for testRowAttributeNullCheckAllDataTypes
+   * @param groupExtensionToScript
+   * @param groupExtensionToExpected
+   * @param groupExtension
+   * @param rowScript inner hasRow predicate
+   * @param expectedSubjectIds subject ids expected in the group
+   */
+  private static void addNullCheckCase(Map<String, String> groupExtensionToScript, Map<String, Set<String>> groupExtensionToExpected,
+      String groupExtension, String rowScript, String... expectedSubjectIds) {
+    groupExtensionToScript.put(groupExtension, rowScript);
+    groupExtensionToExpected.put(groupExtension, new TreeSet<String>(Arrays.asList(expectedSubjectIds)));
   }
 
   public void testRowAttributeEqualNegativeNumber() {

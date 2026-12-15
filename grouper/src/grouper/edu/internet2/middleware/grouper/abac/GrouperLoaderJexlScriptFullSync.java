@@ -2423,12 +2423,18 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
       }
       
       ASTIdentifier leftPart = (ASTIdentifier)jexlNode.jjtGetChild(0);
-      
-      grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa where data_row_assign_internal_id = gdra.internal_id "
-          + "and gdrfa.data_field_internal_id = ? and gdrfa.$$ATTRIBUTE_COL_" + (grouperJexlScriptPart.getArguments().size()+1) + "$$ is null) ");
+
+      // "field == null" means the row has NO value for the field. The data provider never stores
+      // a null: a null source value is simply not assigned (no grouper_data_row_field_assign entry).
+      // So this must be "not exists a non-null value" (the inverse of "field != null", which is
+      // "exists ... is not null"), not "exists ... is null", which can never match.
+      // Keep the $$ATTRIBUTE_COL$$ placeholder so the column is resolved per data type
+      // (value_integer for int/bool/timestamp, value_dictionary_internal_id for string).
+      grouperJexlScriptPart.getWhereClause().append("not exists (select 1 from grouper_data_row_field_assign gdrfa where data_row_assign_internal_id = gdra.internal_id "
+          + "and gdrfa.data_field_internal_id = ? and gdrfa.$$ATTRIBUTE_COL_" + (grouperJexlScriptPart.getArguments().size()+1) + "$$ is not null) ");
       grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", leftPart.getName()));
       grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", Void.TYPE));
-      
+
       grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasRowAttributeValue1"))
         .append(" '").append(GrouperUtil.xmlEscape(leftPart.getName())).append("' ").append(GrouperTextContainer.textOrNull("jexlAnalysisHasRowAttributeValue2"))
         .append(" null");
@@ -2574,22 +2580,8 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
         .append(" '").append(GrouperUtil.xmlEscape(leftPart.getName())).append("' ").append(GrouperTextContainer.textOrNull("jexlAnalysisHasRowWithoutAttributeValue2")).append(" '")
         .append(GrouperUtil.xmlEscape(rightPartDisplay)).append("'");
 
-    } else if ((jexlNode instanceof ASTEQNode) && 2==jexlNode.jjtGetNumChildren() && jexlNode.jjtGetChild(1) instanceof ASTNullLiteral) {
-      if (!(jexlNode.jjtGetChild(0) instanceof ASTIdentifier)) {
-        throw new RuntimeException("Not expecting node type: " + jexlNode.jjtGetChild(0).getClass().getName() 
-            + ", children: " + jexlNode.jjtGetChild(0).jjtGetNumChildren());
-      }
-      
-      ASTIdentifier leftPart = (ASTIdentifier)jexlNode.jjtGetChild(0);
-      
-      grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa where data_row_assign_internal_id = gdra.internal_id "
-          + "and gdrfa.data_field_internal_id = ? and gdrfa.$$ATTRIBUTE_COL_" + (grouperJexlScriptPart.getArguments().size()+1) + "$$ is null) ");
-      grouperJexlScriptPart.getArguments().add(new MultiKey("attribute", leftPart.getName()));
-      grouperJexlScriptPart.getArguments().add(new MultiKey("attributeValue", Void.TYPE));
-      
-      grouperJexlScriptPart.getDisplayDescription().append(GrouperTextContainer.textOrNull("jexlAnalysisHasRowAttributeValue1"))
-        .append(" '").append(GrouperUtil.xmlEscape(leftPart.getName())).append("' ").append(GrouperTextContainer.textOrNull("jexlAnalysisHasRowAttributeValue2"))
-        .append(" null");
+    // note: "field == null" is handled by the ASTEQNode + ASTNullLiteral branch above (before the
+    // general comparison branch); a second copy here was unreachable and has been removed
 
     } else if ((jexlNode instanceof ASTERNode || jexlNode instanceof ASTNRNode) && 2==jexlNode.jjtGetNumChildren()) {
       // =~ is "in list" (ASTERNode); !~ is "not in list" (ASTNRNode). The two are identical
