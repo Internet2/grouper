@@ -90,6 +90,9 @@
                                 <c:if test="${guiDaemonJob.showMoreActionsRunNow}" >
                                   <li><button type="button" class="grouper-menuitem" onclick="ajax('../app/UiV2Admin.daemonJobsSubmit?action=runNow&jobName=${grouper:escapeUrl(guiDaemonJob.jobName)}', {formIds: 'daemonJobsFilterFormId', formIdsOptional: 'daemonJobsPagingFormId,daemonJobsPagingFormPageNumberId'}); return false;" >${textContainer.text['adminDaemonJobsMoreActionsRunNow'] }</button></li>
                                 </c:if>
+                                <c:if test="${guiDaemonJob.showMoreActionsStop}" >
+                                  <li><button type="button" class="grouper-menuitem" onclick="if (confirm('${textContainer.textEscapeSingleDouble['adminDaemonJobsConfirmStop']}')) { ajax('../app/UiV2Admin.daemonJobsSubmit?action=stop&jobName=${grouper:escapeUrl(guiDaemonJob.jobName)}&loaderLogId=${grouper:escapeUrl(guiDaemonJob.runningLoaderLogId)}', {formIds: 'daemonJobsFilterFormId', formIdsOptional: 'daemonJobsPagingFormId,daemonJobsPagingFormPageNumberId'}); } return false;" >${textContainer.text['adminDaemonJobsMoreActionsStop'] }</button></li>
+                                </c:if>
                                 <li><a href="?operation=UiV2Admin.viewLogs&jobName=${grouper:escapeUrl(guiDaemonJob.jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.viewLogs&jobName=${grouper:escapeUrl(guiDaemonJob.jobName)}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsLogs'] }</a></li>
                                 <li><a href="?operation=UiV2Admin.viewPerformanceChart&jobName=${grouper:escapeUrl(guiDaemonJob.jobName)}" onclick="return handleGuiV2LinkClick(event, 'operation=UiV2Admin.viewPerformanceChart&jobName=${grouper:escapeUrl(guiDaemonJob.jobName)}'); return false;">${textContainer.text['adminDaemonJobsMoreActionsPerformance'] }</a></li>
                                 <br />
