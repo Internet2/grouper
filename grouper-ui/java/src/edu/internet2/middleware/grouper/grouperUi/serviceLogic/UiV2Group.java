@@ -6920,17 +6920,22 @@ public class UiV2Group {
             }
           }
           
+          // all counts and lists in the summary are enabled memberships only: a disabled membership
+          // (e.g. its end date passed) does not make the subject a member
+
           // get not-group members count
           // count distinct members, not memberships: a subject with multiple paths has one row per path
           int directNotGroupMembersCount = new MembershipFinder().addField(Group.getDefaultList())
               .addGroup(group)
               .assignSources(new HashSet<Source>(sources))
+              .assignEnabled(true)
               .findCountForMember();
           groupSummaryContainer.setNotGroupMembersCount(directNotGroupMembersCount); // members that are non-groups
            
            //get total members count (direct + indirect and subjects + groups)
            int totalMembersCount = new MembershipFinder().addField(Group.getDefaultList())
               .addGroup(group)
+              .assignEnabled(true)
               .findCountForMember();
            groupSummaryContainer.setTotalMembersCount(totalMembersCount);
            
@@ -6942,6 +6947,7 @@ public class UiV2Group {
            new MembershipFinder().addField(Group.getDefaultList())
               .addGroup(group).assignQueryOptionsForMember(queryOptions)
               .assignMembershipType(MembershipType.IMMEDIATE)
+              .assignEnabled(true)
               .findMembershipResult();
           
           int directMembersCount = queryOptions.getCount().intValue();
@@ -6956,6 +6962,7 @@ public class UiV2Group {
           .addGroup(group).assignQueryOptionsForMember(queryOptions)
           .addSourceId("g:gsa")
           .assignMembershipType(MembershipType.IMMEDIATE)
+          .assignEnabled(true)
           .findMembershipResult();
           
           int directGroupMembersCount = queryOptions.getCount().intValue();
@@ -6971,6 +6978,7 @@ public class UiV2Group {
             .addGroup(group)
             .addSourceId("g:gsa")
             .assignMembershipType(MembershipType.IMMEDIATE)
+            .assignEnabled(true)
             .findMembershipResult();
 
             Set<Member> directGroupMembers = membershipResult.members();
@@ -6999,6 +7007,7 @@ public class UiV2Group {
             .addField(Group.getDefaultList())
             .addMemberId(member.getId())
             .assignQueryOptionsForMember(queryOptions)
+            .assignEnabled(true)
             .findMembershipResult();
             
             int countWhereTheGroupIsMember = queryOptions.getCount().intValue();
@@ -7010,6 +7019,7 @@ public class UiV2Group {
               MembershipResult membershipResult = new MembershipFinder()
               .addField(Group.getDefaultList())
               .addMemberId(member.getId())
+              .assignEnabled(true)
               .findMembershipResult();
               
               Set<Group> groupsWhereTheCurrentGroupIsMemberOf = membershipResult.groups();

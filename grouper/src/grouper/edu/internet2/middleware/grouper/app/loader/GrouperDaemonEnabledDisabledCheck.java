@@ -15,6 +15,7 @@
  */
 package edu.internet2.middleware.grouper.app.loader;
 
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,15 +30,18 @@ import edu.internet2.middleware.grouper.attr.assign.AttributeAssign;
 import edu.internet2.middleware.grouper.audit.AuditEntry;
 import edu.internet2.middleware.grouper.audit.AuditTypeBuiltin;
 import edu.internet2.middleware.grouper.audit.AuditTypeIdentifier;
+import edu.internet2.middleware.grouper.audit.GrouperEngineBuiltin;
 import edu.internet2.middleware.grouper.externalSubjects.ExternalSubject;
 import edu.internet2.middleware.grouper.group.GroupSet;
 import edu.internet2.middleware.grouper.hibernate.AuditControl;
+import edu.internet2.middleware.grouper.hibernate.GrouperContext;
 import edu.internet2.middleware.grouper.hibernate.GrouperTransactionType;
 import edu.internet2.middleware.grouper.hibernate.HibernateHandler;
 import edu.internet2.middleware.grouper.hibernate.HibernateHandlerBean;
 import edu.internet2.middleware.grouper.hibernate.HibernateSession;
 import edu.internet2.middleware.grouper.hooks.logic.HookVeto;
 import edu.internet2.middleware.grouper.internal.dao.GrouperDAOException;
+import edu.internet2.middleware.grouper.membership.MembershipDateAudit;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.privs.AccessPrivilege;
 import edu.internet2.middleware.grouper.privs.AttributeDefPrivilege;
@@ -92,6 +96,24 @@ public class GrouperDaemonEnabledDisabledCheck extends OtherJobBase {
    * @return number of updates
    */
   public synchronized static int fixEnabledDisabled(List<String> circularMembershipWarnings) {
+    // label the audit entries written here with this daemon, not "Loader job".  The daemon JVM sets a
+    // LOADER default context at startup that the job threads inherit, so swap it for this run and put
+    // the previous one back after (job threads are reused)
+    GrouperContext previousDefaultContext = GrouperContext.internal_retrieveDefaultContext();
+    GrouperContext.createNewDefaultContext(GrouperEngineBuiltin.ENABLED_DISABLED, false, true);
+    try {
+      return fixEnabledDisabledHelper(circularMembershipWarnings);
+    } finally {
+      GrouperContext.internal_assignDefaultContext(previousDefaultContext);
+    }
+  }
+
+  /**
+   * @param circularMembershipWarnings if not null, a warning is added for each membership that was not enabled
+   * since it would create a circular membership
+   * @return number of updates
+   */
+  private static int fixEnabledDisabledHelper(List<String> circularMembershipWarnings) {
     int records = 0;
     
     if (System.currentTimeMillis() > lastQuery) {
@@ -364,8 +386,35 @@ public class GrouperDaemonEnabledDisabledCheck extends OtherJobBase {
     }
   }
 
+  /**
+   * start of the audit description: what the daemon did and why, e.g.
+   * "Disabled membership by the enabled/disabled daemon, end date reached"
+   * @param isEnabled true if the daemon enabled the membership, false if it disabled it
+   * @param what e.g. "membership" or "privilege"
+   * @param enabledTime enabled (start) time of the membership, or null
+   * @param disabledTime disabled (end) time of the membership, or null
+   * @return the description start
+   */
+  static String daemonAuditDescriptionPrefix(boolean isEnabled, String what, Timestamp enabledTime, Timestamp disabledTime) {
+    long now = System.currentTimeMillis();
+    String reason = "based on its start and end dates";
+    if (isEnabled) {
+      if (enabledTime != null && enabledTime.getTime() <= now) {
+        reason = "start date reached";
+      }
+    } else if (disabledTime != null && disabledTime.getTime() <= now) {
+      reason = "end date reached";
+    } else if (enabledTime != null && enabledTime.getTime() > now) {
+      reason = "start date is in the future";
+    }
+    return (isEnabled ? "Enabled " : "Disabled ") + what + " by the enabled/disabled daemon, " + reason;
+  }
+
   private static void updateMembershipWithAuditing(Membership membership) {
     final boolean isEnabled = membership.isEnabled();
+    final Timestamp enabledTime = membership.getEnabledTimeDb() == null ? null : new Timestamp(membership.getEnabledTimeDb());
+    final Timestamp disabledTime = membership.getDisabledTimeDb() == null ? null : new Timestamp(membership.getDisabledTimeDb());
+    final String timesDescription = MembershipDateAudit.timesDescription(enabledTime, disabledTime);
     
     HibernateSession.callbackHibernateSession(GrouperTransactionType.READ_WRITE_OR_USE_EXISTING, 
         AuditControl.WILL_AUDIT, new HibernateHandler() {
@@ -380,9 +429,11 @@ public class GrouperDaemonEnabledDisabledCheck extends OtherJobBase {
                   "fieldName", membership.getField().getName(), "memberId",  membership.getMemberUuid(),
                   "membershipType", membership.getType(), 
                   "groupId", membership.getOwnerGroupId(), "groupName", membership.getOwnerGroup().getName());
-          auditEntry.setDescription("Updated membership: group: " + membership.getGroupName()
+          MembershipDateAudit.assignTimes(auditEntry, enabledTime, disabledTime);
+          auditEntry.setDescription(daemonAuditDescriptionPrefix(isEnabled, "membership", enabledTime, disabledTime)
+              + ": group: " + membership.getGroupName()
               + ", subject: " + membership.getMember().getSubjectSourceId() + "." + membership.getMemberSubjectId() + ", field: "
-              + membership.getField().getName() + ", enabled: " + isEnabled);
+              + membership.getField().getName() + timesDescription);
           auditEntry.saveOrUpdate(true);
 
         } else if (membership.getField().isGroupAccessField()) {
@@ -393,9 +444,10 @@ public class GrouperDaemonEnabledDisabledCheck extends OtherJobBase {
                   "privilegeName", AccessPrivilege.listToPriv(membership.getField().getName()).getName(), "memberId",  membership.getMemberUuid(),
                   "groupId", membership.getOwnerGroupId(), "groupName", membership.getOwnerGroup().getName());
           
-          auditEntry.setDescription("Updated privilege: group: " + membership.getGroupName()
+          auditEntry.setDescription(daemonAuditDescriptionPrefix(isEnabled, "privilege", enabledTime, disabledTime)
+              + ": group: " + membership.getGroupName()
               + ", subject: " +  membership.getMember().getSubjectSourceId() + "." + membership.getMemberSubjectId() + ", privilege: "
-              + AccessPrivilege.listToPriv(membership.getField().getName()).getName() + ", enabled: " + isEnabled);
+              + AccessPrivilege.listToPriv(membership.getField().getName()).getName() + timesDescription);
 
           auditEntry.saveOrUpdate(true);
 
@@ -407,9 +459,10 @@ public class GrouperDaemonEnabledDisabledCheck extends OtherJobBase {
                   "privilegeName", NamingPrivilege.listToPriv(membership.getField().getName()).getName(), "memberId",  membership.getMemberUuid(),
                   "stemId", membership.getOwnerStemId(), "stemName", membership.getOwnerStem().getName());
           
-          auditEntry.setDescription("Updated privilege: stem: " + membership.getOwnerStem().getName()
+          auditEntry.setDescription(daemonAuditDescriptionPrefix(isEnabled, "privilege", enabledTime, disabledTime)
+              + ": stem: " + membership.getOwnerStem().getName()
               + ", subject: " +  membership.getMember().getSubjectSourceId() + "." + membership.getMemberSubjectId() + ", privilege: "
-              + NamingPrivilege.listToPriv(membership.getField().getName()).getName() + ", enabled: " + isEnabled);
+              + NamingPrivilege.listToPriv(membership.getField().getName()).getName() + timesDescription);
 
           auditEntry.saveOrUpdate(true);
         } else if (membership.getField().isAttributeDefListField()) {
@@ -420,9 +473,10 @@ public class GrouperDaemonEnabledDisabledCheck extends OtherJobBase {
                   "privilegeName", AttributeDefPrivilege.listToPriv(membership.getField().getName()).getName(), "memberId",  membership.getMemberUuid(),
                   "attributeDefId", membership.getOwnerAttrDefId(), "attributeDefName", membership.getOwnerAttributeDef().getName());
           
-          auditEntry.setDescription("Updated privilege: attributeDef: " + membership.getOwnerAttributeDef().getName()
+          auditEntry.setDescription(daemonAuditDescriptionPrefix(isEnabled, "privilege", enabledTime, disabledTime)
+              + ": attributeDef: " + membership.getOwnerAttributeDef().getName()
               + ", subject: " +  membership.getMember().getSubjectSourceId() + "." + membership.getMemberSubjectId() + ", privilege: "
-              + AttributeDefPrivilege.listToPriv(membership.getField().getName()).getName() + ", enabled: " + isEnabled);
+              + AttributeDefPrivilege.listToPriv(membership.getField().getName()).getName() + timesDescription);
 
           auditEntry.saveOrUpdate(true);
         } else {

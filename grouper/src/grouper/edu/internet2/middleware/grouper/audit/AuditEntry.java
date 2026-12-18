@@ -421,6 +421,7 @@ public class AuditEntry extends GrouperAPI implements Hib3GrouperVersioned, XmlI
       this.int04 = value;
     } else if (StringUtils.equals(label, auditType.getLabelInt05())) {
       this.int05 = value;
+    } else {
       throw new RuntimeException("Cant find int label: '" + label 
           + "' in audit type: " + auditType.getAuditCategory() + " - " + auditType.getActionName());
     }
@@ -1394,6 +1395,27 @@ public class AuditEntry extends GrouperAPI implements Hib3GrouperVersioned, XmlI
       throw new RuntimeException("Cant find string label: '" + label 
           + "' in audit type: " + auditType.getAuditCategory() + " - " + auditType.getActionName());
     }
+  }
+
+  /**
+   * get an int value by label
+   * @param label
+   * @return value, or null if not set or the audit type does not have this int label
+   */
+  public Long retrieveIntValue(String label) {
+    AuditType auditType = this.getAuditType();
+    if (StringUtils.equals(label, auditType.getLabelInt01())) {
+      return this.int01;
+    } else if (StringUtils.equals(label, auditType.getLabelInt02())) {
+      return this.int02;
+    } else if (StringUtils.equals(label, auditType.getLabelInt03())) {
+      return this.int03;
+    } else if (StringUtils.equals(label, auditType.getLabelInt04())) {
+      return this.int04;
+    } else if (StringUtils.equals(label, auditType.getLabelInt05())) {
+      return this.int05;
+    }
+    return null;
   }
 
   /**

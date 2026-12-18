@@ -59,7 +59,11 @@ public enum GrouperEngineBuiltin implements GrouperEngineIdentifier {
   MCP("grouperMcp"),
 
   /** the AI agent in the Grouper UI, so its changes can be told apart from a person's in the UI */
-  UI_AI_AGENT("grouperUiAiAgent");
+  UI_AI_AGENT("grouperUiAiAgent"),
+
+  /** the enabled/disabled daemon (OTHER_JOB_enabledDisabled), so the memberships it enables and
+   * disables when their start or end date is reached are not labeled as a loader job */
+  ENABLED_DISABLED("grouperEnabledDisabled");
 
   /**
    * have the label different from name

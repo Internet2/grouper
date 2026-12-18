@@ -22,6 +22,7 @@ package edu.internet2.middleware.grouper.audit;
 import java.util.HashMap;
 import java.util.Map;
 
+import edu.internet2.middleware.grouper.membership.MembershipDateAudit;
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
 
 
@@ -113,22 +114,27 @@ public enum AuditTypeBuiltin implements AuditTypeIdentifier {
       "groupName", "typeId", "typeName")),
 
   /**
-   * add group membership
+   * add group membership, with the enabled and disabled times (millis since 1970) if set
    */
   MEMBERSHIP_GROUP_ADD(new AuditType("membership", "addGroupMembership", null, "id", 
-      "fieldId", "fieldName", "memberId", "membershipType", "groupId", "groupName")),
+      "fieldId", "fieldName", "memberId", "membershipType", "groupId", "groupName")
+      .assignLabelInts(MembershipDateAudit.LABEL_ENABLED_TIME, MembershipDateAudit.LABEL_DISABLED_TIME)),
   
   /**
-   * update group membership
+   * update group membership, with the enabled and disabled times (millis since 1970) before and after
    */
   MEMBERSHIP_GROUP_UPDATE(new AuditType("membership", "updateGroupMembership", null, "id", 
-      "fieldId", "fieldName", "memberId", "membershipType", "groupId", "groupName")),
+      "fieldId", "fieldName", "memberId", "membershipType", "groupId", "groupName")
+      .assignLabelInts(MembershipDateAudit.LABEL_ENABLED_TIME, MembershipDateAudit.LABEL_DISABLED_TIME,
+          MembershipDateAudit.LABEL_ENABLED_TIME_OLD, MembershipDateAudit.LABEL_DISABLED_TIME_OLD)),
 
   /**
-   * delete group membership
+   * delete group membership, with the enabled and disabled times (millis since 1970) if set,
+   * e.g. when the enabled/disabled daemon disables a membership whose disabled time was reached
    */
   MEMBERSHIP_GROUP_DELETE(new AuditType("membership", "deleteGroupMembership", null, "id", 
-      "fieldId", "fieldName", "memberId", "membershipType", "groupId", "groupName")),
+      "fieldId", "fieldName", "memberId", "membershipType", "groupId", "groupName")
+      .assignLabelInts(MembershipDateAudit.LABEL_ENABLED_TIME, MembershipDateAudit.LABEL_DISABLED_TIME)),
       
  /**
   * export group membership     

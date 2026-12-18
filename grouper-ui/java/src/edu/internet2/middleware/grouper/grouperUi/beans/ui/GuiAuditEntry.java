@@ -5,6 +5,7 @@ package edu.internet2.middleware.grouper.grouperUi.beans.ui;
 
 import java.text.SimpleDateFormat;
 import java.util.Collection;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -38,6 +39,7 @@ import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiPITGroup;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiPrivilege;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiStem;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiSubject;
+import edu.internet2.middleware.grouper.membership.MembershipDateAudit;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.pit.PITGroup;
 import edu.internet2.middleware.grouper.privs.Privilege;
@@ -398,6 +400,99 @@ public class GuiAuditEntry {
     return guiDateFormat.format(this.auditEntry.getCreatedOn());
   }
   
+  /**
+   * format a time (millis since 1970) from an audit entry for the screen, like the audit date
+   * @param millis
+   * @return the formatted time, or the "none" text if null
+   */
+  private static String formatAuditTime(Long millis) {
+    if (millis == null) {
+      return TextContainer.retrieveFromRequest().getText().get("auditsMembershipDateNone");
+    }
+    String dateFormat = GrouperUiConfig.retrieveConfig().propertyValueString("uiV2.audit.dateFormat", "yyyy/MM/dd h:mm aa");
+    return new SimpleDateFormat(dateFormat).format(new Date(millis));
+  }
+
+  /** membership start date for the audit line text, set in membershipDatesAuditLine() */
+  private String membershipEnabledTimeLabel;
+
+  /** membership end date for the audit line text, set in membershipDatesAuditLine() */
+  private String membershipDisabledTimeLabel;
+
+  /** membership start date before the change for the audit line text, set in membershipDatesAuditLine() */
+  private String membershipEnabledTimeOldLabel;
+
+  /** membership end date before the change for the audit line text, set in membershipDatesAuditLine() */
+  private String membershipDisabledTimeOldLabel;
+
+  /**
+   * membership start date for the audit line text
+   * @return the formatted date
+   */
+  public String getMembershipEnabledTimeLabel() {
+    return this.membershipEnabledTimeLabel;
+  }
+
+  /**
+   * membership end date for the audit line text
+   * @return the formatted date
+   */
+  public String getMembershipDisabledTimeLabel() {
+    return this.membershipDisabledTimeLabel;
+  }
+
+  /**
+   * membership start date before the change for the audit line text
+   * @return the formatted date
+   */
+  public String getMembershipEnabledTimeOldLabel() {
+    return this.membershipEnabledTimeOldLabel;
+  }
+
+  /**
+   * membership end date before the change for the audit line text
+   * @return the formatted date
+   */
+  public String getMembershipDisabledTimeOldLabel() {
+    return this.membershipDisabledTimeOldLabel;
+  }
+
+  /**
+   * the start and end dates recorded on a group membership audit entry, to add to the audit line.
+   * Entries written before the dates were recorded have none, and get nothing added
+   * @param isUpdate true for an update: show the dates that changed, old and new.  false for an
+   * add or delete: show the dates the membership had
+   * @return the text to append, starting with a space, or empty
+   */
+  private String membershipDatesAuditLine(boolean isUpdate) {
+    Long enabledTime = this.auditEntry.retrieveIntValue(MembershipDateAudit.LABEL_ENABLED_TIME);
+    Long disabledTime = this.auditEntry.retrieveIntValue(MembershipDateAudit.LABEL_DISABLED_TIME);
+    this.membershipEnabledTimeLabel = formatAuditTime(enabledTime);
+    this.membershipDisabledTimeLabel = formatAuditTime(disabledTime);
+
+    StringBuilder result = new StringBuilder();
+    if (isUpdate) {
+      Long enabledTimeOld = this.auditEntry.retrieveIntValue(MembershipDateAudit.LABEL_ENABLED_TIME_OLD);
+      Long disabledTimeOld = this.auditEntry.retrieveIntValue(MembershipDateAudit.LABEL_DISABLED_TIME_OLD);
+      this.membershipEnabledTimeOldLabel = formatAuditTime(enabledTimeOld);
+      this.membershipDisabledTimeOldLabel = formatAuditTime(disabledTimeOld);
+      if (!GrouperUtil.equals(enabledTimeOld, enabledTime)) {
+        result.append(" ").append(TextContainer.retrieveFromRequest().getText().get("auditsMembershipStartDateChanged"));
+      }
+      if (!GrouperUtil.equals(disabledTimeOld, disabledTime)) {
+        result.append(" ").append(TextContainer.retrieveFromRequest().getText().get("auditsMembershipEndDateChanged"));
+      }
+    } else {
+      if (enabledTime != null) {
+        result.append(" ").append(TextContainer.retrieveFromRequest().getText().get("auditsMembershipStartDate"));
+      }
+      if (disabledTime != null) {
+        result.append(" ").append(TextContainer.retrieveFromRequest().getText().get("auditsMembershipEndDate"));
+      }
+    }
+    return result.toString();
+  }
+
   /**
    * underlying audit entry
    */
@@ -1002,7 +1097,7 @@ public class GuiAuditEntry {
           
           this.setupMember();
           
-          return TextContainer.retrieveFromRequest().getText().get("audits_MEMBERSHIP_GROUP_ADD");
+          return TextContainer.retrieveFromRequest().getText().get("audits_MEMBERSHIP_GROUP_ADD") + this.membershipDatesAuditLine(false);
           
           // <%-- <strong>Added</strong> <a href="#">John Smith</a> as a member of 
           // the&nbsp;<a href="#" rel="tooltip" data-html="true" data-delay-show='200' 
@@ -1018,7 +1113,7 @@ public class GuiAuditEntry {
           
           this.setupMember();
           
-          return TextContainer.retrieveFromRequest().getText().get("audits_MEMBERSHIP_GROUP_DELETE");
+          return TextContainer.retrieveFromRequest().getText().get("audits_MEMBERSHIP_GROUP_DELETE") + this.membershipDatesAuditLine(false);
         
         case MEMBERSHIP_GROUP_UPDATE:
           
@@ -1026,7 +1121,7 @@ public class GuiAuditEntry {
           
           this.setupMember();
           
-          return TextContainer.retrieveFromRequest().getText().get("audits_MEMBERSHIP_GROUP_UPDATE");
+          return TextContainer.retrieveFromRequest().getText().get("audits_MEMBERSHIP_GROUP_UPDATE") + this.membershipDatesAuditLine(true);
           
         case MEMBERSHIP_GROUP_EXPORT:
         	

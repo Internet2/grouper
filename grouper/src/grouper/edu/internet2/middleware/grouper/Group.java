@@ -47,7 +47,6 @@ import static edu.internet2.middleware.grouper.hooks.examples.GroupTypeTupleIncl
 import static edu.internet2.middleware.grouper.hooks.examples.GroupTypeTupleIncludeExcludeHook.systemOfRecordExtensionSuffix;
 
 import java.sql.Timestamp;
-import java.text.SimpleDateFormat;
 import java.util.Collection;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -161,6 +160,7 @@ import edu.internet2.middleware.grouper.internal.util.U;
 import edu.internet2.middleware.grouper.log.EventLog;
 import edu.internet2.middleware.grouper.member.SearchStringEnum;
 import edu.internet2.middleware.grouper.member.SortStringEnum;
+import edu.internet2.middleware.grouper.membership.MembershipDateAudit;
 import edu.internet2.middleware.grouper.membership.MembershipType;
 import edu.internet2.middleware.grouper.misc.CompositeType;
 import edu.internet2.middleware.grouper.misc.E;
@@ -1468,6 +1468,8 @@ public class Group extends GrouperAPI implements Role, GrouperHasContext, Owner,
 
             //we are already a member, lets see if the dates match up
             boolean hasChange = false;
+            final Timestamp oldEnabledTime = membership.getEnabledTime();
+            final Timestamp oldDisabledTime = membership.getDisabledTime();
             if (!GrouperUtil.equals(startDate, membership.getEnabledTime())) {
               hasChange = true;
               membership.setEnabledTime(startDate == null ? null : new Timestamp(startDate.getTime()));
@@ -1488,21 +1490,19 @@ public class Group extends GrouperAPI implements Role, GrouperHasContext, Owner,
                       
                       if (!hibernateHandlerBean.isCallerWillCreateAudit()) {
                         
-                        SimpleDateFormat sdf = new SimpleDateFormat("yyyy/MM/dd h:mm a");
-                        String enabledTimeString = membership.getEnabledTime() == null ? null : sdf.format(membership.getEnabledTime());
-                        String disabledTimeString = membership.getDisabledTime() == null ? null : sdf.format(membership.getDisabledTime());
-                        
                         AuditEntry auditEntry = new AuditEntry(AuditTypeBuiltin.MEMBERSHIP_GROUP_UPDATE, "id", 
                             membership.getUuid(), "fieldId", field.getUuid(),
                                 "fieldName", field.getName(), "memberId",  membership.getMemberUuid(),
                                 "membershipType", membership.getType(), 
                                 "groupId", Group.this.getUuid(), "groupName", Group.this.getName());
+                        MembershipDateAudit.assignTimes(auditEntry, membership.getEnabledTime(), membership.getDisabledTime());
+                        MembershipDateAudit.assignOldTimes(auditEntry, oldEnabledTime, oldDisabledTime);
                                 
                         auditEntry.setDescription("Updated membership: group: " + Group.this.getName()
                             + ", subject: " + subject.getSource().getId() + "." + subject.getId() + ", field: "
                             + field.getName()
-                            + ", enabledTime: " + enabledTimeString
-                            + ", disabledTime: " + disabledTimeString);
+                            + MembershipDateAudit.timesDescription(oldEnabledTime, oldDisabledTime,
+                                membership.getEnabledTime(), membership.getDisabledTime()));
                         auditEntry.saveOrUpdate(true);
                       }
                       
@@ -1727,10 +1727,13 @@ public class Group extends GrouperAPI implements Role, GrouperHasContext, Owner,
                           "fieldName", f.getName(), "memberId",  membership.getMemberUuid(),
                           "membershipType", membership.getType(), 
                           "groupId", Group.this.getUuid(), "groupName", Group.this.getName());
+                  // record the start and end dates the membership was added with, the membership row
+                  // only keeps the current ones
+                  MembershipDateAudit.assignTimes(auditEntry, startDate, endDate);
                           
                   auditEntry.setDescription("Added membership: group: " + Group.this.getName()
                       + ", subject: " + subj.getSource().getId() + "." + subj.getId() + ", field: "
-                      + f.getName());
+                      + f.getName() + MembershipDateAudit.timesDescription(startDate, endDate));
                   auditEntry.saveOrUpdate(true);
                 }
 

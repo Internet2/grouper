@@ -322,6 +322,24 @@ public class AuditType extends GrouperAPI implements Hib3GrouperVersioned, XmlIm
     }
   }
   
+  /**
+   * assign the int labels in order (labelInt01, labelInt02, ...), for types that need more than
+   * the one int label the constructor takes.  This replaces labelInt01
+   * @param labelInts up to 5 int labels
+   * @return this for chaining
+   */
+  public AuditType assignLabelInts(String... labelInts) {
+    if (GrouperUtil.length(labelInts) > 5) {
+      throw new RuntimeException("Cant send more than 5 labelInts: " + labelInts.length);
+    }
+    int index = 1;
+    for (String labelInt : GrouperUtil.nonNull(labelInts, String.class)) {
+      GrouperUtil.assignField(this, "labelInt0" + index, labelInt);
+      index++;
+    }
+    return this;
+  }
+  
   
   /**
    * 

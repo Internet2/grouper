@@ -29,6 +29,7 @@ import edu.internet2.middleware.grouper.StemFinder;
 import edu.internet2.middleware.grouper.attr.AttributeDef;
 import edu.internet2.middleware.grouper.attr.finder.AttributeDefFinder;
 import edu.internet2.middleware.grouper.audit.AuditEntry;
+import edu.internet2.middleware.grouper.audit.AuditType;
 import edu.internet2.middleware.grouper.audit.AuditTypeBuiltin;
 import edu.internet2.middleware.grouper.exception.GrouperSessionException;
 import edu.internet2.middleware.grouper.exception.InsufficientPrivilegeException;
@@ -225,6 +226,12 @@ public class MembershipWriteAuthorization {
             "membershipType", membership.getType(),
             "groupId", group.getUuid(), "groupName", group.getName());
         auditEntry.setDescription("Updated membership: group: " + group.getName() + timesDescription);
+        assignTimeIfAuditTypeHasLabel(auditEntry, MembershipDateAudit.LABEL_ENABLED_TIME, membership.getEnabledTime());
+        assignTimeIfAuditTypeHasLabel(auditEntry, MembershipDateAudit.LABEL_DISABLED_TIME, membership.getDisabledTime());
+        if (hadDbVersion) {
+          assignTimeIfAuditTypeHasLabel(auditEntry, MembershipDateAudit.LABEL_ENABLED_TIME_OLD, oldEnabledTime);
+          assignTimeIfAuditTypeHasLabel(auditEntry, MembershipDateAudit.LABEL_DISABLED_TIME_OLD, oldDisabledTime);
+        }
       }
 
     } else if (!GrouperUtil.isBlank(membership.getOwnerStemId())) {
@@ -248,6 +255,25 @@ public class MembershipWriteAuthorization {
 
     if (auditEntry != null) {
       auditEntry.saveOrUpdate(true);
+    }
+  }
+
+  /**
+   * put a time (millis since 1970) in the audit entry int column for this label, if the time is set
+   * and the audit type has the label.  The labels are compile time constants, and this only uses
+   * AuditType / AuditEntry methods that exist from 5.0.0 on, so this class can still ship as one
+   * version to releases whose audit types do not have the labels (it then just skips them)
+   * @param auditEntry
+   * @param label
+   * @param time
+   */
+  private static void assignTimeIfAuditTypeHasLabel(AuditEntry auditEntry, String label, Timestamp time) {
+    if (time == null) {
+      return;
+    }
+    AuditType auditType = auditEntry.getAuditType();
+    if (auditType.retrieveAuditEntryFieldForLabel(label, false) != null) {
+      auditEntry.assignIntValue(auditType, label, time.getTime());
     }
   }
 
