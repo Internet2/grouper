@@ -1249,22 +1249,23 @@ public class UiV2Stem {
       if (stem != null) {
         grouperRequestContainer.getStemContainer().setGuiStem(new GuiStem(stem));      
   
-        if (requireStemPrivilege && !grouperRequestContainer.getStemContainer().isCanAdminPrivileges()) {
-          
-          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, 
-              TextContainer.retrieveFromRequest().getText().get("stemNotAllowedToAdminStem")));
-          addedError = true;
-  
-        } else if (requireCreateGroupPrivilege && !grouperRequestContainer.getStemContainer().isCanCreateGroups()) {
-  
-          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, 
-              TextContainer.retrieveFromRequest().getText().get("stemNotAllowedToCreateGroupsStem")));
-          addedError = true;
-  
-        } else if (!grouperRequestContainer.getStemContainer().isCanViewPrivileges()) {
-          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, 
+        // check view first: the admin and create messages show the folder name
+        if (!grouperRequestContainer.getStemContainer().isCanViewPrivileges()) {
+          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error,
               TextContainer.retrieveFromRequest().getText().get("stemCantFindStem")));
           addedError = true;
+        } else if (requireStemPrivilege && !grouperRequestContainer.getStemContainer().isCanAdminPrivileges()) {
+
+          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error,
+              TextContainer.retrieveFromRequest().getText().get("stemNotAllowedToAdminStem")));
+          addedError = true;
+
+        } else if (requireCreateGroupPrivilege && !grouperRequestContainer.getStemContainer().isCanCreateGroups()) {
+
+          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error,
+              TextContainer.retrieveFromRequest().getText().get("stemNotAllowedToCreateGroupsStem")));
+          addedError = true;
+
         } else {
           result.setStem(stem);
           List<GrouperObjectTypesAttributeValue> attributeValuesForGroup = GrouperObjectTypesConfiguration.getGrouperObjectTypesAttributeValues(stem);
