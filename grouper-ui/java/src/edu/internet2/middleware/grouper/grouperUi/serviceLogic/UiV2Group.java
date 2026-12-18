@@ -4158,13 +4158,10 @@ public class UiV2Group {
       
       int changes = 0;
       
-      Privilege[] privileges = assignAll ? (assign ? new Privilege[]{  
-          NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ADMINS)} : new Privilege[]{  
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ADMINS),
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_CREATORS),
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ATTR_READERS),
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ATTR_UPDATERS)
-          } ) : new Privilege[]{NamingPrivilege.listToPriv(fieldName)};
+      // revoke all is every folder privilege, including stem view
+      Privilege[] privileges = assignAll ? (assign ? new Privilege[]{
+          NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ADMINS)}
+          : Privilege.getNamingPrivs().toArray(new Privilege[0]) ) : new Privilege[]{NamingPrivilege.listToPriv(fieldName)};
       
       for (Stem parentStem : parentStems) {
         
