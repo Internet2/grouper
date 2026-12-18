@@ -77,9 +77,11 @@ ${grouper:title('membershipTraceBreadcrumb')}
                     <br />
                     <input type="checkbox" name="showPITAudit" id="membership-timeline-show-pit-audit" ${grouperRequestContainer.membershipGuiContainer.traceMembershipTimelineShowPITAudit? 'value="true" checked="checked"' : 'value="false"'} />
                     <label for="membership-timeline-show-pit-audit">${textContainer.text['membershipTraceTimelineShowPITAudit']}</label>
-                    <br />
-                    <input type="checkbox" name="showProvisioningEvents" id="membership-timeline-show-provisioning-events" ${grouperRequestContainer.membershipGuiContainer.traceMembershipTimelineShowProvisioningEvents ? 'value="true" checked="checked"' : 'value="false"'} />
-                    <label for="membership-timeline-show-provisioning-events">${textContainer.text['membershipTraceTimelineShowProvisioningEvents']}</label>
+                    <c:if test="${grouperRequestContainer.provisioningContainer.provisioningEnabled}">
+                      <br />
+                      <input type="checkbox" name="showProvisioningEvents" id="membership-timeline-show-provisioning-events" ${grouperRequestContainer.membershipGuiContainer.traceMembershipTimelineShowProvisioningEvents ? 'value="true" checked="checked"' : 'value="false"'} />
+                      <label for="membership-timeline-show-provisioning-events">${textContainer.text['membershipTraceTimelineShowProvisioningEvents']}</label>
+                    </c:if>
 
                     <br /><br />
                     <input type="submit" class="btn" value="${textContainer.text['membershipTraceTimelineButton'] }" />

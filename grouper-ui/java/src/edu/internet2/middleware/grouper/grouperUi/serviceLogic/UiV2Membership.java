@@ -19,10 +19,8 @@ import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -30,29 +28,21 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import org.apache.commons.lang3.StringUtils;
-import org.hibernate.criterion.Criterion;
-import org.hibernate.criterion.Restrictions;
 
 import edu.internet2.middleware.grouper.Field;
 import edu.internet2.middleware.grouper.FieldFinder;
 import edu.internet2.middleware.grouper.FieldType;
 import edu.internet2.middleware.grouper.Group;
-import edu.internet2.middleware.grouper.GroupFinder;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.Member;
 import edu.internet2.middleware.grouper.MemberFinder;
 import edu.internet2.middleware.grouper.Membership;
 import edu.internet2.middleware.grouper.MembershipFinder;
 import edu.internet2.middleware.grouper.Stem;
-import edu.internet2.middleware.grouper.SubjectFinder;
-import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningService;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningSettings;
-import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningTarget;
 import edu.internet2.middleware.grouper.attr.AttributeDef;
-import edu.internet2.middleware.grouper.audit.AuditEntry;
 import edu.internet2.middleware.grouper.audit.AuditType;
 import edu.internet2.middleware.grouper.audit.AuditTypeFinder;
-import edu.internet2.middleware.grouper.audit.UserAuditQuery;
 import edu.internet2.middleware.grouper.exception.GrouperSessionException;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiAttributeDef;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiGcGrouperSyncMembership;
@@ -69,27 +59,23 @@ import edu.internet2.middleware.grouper.grouperUi.beans.ui.GuiAuditEntry;
 import edu.internet2.middleware.grouper.grouperUi.beans.ui.GuiGroupRestrictedFactor;
 import edu.internet2.middleware.grouper.grouperUi.beans.ui.MembershipGuiContainer;
 import edu.internet2.middleware.grouper.grouperUi.beans.ui.TextContainer;
-import edu.internet2.middleware.grouper.hibernate.HibUtils;
-import edu.internet2.middleware.grouper.internal.dao.QueryOptions;
 import edu.internet2.middleware.grouper.membership.MembershipContainer;
-import edu.internet2.middleware.grouper.membership.MembershipPath;
-import edu.internet2.middleware.grouper.membership.MembershipPathGroup;
-import edu.internet2.middleware.grouper.membership.MembershipPathNode;
 import edu.internet2.middleware.grouper.membership.MembershipResult;
 import edu.internet2.middleware.grouper.membership.MembershipSubjectContainer;
+import edu.internet2.middleware.grouper.membership.MembershipTrace;
+import edu.internet2.middleware.grouper.membership.MembershipTrace.MembershipTracePath;
+import edu.internet2.middleware.grouper.membership.MembershipTrace.MembershipTraceStep;
+import edu.internet2.middleware.grouper.membership.MembershipTraceHistory.MembershipTraceFormerStep;
+import edu.internet2.middleware.grouper.membership.MembershipTraceHistory.MembershipTraceTimelineEvent;
+import edu.internet2.middleware.grouper.membership.MembershipTraceHistory.MembershipTraceTimelineEventType;
+import edu.internet2.middleware.grouper.membership.MembershipTraceHistory.MembershipTraceTimelineMoment;
+import edu.internet2.middleware.grouper.membership.MembershipTraceHistory.MembershipTraceTimelineState;
 import edu.internet2.middleware.grouper.membership.MembershipType;
-import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.misc.GrouperSessionHandler;
-import edu.internet2.middleware.grouper.pit.PITField;
 import edu.internet2.middleware.grouper.pit.PITGroup;
-import edu.internet2.middleware.grouper.pit.PITGroupSet;
-import edu.internet2.middleware.grouper.pit.PITMember;
-import edu.internet2.middleware.grouper.pit.PITMembership;
 import edu.internet2.middleware.grouper.pit.PITMembershipView;
 import edu.internet2.middleware.grouper.privs.AccessPrivilege;
 import edu.internet2.middleware.grouper.privs.AttributeDefPrivilege;
-import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
-import edu.internet2.middleware.grouper.subj.SubjectHelper;
 import edu.internet2.middleware.grouper.ui.GrouperUiFilter;
 import edu.internet2.middleware.grouper.ui.util.GrouperUiConfig;
 import edu.internet2.middleware.grouper.ui.util.GrouperUiUserData;
@@ -217,10 +203,17 @@ public class UiV2Membership {
       
       if (field == null) {
         return;
-      }      
-      
+      }
+
+      // this screen traces the members list only (the screen's links always send it), not custom lists or privileges
+      if (!field.equals(Group.getDefaultList())) {
+        guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error,
+            TextContainer.retrieveFromRequest().getText().get("membershipCantFindField")));
+        return;
+      }
+
       MembershipGuiContainer membershipGuiContainer = grouperRequestContainer.getMembershipGuiContainer();
-      
+
       //see where to go back to
       if (StringUtils.equalsIgnoreCase(request.getParameter("backTo"), "subject")) {
         membershipGuiContainer.setTraceMembershipFromSubject(true);
@@ -237,30 +230,23 @@ public class UiV2Membership {
       grouperRequestContainer.getGroupContainer().getGuiGroup().setShowBreadcrumbLink(true);
       grouperRequestContainer.getSubjectContainer().getGuiSubject().setShowBreadcrumbLink(true);
 
-      // point in time objects
-      PITGroup pitGroup = GrouperDAOFactory.getFactory().getPITGroup().findBySourceIdActive(group.getId(), false);
-      PITMember pitMember = GrouperDAOFactory.getFactory().getPITMember().findBySourceIdActive(member.getId(), false);
-      PITField pitField = GrouperDAOFactory.getFactory().getPITField().findBySourceIdActive(field.getId(), true);
-      
-      Set<PITGroup> pitGroupsForTimelineStates = new LinkedHashSet<PITGroup>();
-      Set<String> memberIdsForTimelineAuditQuery = new LinkedHashSet<String>();
-      memberIdsForTimelineAuditQuery.add(pitMember.getSourceId());
-      
-      MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyze(group, member, field);
-      traceMembershipHelperCurrent(membershipPathGroup, subject, memberIdsForTimelineAuditQuery, pitGroupsForTimelineStates);
+      // the trace logic is in the API, this renders it.  the former path and timeline are only for the members list
+      boolean showTimeline = GrouperUtil.booleanValue(request.getParameter("showTimeline"), false);
+      MembershipTrace membershipTrace = new MembershipTrace().assignGroup(group).assignSubject(subject)
+          .assignField(field).assignIncludeFormer(true).assignIncludeTimeline(showTimeline)
+          .assignTimelineUserAudit(membershipGuiContainer.isTraceMembershipTimelineShowUserAudit())
+          .assignTimelinePointInTime(membershipGuiContainer.isTraceMembershipTimelineShowPITAudit())
+          // provisioning events only if provisioning is enabled in the UI, like the provisioning screens
+          .assignTimelineProvisioning(membershipGuiContainer.isTraceMembershipTimelineShowProvisioningEvents()
+              && GrouperProvisioningSettings.provisioningInUiEnabled())
+          .assignTimelineAdditionalStatesCount(GrouperUiConfig.retrieveConfig().propertyValueInt("uiV2.membership.traceAdditionalStatesCount", 10))
+          .assignTimelineEventsTimeRangeInSeconds(GrouperUiConfig.retrieveConfig().propertyValueInt("uiV2.membership.traceEventsTimeRangeInSeconds", 90))
+          .trace();
 
-      // this should always be the members field, but check just in case
-      if (field.getId().equals(Group.getDefaultList().getUuid())) {
-        
-        if (GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths()).size() == 0) {
-          traceMembershipsHelperFormer(pitGroup, pitMember, pitField, memberIdsForTimelineAuditQuery, pitGroupsForTimelineStates);
-        }
-        
-        if (GrouperUtil.booleanValue(request.getParameter("showTimeline"), false)) {
-          traceMembershipsHelperTimeline(pitMember, pitField, memberIdsForTimelineAuditQuery, pitGroupsForTimelineStates);
-        }
-      }
-      
+      traceMembershipHelperCurrent(membershipTrace);
+      traceMembershipsHelperFormer(membershipTrace.getFormerSteps());
+      traceMembershipsHelperTimeline(membershipTrace.getTimelineMoments());
+
       guiResponseJs.addAction(GuiScreenAction.newInnerHtmlFromJsp("#grouperMainContentDivId", 
           "/WEB-INF/grouperUi2/membership/traceMembership.jsp"));
 
@@ -270,105 +256,17 @@ public class UiV2Membership {
     
   }
   
-  private void traceMembershipsHelperFormer(PITGroup pitGroup, PITMember pitMember, PITField pitField, Set<String> memberIdsForTimelineAuditQuery, Set<PITGroup> pitGroupsForTimelineStates) {
-    
-    if (pitGroup == null || pitMember == null) {
-      // not in pit (yet?)
+  /**
+   * render the former path from the trace API (MembershipTraceHistory): nothing if there is none or the caller
+   * cannot see all of it
+   * @param formerSteps
+   */
+  private void traceMembershipsHelperFormer(List<MembershipTraceFormerStep> formerSteps) {
+
+    if (GrouperUtil.length(formerSteps) == 0) {
       return;
     }
-    
-    GrouperSession loggedInGrouperSession = GrouperSession.staticGrouperSession();
 
-    List<Timestamp> endTimes = new ArrayList<Timestamp>();
-    List<PITGroup> memberPITGroups = new ArrayList<PITGroup>();
-    
-    boolean proceed = (Boolean)GrouperSession.internal_callbackRootGrouperSession(new GrouperSessionHandler() {
-
-      @Override
-      public Object callback(GrouperSession theGrouperSession) throws GrouperSessionException {
-
-        Set<PITMembershipView> pitMemberships = GrouperDAOFactory.getFactory().getPITMembershipView().findAllByPITOwnerAndPITMemberAndPITField(pitGroup.getId(), pitMember.getId(), pitField.getId(), null, null, null);
-        PITMembershipView latestPITMembership = null;
-        
-        for (PITMembershipView pitMembership : pitMemberships) {
-          if (pitMembership.getEndTime() != null) {
-            if (latestPITMembership == null || latestPITMembership.getEndTime().getTime() < pitMembership.getEndTime().getTime()) {
-              latestPITMembership = pitMembership;
-            }
-          }
-        }
-        
-        if (latestPITMembership == null) {
-          // nothing to show
-          return false;
-        }
-        
-        boolean isWheelOrRoot = PrivilegeHelper.isWheelOrRoot(loggedInGrouperSession.getSubject());
-        
-        String pitGroupSetId = latestPITMembership.getGroupSetId();
-        PITGroup previousMemberPITGroup = null;
-        
-        boolean firstNode = true;
-
-        while (true) {
-          PITGroupSet pitGroupSet = GrouperDAOFactory.getFactory().getPITGroupSet().findById(pitGroupSetId, true);
-          PITGroup memberPITGroup = pitGroupSet.getMemberPITGroup();
-                
-          // check access
-          if (!isWheelOrRoot) {
-            Group memberGroup = GroupFinder.findByUuid(memberPITGroup.getSourceId(), false);
-            if (memberGroup == null || !memberGroup.canHavePrivilege(loggedInGrouperSession.getSubject(), "read", false)) {
-              // no access so return
-              return false;
-            }
-          }
-                      
-          if (firstNode) {
-            Set<PITMembership> immediatePITMemberships = GrouperDAOFactory.getFactory().getPITMembership().findAllByPITOwnerAndPITMemberAndPITField(memberPITGroup.getId(), pitMember.getId(), pitField.getId());
-            PITMembership mostRecentImmediatePITMembership = null;
-            for (PITMembership immediatePITMembership : immediatePITMemberships) {
-              if (mostRecentImmediatePITMembership == null || 
-                  immediatePITMembership.getEndTime() == null ||
-                  (mostRecentImmediatePITMembership.getEndTime() != null && immediatePITMembership.getEndTime().getTime() > mostRecentImmediatePITMembership.getEndTime().getTime())) {
-                mostRecentImmediatePITMembership = immediatePITMembership;
-              }
-            }
-            
-            endTimes.add(mostRecentImmediatePITMembership.getEndTime());
-          } else {
-            Set<PITGroupSet> immediatePITGroupSets = GrouperDAOFactory.getFactory().getPITGroupSet().findAllImmediateByPITOwnerAndPITMemberAndPITField(memberPITGroup.getId(), previousMemberPITGroup.getId(), pitField.getId());
-            PITGroupSet mostRecentImmediatePITGroupSet = null;
-            for (PITGroupSet immediatePITGroupSet : immediatePITGroupSets) {
-              if (mostRecentImmediatePITGroupSet == null || 
-                  immediatePITGroupSet.getEndTime() == null ||
-                  (mostRecentImmediatePITGroupSet.getEndTime() != null && immediatePITGroupSet.getEndTime().getTime() > mostRecentImmediatePITGroupSet.getEndTime().getTime())) {
-                mostRecentImmediatePITGroupSet = immediatePITGroupSet;
-              }
-            }
-            
-            endTimes.add(mostRecentImmediatePITGroupSet.getEndTime());
-          }
-
-          memberPITGroups.add(memberPITGroup);
-         
-          firstNode = false;
-         
-          if (pitGroupSet.getDepth() < 1) {
-            break;
-          }
-          
-          pitGroupSetId = pitGroupSet.getParentId();
-          previousMemberPITGroup = memberPITGroup;
-        }
-
-        return true;
-      }
-    });
-    
-    if (!proceed) {
-      return;
-    }
-    
     // text should be rendered as the logged in user to ensure subject privacy
     GrouperRequestContainer grouperRequestContainer = GrouperRequestContainer.retrieveFromRequestOrCreate();
     MembershipGuiContainer membershipGuiContainer = grouperRequestContainer.getMembershipGuiContainer();
@@ -378,16 +276,10 @@ public class UiV2Membership {
     int pathLineNumber = 0;
     membershipGuiContainer.setLineNumber(pathLineNumber);
     
-    for (int i = 0; i < memberPITGroups.size(); i++) {
-      PITGroup memberPITGroup = memberPITGroups.get(i);
-      Timestamp endTime = endTimes.get(i);
-      
-      pitGroupsForTimelineStates.add(memberPITGroup);
-      
-      for (PITMember currPITMember : GrouperDAOFactory.getFactory().getPITMember().findPITMembersBySubjectIdSourceAndType(memberPITGroup.getSourceId(), "g:gsa", "group")) {
-        memberIdsForTimelineAuditQuery.add(currPITMember.getSourceId());
-      }
-                  
+    for (int i = 0; i < formerSteps.size(); i++) {
+      PITGroup memberPITGroup = formerSteps.get(i).getPitGroup();
+      Timestamp endTime = formerSteps.get(i).getEndTime();
+
       if (i == 0) {
         if (endTime == null) {
           result.append(TextContainer.retrieveFromRequest().getText().get("pitMembershipTracePathFirstLineCurrentMembership")).append("\n");
@@ -420,28 +312,25 @@ public class UiV2Membership {
     }
   }
   
-  private void traceMembershipsHelperTimeline(PITMember pitMember, PITField pitField, Set<String> memberIdsForTimelineAuditQuery, Set<PITGroup> pitGroupsForTimelineStates) {
-    
+  /**
+   * render the timeline from the trace API (MembershipTraceHistory)
+   * @param timelineMoments
+   */
+  private void traceMembershipsHelperTimeline(List<MembershipTraceTimelineMoment> timelineMoments) {
+
+    if (GrouperUtil.length(timelineMoments) == 0) {
+      return;
+    }
+
     GrouperRequestContainer grouperRequestContainer = GrouperRequestContainer.retrieveFromRequestOrCreate();
     MembershipGuiContainer membershipGuiContainer = grouperRequestContainer.getMembershipGuiContainer();
-    
-    GrouperSession loggedInGrouperSession = GrouperSession.staticGrouperSession();
 
     AuditType addGroupMembershipAuditType = AuditTypeFinder.find("membership", "addGroupMembership", true);
     AuditType updateGroupMembershipAuditType = AuditTypeFinder.find("membership", "updateGroupMembership", true);
     AuditType deleteGroupMembershipAuditType = AuditTypeFinder.find("membership", "deleteGroupMembership", true);
     AuditType deleteGroupAuditType = AuditTypeFinder.find("group", "deleteGroup", true);
-    
-    int initialStatesCount = pitGroupsForTimelineStates.size();
-    int traceAdditionalStatesCount = GrouperUiConfig.retrieveConfig().propertyValueInt("uiV2.membership.traceAdditionalStatesCount", 10);
-    int maxStatesCount = initialStatesCount + traceAdditionalStatesCount;
-    
-    Set<PITGroup> pitGroupsForTimelineStatesWithAdditional = new LinkedHashSet<PITGroup>(pitGroupsForTimelineStates);
-    Set<String> foundGroupIdsForAdditionalStates = new LinkedHashSet<String>();
-    
-    Map<String, GrouperProvisioningTarget> allProvisioningTargets = GrouperProvisioningSettings.getTargets(true);
 
-    // refactor these into separate classes
+    // the events by type for each moment, as the rendering below uses them
     List<Timestamp> momentsOfInterest = new ArrayList<Timestamp>();
     Map<Timestamp, List<GuiAuditEntry>> eventsUserAudits = new LinkedHashMap<Timestamp, List<GuiAuditEntry>>();
     Map<Timestamp, List<PITGroup>> eventsPITAddMembershipGroup = new LinkedHashMap<Timestamp, List<PITGroup>>();
@@ -451,284 +340,50 @@ public class UiV2Membership {
     Map<Timestamp, List<GcGrouperSyncMembership>> eventsProvisioningInTargetStart = new LinkedHashMap<Timestamp, List<GcGrouperSyncMembership>>();
     Map<Timestamp, List<GcGrouperSyncMembership>> eventsProvisioningInTargetEnd = new LinkedHashMap<Timestamp, List<GcGrouperSyncMembership>>();
     Map<Timestamp, Map<PITGroup, Boolean>> states = new LinkedHashMap<Timestamp, Map<PITGroup, Boolean>>();
-    Map<Timestamp, Timestamp> toDates = new LinkedHashMap<Timestamp, Timestamp>();
-    
-    GrouperSession.internal_callbackRootGrouperSession(new GrouperSessionHandler() {
 
-      @Override
-      public Object callback(GrouperSession theGrouperSession) throws GrouperSessionException {
+    for (MembershipTraceTimelineMoment timelineMoment : timelineMoments) {
 
+      Timestamp momentOfInterestTimestamp = timelineMoment.getMomentOfInterest();
+      momentsOfInterest.add(momentOfInterestTimestamp);
+      eventsUserAudits.put(momentOfInterestTimestamp, new ArrayList<GuiAuditEntry>());
+      eventsPITAddMembership.put(momentOfInterestTimestamp, new ArrayList<PITMembershipView>());
+      eventsPITAddMembershipGroup.put(momentOfInterestTimestamp, new ArrayList<PITGroup>());
+      eventsPITDeleteMembership.put(momentOfInterestTimestamp, new ArrayList<PITMembershipView>());
+      eventsPITDeleteMembershipGroup.put(momentOfInterestTimestamp, new ArrayList<PITGroup>());
+      eventsProvisioningInTargetStart.put(momentOfInterestTimestamp, new ArrayList<GcGrouperSyncMembership>());
+      eventsProvisioningInTargetEnd.put(momentOfInterestTimestamp, new ArrayList<GcGrouperSyncMembership>());
+      states.put(momentOfInterestTimestamp, new LinkedHashMap<PITGroup, Boolean>());
 
-        boolean isWheelOrRoot = PrivilegeHelper.isWheelOrRoot(loggedInGrouperSession.getSubject());
-
-        TreeSet<Long> preliminaryMomentsOfInterest = new TreeSet<Long>();
-        
-        // moments of interest in the timeline are whenever the user was added or removed from any of these groups in the membership path
-        for (PITGroup pitGroup : pitGroupsForTimelineStates) {
-          Set<PITMembershipView> currentPITMemberships = GrouperDAOFactory.getFactory().getPITMembershipView().findAllByPITOwnerAndPITMemberAndPITField(pitGroup.getId(), pitMember.getId(), pitField.getId(), null, null, null);
-          for (PITMembershipView currentPITMembership : currentPITMemberships) {
-            if (currentPITMembership.getEndTime() != null) {
-              if (currentPITMembership.getStartTime().getTime() > currentPITMembership.getEndTime().getTime()) {
-                // no overlap in membership and group set so ignoring as not useful
-                continue;
-              }
-              
-              long roundedEndTimeToSecond = ((currentPITMembership.getEndTime().getTime() + 500) / 1000) * 1000;
-              preliminaryMomentsOfInterest.add(roundedEndTimeToSecond);
-            }
-            
-            {
-              long roundedStartTimeToSecond = ((currentPITMembership.getStartTime().getTime() + 500) / 1000) * 1000;
-              preliminaryMomentsOfInterest.add(roundedStartTimeToSecond);
-            }
-          }
-        }
-        
-        if (preliminaryMomentsOfInterest.size() == 0) {
-          return null;
-        }
-            
-        int traceEventsTimeRangeInSeconds = GrouperUiConfig.retrieveConfig().propertyValueInt("uiV2.membership.traceEventsTimeRangeInSeconds", 90);
-        List<Long> preliminaryMomentsOfInterestDescList = new ArrayList<Long>(preliminaryMomentsOfInterest.descendingSet());
-
-        int count = 0;
-        for (int i = 0; i < preliminaryMomentsOfInterestDescList.size(); i++) {
-          if (count > 10) {
+      for (MembershipTraceTimelineEvent timelineEvent : timelineMoment.getEvents()) {
+        switch (timelineEvent.getType()) {
+          case USER_AUDIT_ADD_MEMBERSHIP:
+          case USER_AUDIT_UPDATE_MEMBERSHIP:
+          case USER_AUDIT_DELETE_MEMBERSHIP:
+          case USER_AUDIT_DELETE_GROUP:
+            eventsUserAudits.get(momentOfInterestTimestamp).add(traceTimelineGuiAuditEntry(timelineEvent));
             break;
-          }
-          
-          count++;
-          
-          long momentOfInterest = preliminaryMomentsOfInterestDescList.get(i);
-          long fromLong = momentOfInterest - (traceEventsTimeRangeInSeconds * 1000L);
-          long toLong = momentOfInterest + (traceEventsTimeRangeInSeconds * 1000L);
-          
-          while (true) {
-            if ((i+1) >= preliminaryMomentsOfInterestDescList.size()) {
-              break;
-            }
-            
-            long nextMomentOfInterest = preliminaryMomentsOfInterestDescList.get(i + 1);
-            long nextToLong = nextMomentOfInterest + (traceEventsTimeRangeInSeconds * 1000L);
-
-            if (nextToLong >= fromLong) {
-              // if there's overlap, then combine
-              fromLong = nextMomentOfInterest - (traceEventsTimeRangeInSeconds * 1000L);
-              i++;
-            } else {
-              break;
-            }
-          }
-          
-          Timestamp momentOfInterestTimestamp = new Timestamp(momentOfInterest);
-          momentsOfInterest.add(momentOfInterestTimestamp);
-          eventsUserAudits.put(momentOfInterestTimestamp, new ArrayList<GuiAuditEntry>());
-          eventsPITAddMembership.put(momentOfInterestTimestamp, new ArrayList<PITMembershipView>());
-          eventsPITAddMembershipGroup.put(momentOfInterestTimestamp, new ArrayList<PITGroup>());
-          eventsPITDeleteMembership.put(momentOfInterestTimestamp, new ArrayList<PITMembershipView>());
-          eventsPITDeleteMembershipGroup.put(momentOfInterestTimestamp, new ArrayList<PITGroup>());
-          eventsProvisioningInTargetStart.put(momentOfInterestTimestamp, new ArrayList<GcGrouperSyncMembership>());
-          eventsProvisioningInTargetEnd.put(momentOfInterestTimestamp, new ArrayList<GcGrouperSyncMembership>());
-          states.put(momentOfInterestTimestamp, new LinkedHashMap<PITGroup, Boolean>());
-                
-          Timestamp fromDate = new Timestamp(fromLong);
-          Timestamp toDate = new Timestamp(toLong);
-          
-          toDates.put(momentOfInterestTimestamp, toDate);
-                
-          if (membershipGuiContainer.isTraceMembershipTimelineShowUserAudit()) {
-            UserAuditQuery userAuditQuery = new UserAuditQuery();
-            userAuditQuery.setQueryOptions(new QueryOptions().sortAsc("lastUpdatedDb"));
-            userAuditQuery.setFromDate(fromDate);
-            userAuditQuery.setToDate(toDate);
-  
-            List<Criterion> extraCriterion = new ArrayList<Criterion>();
-            
-            for (AuditType auditType : GrouperUtil.toList(addGroupMembershipAuditType, updateGroupMembershipAuditType, deleteGroupMembershipAuditType)) {
-              Criterion auditTypeCriterion = Restrictions.eq(AuditEntry.FIELD_AUDIT_TYPE_ID, auditType.getId());
-              String auditEntryField = auditType.retrieveAuditEntryFieldForLabel("memberId");
-              Criterion auditEntryFieldCriterion = Restrictions.in(auditEntryField, memberIdsForTimelineAuditQuery);
-              Criterion andCriterion = HibUtils.listCrit(auditTypeCriterion, auditEntryFieldCriterion);
-              extraCriterion.add(andCriterion);
-            }
-            
-            // add any deleted groups that were deleted during this timeframe
-            Set<String> deletedGroupIds = new LinkedHashSet<String>();
-            for (PITGroup pitGroup : pitGroupsForTimelineStates) {
-              if (!pitGroup.isActive()) {
-                if (pitGroup.getEndTime().getTime() >= fromDate.getTime() && pitGroup.getEndTime().getTime() <= toDate.getTime()) {
-                  deletedGroupIds.add(pitGroup.getSourceId());
-                }
-              }
-            }
-            
-            if (deletedGroupIds.size() > 0) {
-              Criterion auditTypeCriterion = Restrictions.eq(AuditEntry.FIELD_AUDIT_TYPE_ID, deleteGroupAuditType.getId());
-              String auditEntryField = deleteGroupAuditType.retrieveAuditEntryFieldForLabel("id");
-              Criterion auditEntryFieldCriterion = Restrictions.in(auditEntryField, deletedGroupIds);
-              Criterion andCriterion = HibUtils.listCrit(auditTypeCriterion, auditEntryFieldCriterion);
-              extraCriterion.add(andCriterion);
-            }
-            
-            userAuditQuery.setExtraCriterion(HibUtils.listCritOr(extraCriterion));
-                  
-            List<AuditEntry> userAuditEntries = userAuditQuery.execute();
-            for (AuditEntry userAudit : userAuditEntries) {
-  
-              GuiAuditEntry guiUserAudit = new GuiAuditEntry(userAudit);
-              
-              if (userAudit.getAuditTypeId().equals(addGroupMembershipAuditType.getId()) ||
-                  userAudit.getAuditTypeId().equals(updateGroupMembershipAuditType.getId()) ||
-                  userAudit.getAuditTypeId().equals(deleteGroupMembershipAuditType.getId())) {
-                guiUserAudit.internal_setupMember();
-              }
-              
-              guiUserAudit.internal_setupGroup();
-              
-              Group group = guiUserAudit.getGuiGroup().getGroup();
-              
-              if (!isWheelOrRoot && (group == null || !group.canHavePrivilege(loggedInGrouperSession.getSubject(), "read", false))) {
-                // no access so return
-                continue;
-              }
-        
-              eventsUserAudits.get(momentOfInterestTimestamp).add(guiUserAudit);
-              
-              if (group != null) {
-                String userAuditGroupId = group.getId();
-                if (!foundGroupIdsForAdditionalStates.contains(userAuditGroupId) && pitGroupsForTimelineStatesWithAdditional.size() < maxStatesCount) {
-                  foundGroupIdsForAdditionalStates.add(userAuditGroupId);
-                  Set<PITGroup> pitGroups = GrouperDAOFactory.getFactory().getPITGroup().findBySourceId(userAuditGroupId, false);
-                  if (pitGroups.size() > 0) {
-                    pitGroupsForTimelineStatesWithAdditional.add(pitGroups.iterator().next());
-                  }
-                }
-              }
-            }
-          }
-          
-          if (membershipGuiContainer.isTraceMembershipTimelineShowPITAudit()) {
-            Set<PITMembershipView> pitMembershipsStarted = GrouperDAOFactory.getFactory().getPITMembershipView().findAllByPITMemberAndPITFieldAndStartTimeRange(pitMember.getId(), pitField.getId(), fromDate, toDate);
-            for (PITMembershipView pitMembershipStarted : pitMembershipsStarted) {
-              
-              PITGroup currentPITGroup = GrouperDAOFactory.getFactory().getPITGroup().findById(pitMembershipStarted.getOwnerGroupId(), true);
-              
-              if (!isWheelOrRoot) {
-                Group currentGroup = GrouperDAOFactory.getFactory().getGroup().findByUuid(currentPITGroup.getSourceId(), false);
-  
-                if (currentGroup == null || !currentGroup.canHavePrivilege(loggedInGrouperSession.getSubject(), "read", false)) {
-                  // no access so return
-                  continue;
-                }
-              }
-              
-              eventsPITAddMembership.get(momentOfInterestTimestamp).add(pitMembershipStarted);
-              eventsPITAddMembershipGroup.get(momentOfInterestTimestamp).add(currentPITGroup);
-              
-              if (pitGroupsForTimelineStatesWithAdditional.size() < maxStatesCount) {
-                pitGroupsForTimelineStatesWithAdditional.add(currentPITGroup);
-              }
-            }
-            
-            Set<PITMembershipView> pitMembershipsEnded = GrouperDAOFactory.getFactory().getPITMembershipView().findAllByPITMemberAndPITFieldAndEndTimeRange(pitMember.getId(), pitField.getId(), fromDate, toDate);
-            for (PITMembershipView pitMembershipEnded : pitMembershipsEnded) {
-              
-              PITGroup currentPITGroup = GrouperDAOFactory.getFactory().getPITGroup().findById(pitMembershipEnded.getOwnerGroupId(), true);
-              
-              if (!isWheelOrRoot) {
-                Group currentGroup = GrouperDAOFactory.getFactory().getGroup().findByUuid(currentPITGroup.getSourceId(), false);
-  
-                if (currentGroup == null || !currentGroup.canHavePrivilege(loggedInGrouperSession.getSubject(), "read", false)) {
-                  // no access so return
-                  continue;
-                }
-              }
-              
-              eventsPITDeleteMembership.get(momentOfInterestTimestamp).add(pitMembershipEnded);
-              eventsPITDeleteMembershipGroup.get(momentOfInterestTimestamp).add(currentPITGroup);
-              
-              if (pitGroupsForTimelineStatesWithAdditional.size() < maxStatesCount) {
-                pitGroupsForTimelineStatesWithAdditional.add(currentPITGroup);
-              }
-            }
-          }
-          
-          if (membershipGuiContainer.isTraceMembershipTimelineShowProvisioningEvents()) {
-            List<GcGrouperSyncMembership> gcGrouperSyncMembershipsStarted = GrouperProvisioningService.retrieveGcGrouperSyncMembershipsByMemberIdAndInTargetStartTimeRange(pitMember.getSourceId(), fromDate, toDate);
-
-            for (GcGrouperSyncMembership gcGrouperSyncMembership : gcGrouperSyncMembershipsStarted) {
-              String currentGroupId = gcGrouperSyncMembership.getGrouperSyncGroup().getGroupId();
-
-              if (!isWheelOrRoot) {
-                Group currentGroup = GrouperDAOFactory.getFactory().getGroup().findByUuid(currentGroupId, false);
-                GrouperProvisioningTarget currentGrouperProvisioningTarget = allProvisioningTargets.get(gcGrouperSyncMembership.getGrouperSync().getProvisionerName());
-                if (currentGroup == null || currentGrouperProvisioningTarget == null ||
-                    !GrouperProvisioningService.isTargetViewable(currentGrouperProvisioningTarget, loggedInGrouperSession.getSubject(), currentGroup) ||
-                    !currentGroup.canHavePrivilege(loggedInGrouperSession.getSubject(), "read", false)) {
-                  // no access so return
-                  continue;
-                }
-              }
-              
-              eventsProvisioningInTargetStart.get(momentOfInterestTimestamp).add(gcGrouperSyncMembership);        
-              if (!foundGroupIdsForAdditionalStates.contains(currentGroupId) && pitGroupsForTimelineStatesWithAdditional.size() < maxStatesCount) {
-                foundGroupIdsForAdditionalStates.add(currentGroupId);
-                Set<PITGroup> pitGroups = GrouperDAOFactory.getFactory().getPITGroup().findBySourceId(currentGroupId, false);
-                if (pitGroups.size() > 0) {
-                  pitGroupsForTimelineStatesWithAdditional.add(pitGroups.iterator().next());
-                }
-              }
-            }
-            
-            List<GcGrouperSyncMembership> gcGrouperSyncMembershipsEnded = GrouperProvisioningService.retrieveGcGrouperSyncMembershipsByMemberIdAndInTargetEndTimeRange(pitMember.getSourceId(), fromDate, toDate);
-
-            for (GcGrouperSyncMembership gcGrouperSyncMembership : gcGrouperSyncMembershipsEnded) {
-              String currentGroupId = gcGrouperSyncMembership.getGrouperSyncGroup().getGroupId();
-
-              if (!isWheelOrRoot) {
-                Group currentGroup = GrouperDAOFactory.getFactory().getGroup().findByUuid(currentGroupId, false);
-                GrouperProvisioningTarget currentGrouperProvisioningTarget = allProvisioningTargets.get(gcGrouperSyncMembership.getGrouperSync().getProvisionerName());
-                if (currentGroup == null || currentGrouperProvisioningTarget == null ||
-                    !GrouperProvisioningService.isTargetViewable(currentGrouperProvisioningTarget, loggedInGrouperSession.getSubject(), currentGroup) ||
-                    !currentGroup.canHavePrivilege(loggedInGrouperSession.getSubject(), "read", false)) {
-                  // no access so return
-                  continue;
-                }
-              }
-              
-              eventsProvisioningInTargetEnd.get(momentOfInterestTimestamp).add(gcGrouperSyncMembership);
-              if (!foundGroupIdsForAdditionalStates.contains(currentGroupId) && pitGroupsForTimelineStatesWithAdditional.size() < maxStatesCount) {
-                foundGroupIdsForAdditionalStates.add(currentGroupId);
-                Set<PITGroup> pitGroups = GrouperDAOFactory.getFactory().getPITGroup().findBySourceId(currentGroupId, false);
-                if (pitGroups.size() > 0) {
-                  pitGroupsForTimelineStatesWithAdditional.add(pitGroups.iterator().next());
-                }
-              }
-            }
-          }
+          case POINT_IN_TIME_MEMBERSHIP_START:
+            eventsPITAddMembership.get(momentOfInterestTimestamp).add(timelineEvent.getPitMembership());
+            eventsPITAddMembershipGroup.get(momentOfInterestTimestamp).add(timelineEvent.getPitGroup());
+            break;
+          case POINT_IN_TIME_MEMBERSHIP_END:
+            eventsPITDeleteMembership.get(momentOfInterestTimestamp).add(timelineEvent.getPitMembership());
+            eventsPITDeleteMembershipGroup.get(momentOfInterestTimestamp).add(timelineEvent.getPitGroup());
+            break;
+          case PROVISIONING_IN_TARGET_START:
+            eventsProvisioningInTargetStart.get(momentOfInterestTimestamp).add(timelineEvent.getGcGrouperSyncMembership());
+            break;
+          case PROVISIONING_IN_TARGET_END:
+            eventsProvisioningInTargetEnd.get(momentOfInterestTimestamp).add(timelineEvent.getGcGrouperSyncMembership());
+            break;
+          default:
+            throw new RuntimeException("Not expecting timeline event type: " + timelineEvent.getType());
         }
-        
-        for (int i = 0; i < momentsOfInterest.size(); i++) {
-          Timestamp momentOfInterestTimestamp = momentsOfInterest.get(i);
-          Timestamp toDate = toDates.get(momentOfInterestTimestamp);
-
-          for (PITGroup pitGroupForState : pitGroupsForTimelineStatesWithAdditional) {
-            
-            Set<PITMembershipView> pitMembershipsForState = GrouperDAOFactory.getFactory().getPITMembershipView().findAllByPITOwnerAndPITMemberAndPITField(pitGroupForState.getId(), pitMember.getId(), pitField.getId(), toDate, toDate, null);
-            if (pitMembershipsForState.size() > 0) {
-              states.get(momentOfInterestTimestamp).put(pitGroupForState, true);
-            } else {
-              states.get(momentOfInterestTimestamp).put(pitGroupForState, false);
-            }
-          }
-        }
-        
-        return null;
       }
-    });
-    
-    if (momentsOfInterest.size() == 0) {
-      return;
+
+      for (MembershipTraceTimelineState timelineState : timelineMoment.getStates()) {
+        states.get(momentOfInterestTimestamp).put(timelineState.getPitGroup(), timelineState.isMember());
+      }
     }
     
     StringBuilder result = new StringBuilder();
@@ -875,25 +530,19 @@ public class UiV2Membership {
     grouperRequestContainer.getMembershipGuiContainer().setTraceMembershipTimelineString(result.toString());
   }
   
-  private void traceMembershipHelperCurrent(MembershipPathGroup membershipPathGroup, Subject subject, Set<String> memberIdsForTimelineAuditQuery, Set<PITGroup> pitGroupsForTimelineStates) {
+  /**
+   * render the current paths from the trace API
+   * @param membershipTrace
+   */
+  private void traceMembershipHelperCurrent(MembershipTrace membershipTrace) {
     GrouperRequestContainer grouperRequestContainer = GrouperRequestContainer.retrieveFromRequestOrCreate();
     MembershipGuiContainer membershipGuiContainer = grouperRequestContainer.getMembershipGuiContainer();
 
-    Set<MembershipPath> membershipPaths = GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths());
-    
     StringBuilder result = new StringBuilder();
-    
-    //massage the paths to only consider the ones that are allowed
-    int membershipUnallowedCount = 0;
-    List<MembershipPath> membershipPathsAllowed = new ArrayList<MembershipPath>();
-    
-    for (MembershipPath membershipPath : membershipPaths) {
-      if (membershipPath.isPathAllowed()) {
-        membershipPathsAllowed.add(membershipPath);
-      } else {
-        membershipUnallowedCount++;
-      }
-    }
+
+    // the API returns the paths the caller can see, and counts the others
+    int membershipUnallowedCount = membershipTrace.getPathsHiddenCount();
+    List<MembershipTracePath> membershipPathsAllowed = membershipTrace.getPaths();
 
     if (GrouperUtil.length(membershipPathsAllowed) == 0) {
 
@@ -908,8 +557,6 @@ public class UiV2Membership {
       result.append(TextContainer.retrieveFromRequest().getText().get("membershipTraceGroupPathsNotAllowed")).append("<br /><br />\n");
     }
     
-    Set<String> groupIdsForTimeline = new LinkedHashSet<String>();
-    
     //<p>Danielle Knotts is an <a href="#"><span class="label label-inverse">indirect member</span></a> of</p>
     //<p style="margin-left:20px;"><i class="icon-circle-arrow-right"></i> <a href="#">Root : Departments : Information Technology : Staff</a></p>
     //<p style="margin-left:40px;"><i class="icon-circle-arrow-right"></i> which is a <a href="#"><span class="label label-info">direct member</span></a> of</p>
@@ -917,45 +564,34 @@ public class UiV2Membership {
     //<hr />
     boolean firstPath = true;
     // loop through each membership path
-    for (MembershipPath membershipPath : membershipPathsAllowed) {
-      
+    for (MembershipTracePath membershipPath : membershipPathsAllowed) {
+
       if (!firstPath) {
         result.append("<hr />\n");
       }
-      
+
       int pathLineNumber = 0;
       membershipGuiContainer.setLineNumber(pathLineNumber);
       result.append(TextContainer.retrieveFromRequest().getText().get("membershipTracePathFirstLine")).append("\n");
       pathLineNumber++;
       membershipGuiContainer.setLineNumber(pathLineNumber);
-      
+
       boolean firstNode = true;
-      
-      Subject currentSubject = subject;
 
       //loop through each node in the path
-      for (MembershipPathNode membershipPathNode : membershipPath.getMembershipPathNodes()) {
-        
-        Group ownerGroup = membershipPathNode.getOwnerGroup();
-        groupIdsForTimeline.add(ownerGroup.getId());
+      for (MembershipTraceStep membershipTraceStep : membershipPath.getSteps()) {
+
+        Group ownerGroup = membershipTraceStep.getGroup();
 
         if (!firstNode) {
 
-          if (membershipPathNode.isComposite()) {
-            
-            //dont know what branch of the composite we are on... so 
-            Group factor = membershipPathNode.getOtherFactor();
-            // security: the other factor is not on the allowed path, show it only if the user can VIEW it
-            membershipGuiContainer.setGuiGroupFactor(GuiGroupRestrictedFactor.guiGroupIfViewable(factor, 
+          if (membershipTraceStep.isComposite()) {
+
+            // security: the API returns the other factor only if the user can VIEW it, otherwise this shows it as hidden
+            membershipGuiContainer.setGuiGroupFactor(GuiGroupRestrictedFactor.guiGroupIfViewable(membershipTraceStep.getOtherFactor(),
                 GrouperSession.staticGrouperSession().getSubject()));
-            
-            if (factor != null) {
-              if (factor.canHavePrivilege(GrouperSession.staticGrouperSession().getSubject(), "read", false)) {
-                groupIdsForTimeline.add(factor.getId());
-              }
-            }
-            
-            switch(membershipPathNode.getCompositeType()) {
+
+            switch(membershipTraceStep.getCompositeType()) {
               case UNION:
                 
                 result.append(TextContainer.retrieveFromRequest().getText().get("membershipTraceGroupCompositeOfUnion")).append("\n");
@@ -969,45 +605,59 @@ public class UiV2Membership {
                 result.append(TextContainer.retrieveFromRequest().getText().get("membershipTraceGroupCompositeOfMinus")).append("\n");
                 break;
               default:
-                throw new RuntimeException("Not expecting composite type: " + membershipPathNode.getCompositeType());  
+                throw new RuntimeException("Not expecting composite type: " + membershipTraceStep.getCompositeType());
             }
-            
+
           } else {
             result.append(TextContainer.retrieveFromRequest().getText().get("membershipTraceGroupMemberOf")).append("\n");
-            
+
           }
 
           pathLineNumber++;
           membershipGuiContainer.setLineNumber(pathLineNumber);
 
         }
-        
+
         membershipGuiContainer.setGuiGroupCurrent(new GuiGroup(ownerGroup));
-        
-        Membership membership = MembershipFinder.findImmediateMembership(GrouperSession.staticGrouperSession(), ownerGroup, currentSubject, false);
-        membershipGuiContainer.setGuiMembershipCurrent(new GuiMembership(membership));
-        
+
+        // the subject's (or the previous group's) direct membership in this group, null for a composite
+        membershipGuiContainer.setGuiMembershipCurrent(membershipTraceStep.getImmediateMembership() == null
+            ? null : new GuiMembership(membershipTraceStep.getImmediateMembership()));
+
         result.append(TextContainer.retrieveFromRequest().getText().get("membershipTraceGroupLine")).append("\n");
-        
+
         firstNode = false;
         pathLineNumber++;
         membershipGuiContainer.setLineNumber(pathLineNumber);
-        
-        currentSubject = ownerGroup.toSubject();
       }
-      
+
       firstPath = false;
     }
-    
+
     if (result.length() > 0) {
       grouperRequestContainer.getMembershipGuiContainer().setTraceMembershipsString(result.toString());
     }
-    
-    pitGroupsForTimelineStates.addAll(GrouperDAOFactory.getFactory().getPITGroup().findBySourceIdsActive(groupIdsForTimeline));
-    
-    for (Member member : GrouperDAOFactory.getFactory().getMember().findBySubjectIds(groupIdsForTimeline, "g:gsa")) {
-      memberIdsForTimelineAuditQuery.add(member.getId());
-    }
+  }
+
+  /**
+   * a user audit of the timeline, set up for display like the audit screens.  the group and member are looked up
+   * as root, like before the trace moved to the API: the API already checked the caller can READ the group
+   * @param timelineEvent
+   * @return the gui audit entry
+   */
+  private static GuiAuditEntry traceTimelineGuiAuditEntry(final MembershipTraceTimelineEvent timelineEvent) {
+    return (GuiAuditEntry)GrouperSession.internal_callbackRootGrouperSession(new GrouperSessionHandler() {
+
+      @Override
+      public Object callback(GrouperSession theGrouperSession) throws GrouperSessionException {
+        GuiAuditEntry guiUserAudit = new GuiAuditEntry(timelineEvent.getAuditEntry());
+        if (timelineEvent.getType() != MembershipTraceTimelineEventType.USER_AUDIT_DELETE_GROUP) {
+          guiUserAudit.internal_setupMember();
+        }
+        guiUserAudit.internal_setupGroup();
+        return guiUserAudit;
+      }
+    });
   }
 
   /**
@@ -1065,31 +715,12 @@ public class UiV2Membership {
       grouperRequestContainer.getGroupContainer().getGuiGroup().setShowBreadcrumbLink(true);
       grouperRequestContainer.getSubjectContainer().getGuiSubject().setShowBreadcrumbLink(true);
   
-      List<MembershipPath> allMembershipPaths = new ArrayList<MembershipPath>();
-      {
-        MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(group, member);
-        allMembershipPaths.addAll(GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths()));
-      }
-      
-      //lets try with every entity too
-      Subject everyEntitySubject = SubjectFinder.findAllSubject();
-      {
-        MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(group, everyEntitySubject);
-        allMembershipPaths.addAll(GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths()));
-      }
-            
-      //massage the paths to only consider the ones that are allowed
-      int membershipUnallowedCount = 0;
-      List<MembershipPath> membershipPathsAllowed = new ArrayList<MembershipPath>();
+      // all privileges of the subject and of everyone (EveryEntity), from the trace API
+      MembershipTrace membershipTrace = new MembershipTrace().assignGroup(group).assignSubject(subject)
+          .assignAllPrivileges(true).trace();
+      int membershipUnallowedCount = membershipTrace.getPathsHiddenCount();
+      List<MembershipTracePath> membershipPathsAllowed = membershipTrace.getPaths();
 
-      for (MembershipPath membershipPath : allMembershipPaths) {
-        if (membershipPath.isPathAllowed()) {
-          membershipPathsAllowed.add(membershipPath);
-        } else {
-          membershipUnallowedCount++;
-        }
-      }
-  
       if (membershipUnallowedCount > 0) {
         membershipGuiContainer.setPathCountNotAllowed(membershipUnallowedCount);
         guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.info,
@@ -1119,16 +750,15 @@ public class UiV2Membership {
   }
 
   /**
-   * trace the 
-   * @param membershipPathsAllowed
+   * render the privilege paths from the trace API
+   * @param membershipPathsAllowed the paths the caller can see
    * @param isGroup
    * @param isStem
    * @param isAttributeDef
    */
-  public void tracePrivilegesHelper(List<MembershipPath> membershipPathsAllowed, boolean isGroup, boolean isStem, boolean isAttributeDef) {
-    
+  public void tracePrivilegesHelper(List<MembershipTracePath> membershipPathsAllowed, boolean isGroup, boolean isStem, boolean isAttributeDef) {
+
     StringBuilder result = new StringBuilder();
-    Subject everyEntitySubject = SubjectFinder.findAllSubject();
 
     GrouperRequestContainer grouperRequestContainer = GrouperRequestContainer.retrieveFromRequestOrCreate();
     
@@ -1141,20 +771,20 @@ public class UiV2Membership {
     //<hr />
     boolean firstPath = true;
     // loop through each membership path
-    for (MembershipPath membershipPath : membershipPathsAllowed) {
-      
+    for (MembershipTracePath membershipPath : membershipPathsAllowed) {
+
       if (!firstPath) {
         result.append("<hr />\n");
       }
-      
+
       int pathLineNumber = 0;
       membershipGuiContainer.setLineNumber(pathLineNumber);
-      
-      //get privs like ADMIN, READ
+
+      //get privs like ADMIN, READ.  sorted by name like before the trace moved to the API
       {
         StringBuilder privilegeNames = new StringBuilder();
         boolean first = true;
-        for (Field field : GrouperUtil.nonNull(membershipPath.getFieldsIncludingImplied())) {
+        for (Field field : new TreeSet<Field>(membershipPath.getFieldsIncludingImplied())) {
           if (!first) {
             privilegeNames.append(", ");
           }
@@ -1175,33 +805,33 @@ public class UiV2Membership {
       {
         StringBuilder privilegeNames = new StringBuilder();
         boolean first = true;
-        for (Field field : GrouperUtil.nonNull(membershipPath.getFields())) {
+        for (Field field : new TreeSet<Field>(membershipPath.getFields())) {
           if (!first) {
             privilegeNames.append(", ");
           }
-          
+
           String textKey = "priv." + field.getName() + "Upper";
 
           String privilegeLabel = TextContainer.retrieveFromRequest().getText().get(textKey);
-          
+
           privilegeNames.append(privilegeLabel);
-          
+
           first = false;
         }
-        
+
         membershipGuiContainer.setPrivilegeLabelsString(privilegeNames.toString());
       }
 
-      
+
       result.append(TextContainer.retrieveFromRequest().getText().get("privilegesTracePrivilegesLine")).append("\n");
       if (membershipPath.getMembershipType() == MembershipType.IMMEDIATE) {
-        if (SubjectHelper.eq(everyEntitySubject, membershipPath.getMember().getSubject())) {
+        if (membershipPath.isEveryEntity()) {
           result.append(TextContainer.retrieveFromRequest().getText().get("privilegesTracePathEveryEntityFirstLine")).append("\n");
         } else {
           result.append(TextContainer.retrieveFromRequest().getText().get("privilegesTracePathFirstLine")).append("\n");
         }
       } else {
-        if (SubjectHelper.eq(everyEntitySubject, membershipPath.getMember().getSubject())) {
+        if (membershipPath.isEveryEntity()) {
           result.append(TextContainer.retrieveFromRequest().getText().get("privilegesTraceMembershipPathEveryEntityFirstLine")).append("\n");
         } else {
           result.append(TextContainer.retrieveFromRequest().getText().get("membershipTracePathFirstLine")).append("\n");
@@ -1213,24 +843,22 @@ public class UiV2Membership {
       boolean firstNode = true;
       
       //loop through each node in the path
-      for (int i = 0; i < GrouperUtil.length(membershipPath.getMembershipPathNodes()); i++) {
-        
-        MembershipPathNode membershipPathNode = membershipPath.getMembershipPathNodes().get(i);
-        
-        Group ownerGroup = membershipPathNode.getOwnerGroup();
-        Stem ownerStem = membershipPathNode.getOwnerStem();
-        AttributeDef ownerAttributeDef = membershipPathNode.getOwnerAttributeDef();
- 
+      for (int i = 0; i < GrouperUtil.length(membershipPath.getSteps()); i++) {
+
+        MembershipTraceStep membershipTraceStep = membershipPath.getSteps().get(i);
+
+        Group ownerGroup = membershipTraceStep.getGroup();
+        Stem ownerStem = membershipTraceStep.getStem();
+        AttributeDef ownerAttributeDef = membershipTraceStep.getAttributeDef();
+
         if (!firstNode) {
- 
-          if (membershipPathNode.isComposite()) {
-            
-            //dont know what branch of the composite we are on... so 
-            Group factor = membershipPathNode.getOtherFactor();
-            // security: the other factor is not on the allowed path, show it only if the user can VIEW it
-            membershipGuiContainer.setGuiGroupFactor(GuiGroupRestrictedFactor.guiGroupIfViewable(factor, 
+
+          if (membershipTraceStep.isComposite()) {
+
+            // security: the API returns the other factor only if the user can VIEW it, otherwise this shows it as hidden
+            membershipGuiContainer.setGuiGroupFactor(GuiGroupRestrictedFactor.guiGroupIfViewable(membershipTraceStep.getOtherFactor(),
                 GrouperSession.staticGrouperSession().getSubject()));
-            switch(membershipPathNode.getCompositeType()) {
+            switch(membershipTraceStep.getCompositeType()) {
               case UNION:
                 
                 result.append(TextContainer.retrieveFromRequest().getText().get("membershipTraceGroupCompositeOfUnion")).append("\n");
@@ -1244,13 +872,13 @@ public class UiV2Membership {
                 result.append(TextContainer.retrieveFromRequest().getText().get("membershipTraceGroupCompositeOfMinus")).append("\n");
                 break;
               default:
-                throw new RuntimeException("Not expecting composite type: " + membershipPathNode.getCompositeType());  
+                throw new RuntimeException("Not expecting composite type: " + membershipTraceStep.getCompositeType());
             }
-            
+
           } else {
-            
+
             //if last line
-            if (i == GrouperUtil.length(membershipPath.getMembershipPathNodes()) - 1) {
+            if (i == GrouperUtil.length(membershipPath.getSteps()) - 1) {
               result.append(TextContainer.retrieveFromRequest().getText().get("privilegesTracePathLastLine")).append("\n");
               
             } else {
@@ -1343,30 +971,10 @@ public class UiV2Membership {
       grouperRequestContainer.getStemContainer().getGuiStem().setShowBreadcrumbLink(true);
       grouperRequestContainer.getSubjectContainer().getGuiSubject().setShowBreadcrumbLink(true);
   
-      List<MembershipPath> allMembershipPaths = new ArrayList<MembershipPath>();
-      {
-        MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(stem, member);
-        allMembershipPaths.addAll(GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths()));
-      }
-      
-      //lets try with every entity too
-      Subject everyEntitySubject = SubjectFinder.findAllSubject();
-      {
-        MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(stem, everyEntitySubject);
-        allMembershipPaths.addAll(GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths()));
-      }
-            
-      //massage the paths to only consider the ones that are allowed
-      int membershipUnallowedCount = 0;
-      List<MembershipPath> membershipPathsAllowed = new ArrayList<MembershipPath>();
-  
-      for (MembershipPath membershipPath : allMembershipPaths) {
-        if (membershipPath.isPathAllowed()) {
-          membershipPathsAllowed.add(membershipPath);
-        } else {
-          membershipUnallowedCount++;
-        }
-      }
+      // all privileges of the subject and of everyone (EveryEntity), from the trace API
+      MembershipTrace membershipTrace = new MembershipTrace().assignStem(stem).assignSubject(subject).trace();
+      int membershipUnallowedCount = membershipTrace.getPathsHiddenCount();
+      List<MembershipTracePath> membershipPathsAllowed = membershipTrace.getPaths();
 
       if (membershipUnallowedCount > 0) {
         membershipGuiContainer.setPathCountNotAllowed(membershipUnallowedCount);
@@ -1452,30 +1060,10 @@ public class UiV2Membership {
       grouperRequestContainer.getAttributeDefContainer().getGuiAttributeDef().setShowBreadcrumbLink(true);
       grouperRequestContainer.getSubjectContainer().getGuiSubject().setShowBreadcrumbLink(true);
   
-      List<MembershipPath> allMembershipPaths = new ArrayList<MembershipPath>();
-      {
-        MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(attributeDef, member);
-        allMembershipPaths.addAll(GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths()));
-      }
-      
-      //lets try with every entity too
-      Subject everyEntitySubject = SubjectFinder.findAllSubject();
-      {
-        MembershipPathGroup membershipPathGroup = MembershipPathGroup.analyzePrivileges(attributeDef, everyEntitySubject);
-        allMembershipPaths.addAll(GrouperUtil.nonNull(membershipPathGroup.getMembershipPaths()));
-      }
-            
-      //massage the paths to only consider the ones that are allowed
-      int membershipUnallowedCount = 0;
-      List<MembershipPath> membershipPathsAllowed = new ArrayList<MembershipPath>();
-  
-      for (MembershipPath membershipPath : allMembershipPaths) {
-        if (membershipPath.isPathAllowed()) {
-          membershipPathsAllowed.add(membershipPath);
-        } else {
-          membershipUnallowedCount++;
-        }
-      }
+      // all privileges of the subject and of everyone (EveryEntity), from the trace API
+      MembershipTrace membershipTrace = new MembershipTrace().assignAttributeDef(attributeDef).assignSubject(subject).trace();
+      int membershipUnallowedCount = membershipTrace.getPathsHiddenCount();
+      List<MembershipTracePath> membershipPathsAllowed = membershipTrace.getPaths();
   
       if (membershipUnallowedCount > 0) {
         membershipGuiContainer.setPathCountNotAllowed(membershipUnallowedCount);

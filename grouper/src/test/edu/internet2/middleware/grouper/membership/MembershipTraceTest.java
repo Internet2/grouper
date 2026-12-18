@@ -18,8 +18,10 @@ package edu.internet2.middleware.grouper.membership;
 import java.util.ArrayList;
 import java.util.List;
 
+import edu.internet2.middleware.grouper.Field;
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
+import edu.internet2.middleware.grouper.GroupType;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.MembershipSave;
 import edu.internet2.middleware.grouper.SubjectFinder;
@@ -355,6 +357,83 @@ public class MembershipTraceTest extends GrouperTest {
       membershipTrace = new MembershipTrace().assignGroup(privGroup)
           .assignSubject(SubjectTestHelper.SUBJ4).assignField(AccessPrivilege.UPDATE.getField()).trace();
       assertFalse(membershipTrace.isHasMembership());
+    } finally {
+      GrouperSession.stopQuietly(grouperSession);
+    }
+  }
+
+  /**
+   * custom lists are not traced, not even by root: their read privilege can be stricter than READ
+   */
+  public void testCustomListNotTraced() {
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    try {
+      GroupType groupType = GroupType.createType(grouperSession, "traceCustomListType");
+      Field customList = groupType.addList(grouperSession, "traceCustomList", AccessPrivilege.ADMIN, AccessPrivilege.ADMIN);
+      this.staff.addType(groupType);
+      this.staff.addMember(SubjectTestHelper.SUBJ0, customList);
+
+      try {
+        new MembershipTrace().assignGroup(this.staff).assignSubject(SubjectTestHelper.SUBJ0)
+            .assignField(customList).trace();
+        fail("custom lists should not be traced");
+      } catch (RuntimeException re) {
+        assertTrue(re.getMessage(), re.getMessage().contains("members list or a group privilege"));
+      }
+    } finally {
+      GrouperSession.stopQuietly(grouperSession);
+    }
+  }
+
+  /**
+   * all privileges at once (the UI group privilege trace): the path through staff and the one granted to everyone
+   */
+  public void testAllPrivileges() {
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    try {
+      Group privGroup = new GroupSave(grouperSession).assignName("test:trace:privGroup").assignCreateParentStemsIfNotExist(true).save();
+      privGroup.grantPriv(this.staff.toSubject(), AccessPrivilege.ADMIN, false);
+      privGroup.grantPriv(SubjectFinder.findAllSubject(), AccessPrivilege.OPTIN, false);
+
+      MembershipTrace membershipTrace = new MembershipTrace().assignGroup(privGroup)
+          .assignSubject(SubjectTestHelper.SUBJ0).assignAllPrivileges(true).trace();
+      assertTrue(membershipTrace.isPrivilegeTrace());
+      assertTrue(membershipTrace.isHasMembership());
+
+      boolean foundStaff = false;
+      boolean foundEveryEntity = false;
+      for (MembershipTracePath tracePath : membershipTrace.getPaths()) {
+        if (tracePath.isEveryEntity()) {
+          foundEveryEntity = true;
+          assertTrue(tracePath.getFields().contains(AccessPrivilege.OPTIN.getField()));
+        } else if (pathString(tracePath).equals("test:trace:staff > test:trace:privGroup")) {
+          foundStaff = true;
+          assertTrue(tracePath.getFields().contains(AccessPrivilege.ADMIN.getField()));
+        }
+      }
+      assertTrue(foundStaff);
+      assertTrue(foundEveryEntity);
+
+      // a field and all privileges together is refused
+      try {
+        new MembershipTrace().assignGroup(privGroup).assignSubject(SubjectTestHelper.SUBJ0)
+            .assignAllPrivileges(true).assignField(AccessPrivilege.UPDATE.getField()).trace();
+        fail("field and all privileges");
+      } catch (RuntimeException re) {
+        assertTrue(re.getMessage(), re.getMessage().contains("not both"));
+      }
+    } finally {
+      GrouperSession.stopQuietly(grouperSession);
+    }
+
+    // all privileges needs ADMIN, like one privilege: subject 2 only has READ
+    grouperSession = GrouperSession.start(SubjectTestHelper.SUBJ2);
+    try {
+      new MembershipTrace().assignGroup(this.appUsers).assignSubject(SubjectTestHelper.SUBJ0)
+          .assignAllPrivileges(true).trace();
+      fail("needs ADMIN");
+    } catch (InsufficientPrivilegeException ipe) {
+      // good
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }
