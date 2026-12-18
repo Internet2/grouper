@@ -286,6 +286,10 @@ public class GrouperUiUrlOperationGuard {
       "UiV2Provisioning.viewProvisioningTargetDetailsOnSubject",
       "UiV2Provisioning.viewProvisioningTargetDetailsOnSubjectMembership",
       "UiV2Provisioning.viewProvisioningTargetLogsOnGroup",
+      // GRP-7685: the error page that CSRFGuard and GrouperUiRestServlet redirect to (e.g. code=csrf after a session timeout).
+      // The browser keeps the header when it follows the redirect, so if this were refused the user would get the
+      // "cannot be run from a link" message instead of the page reloading with the new CSRF token
+      "UiV2Public.index",
       "UiV2Public.postIndex",
       "UiV2Role.roleEditInheritance",
       "UiV2Rules.viewAllRules",

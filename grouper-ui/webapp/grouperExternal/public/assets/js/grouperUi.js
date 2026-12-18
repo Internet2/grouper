@@ -1162,15 +1162,13 @@ function ajax(theUrl, options) {
             var locationOperation = guiGetOperationFromUrl(location.href);
   
             //lets add something bogus to the request so the request is actually sent and not retrieved from cache
-            var newLocation=location.href;
+            // GRP-7685: the value is the time of the reload.  Reload again (e.g. another tab got a new session) unless this
+            // page was just reloaded for a CSRF error, so it can not loop
+            var nowMillis = new Date().getTime();
+            if (nowMillis - guiCsrfExtraParamMillis(location.href) > 10000) {
             
-            if (newLocation.indexOf('csrfExtraParam') == -1) {
-            
-              if (newLocation.indexOf('?') == -1) {
-                newLocation += '?csrfExtraParam=xyz';
-              } else {
-                newLocation += '&csrfExtraParam=xyz';
-              }
+              var newLocation = location.href.replace(/([?&])csrfExtraParam=[^&#]*&?/, '$1').replace(/[?&](?=#|$)/, '');
+              newLocation += (newLocation.indexOf('?') == -1 ? '?' : '&') + 'csrfExtraParam=' + nowMillis;
     
               //this means its a post
               if (grouperOriginalAjaxOperation != null && grouperOriginalAjaxOperation != locationOperation) {
@@ -1197,6 +1195,16 @@ function ajax(theUrl, options) {
   });
   
   return false;
+}
+
+/**
+ * GRP-7685: when the page was reloaded for a CSRF error
+ * @param url
+ * @return the millis in the csrfExtraParam param, or 0 if it is not there or not a time (older UIs used xyz)
+ */
+function guiCsrfExtraParamMillis(url) {
+  var match = /[?&]csrfExtraParam=([0-9]+)/.exec(url);
+  return match == null ? 0 : parseInt(match[1], 10);
 }
 
 /**

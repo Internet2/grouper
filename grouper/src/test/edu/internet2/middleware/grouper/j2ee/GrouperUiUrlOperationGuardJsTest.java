@@ -205,7 +205,7 @@ public class GrouperUiUrlOperationGuardJsTest extends TestCase {
     Set<String> allowlist = allowlist();
     assertTrue("allowlist looks too small: " + allowlist.size(), allowlist.size() > 100);
     for (String screen : new String[] {"UiV2Main.indexMain", "UiV2Group.viewGroup", "UiV2Stem.viewStem",
-        "UiV2Subject.viewSubject", "UiV2Public.postIndex"}) {
+        "UiV2Subject.viewSubject", "UiV2Public.index", "UiV2Public.postIndex"}) {
       assertTrue("screen should be allowed: " + screen, allowlist.contains(screen));
     }
     for (String action : ACTIONS) {

@@ -126,6 +126,33 @@ public class GrouperUiUrlOperationGuardTest extends TestCase {
     assertTrue("These operations in GrouperUiUrlOperationGuard allowedOperations do not exist: " + missing, missing.size() == 0);
   }
 
+  /**
+   * GRP-7685: the CSRFGuard error page (where an ajax request goes after a session timeout) must be allowed, since the
+   * browser keeps the URL operation header when it follows the redirect.  Otherwise links show "cannot be run from a
+   * link" instead of reloading the page with the new CSRF token
+   */
+  public void testCsrfRedirectPageAllowed() {
+    File grouperUiDir = grouperUiDir();
+    if (grouperUiDir == null) {
+      System.out.println("Cant find grouper-ui source dir, skipping " + this.getName());
+      return;
+    }
+    String overlay = GrouperUtil.readFileIntoString(new File(grouperUiDir, "conf/Owasp.CsrfGuard.overlay.properties"));
+    Matcher matcher = Pattern.compile("(?m)^org\\.owasp\\.csrfguard\\.action\\.Redirect\\.Page\\s*=\\s*\\S*/([A-Za-z0-9]+\\.[A-Za-z0-9]+)\\?(\\S*)$").matcher(overlay);
+    assertTrue("CSRFGuard redirect page not found in Owasp.CsrfGuard.overlay.properties", matcher.find());
+    List<String> operations = new ArrayList<String>();
+    operations.add(matcher.group(1));
+    Matcher operationMatcher = OPERATION_PATTERN.matcher(matcher.group(2));
+    while (operationMatcher.find()) {
+      operations.add(operationMatcher.group(1) + "." + operationMatcher.group(2));
+    }
+    assertTrue(operations.toString(), operations.contains("UiV2Public.index"));
+    for (String operation : operations) {
+      assertTrue("CSRFGuard redirect page operation must be allowed from the URL: " + operation, 
+          GrouperUiUrlOperationGuard.allowedOperations().contains(operation));
+    }
+  }
+
   /** class name to source */
   private Map<String, String> serviceLogicSource = new TreeMap<String, String>();
 

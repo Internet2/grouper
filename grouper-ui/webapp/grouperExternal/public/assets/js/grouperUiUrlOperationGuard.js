@@ -51,8 +51,8 @@
   var IN_PAGE_LINK_MILLIS = 10000;
 
   /** same text as GRP-7503 guiMiscUrlOperationNotAllowed (older releases do not have that key) */
-  var NOT_ALLOWED_MESSAGE = 'This action cannot be run from a link, bookmark, or by refreshing the page.  '
-      + 'Use the button or menu on the screen instead.';
+  var NOT_ALLOWED_MESSAGE = 'This action cannot be run from a link, bookmark, or by refreshing the page, so it was not run.  '
+      + 'Use the button or menu on the screen instead.  If your session expired, reload the page and try again.';
 
   var config = window.grouperUrlOperationGuardConfig || {};
 
@@ -313,6 +313,7 @@
     'UiV2Provisioning.viewProvisioningTargetDetailsOnSubject',
     'UiV2Provisioning.viewProvisioningTargetDetailsOnSubjectMembership',
     'UiV2Provisioning.viewProvisioningTargetLogsOnGroup',
+    'UiV2Public.index',
     'UiV2Public.postIndex',
     'UiV2Role.roleEditInheritance',
     'UiV2Rules.viewAllRules',
