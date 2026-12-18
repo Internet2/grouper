@@ -1152,29 +1152,34 @@ public class UiV2Membership {
       String hasMembershipString = request.getParameter("hasMembership[]");
       boolean hasMembership = GrouperUtil.booleanValue(hasMembershipString, false);
 
-
+      // the dates are only for a direct membership.  Group.addOrEditMember keeps (or adds) the membership
+      // if a date is passed, so when direct member is unchecked, ignore the dates the screen filled in,
+      // or the member would not be removed
       Date startDate = null;
-      try {
-        String startDateString = request.getParameter("startDate");
-        startDate = GrouperUtil.stringToTimestampTimeRequiredLocalDateTime(startDateString);
-      } catch (Exception e) {
-        guiResponseJs.addAction(GuiScreenAction.newValidationMessage(GuiMessageType.error,
-            "#member-start-date",
-            TextContainer.retrieveFromRequest().getText().get("membershipEditFromDateInvalid")));
-        return;
+      Date endDate = null;
+
+      if (hasMembership) {
+        try {
+          String startDateString = request.getParameter("startDate");
+          startDate = GrouperUtil.stringToTimestampTimeRequiredLocalDateTime(startDateString);
+        } catch (Exception e) {
+          guiResponseJs.addAction(GuiScreenAction.newValidationMessage(GuiMessageType.error,
+              "#member-start-date",
+              TextContainer.retrieveFromRequest().getText().get("membershipEditFromDateInvalid")));
+          return;
+        }
+
+        try {
+          String endDateString = request.getParameter("endDate");
+          endDate = GrouperUtil.stringToTimestampTimeRequiredLocalDateTime(endDateString);
+        } catch (Exception e) {
+          guiResponseJs.addAction(GuiScreenAction.newValidationMessage(GuiMessageType.error,
+              "#member-end-date",
+              TextContainer.retrieveFromRequest().getText().get("membershipEditToDateInvalid")));
+          return;
+        }
       }
 
-      Date endDate = null;
-      try {
-        String endDateString = request.getParameter("endDate");
-        endDate = GrouperUtil.stringToTimestampTimeRequiredLocalDateTime(endDateString);
-      } catch (Exception e) {
-        guiResponseJs.addAction(GuiScreenAction.newValidationMessage(GuiMessageType.error,
-            "#member-end-date",
-            TextContainer.retrieveFromRequest().getText().get("membershipEditToDateInvalid")));
-        return;
-      }
-      
       if (startDate != null && endDate != null && !endDate.after(startDate)) {
         guiResponseJs.addAction(GuiScreenAction.newValidationMessage(GuiMessageType.error,
             "#member-end-date",
