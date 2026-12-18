@@ -338,7 +338,9 @@ public class GrouperToolRegistration {
     GrouperToolRegistry.register(new GrouperToolLegacyAdapter("membership_trace",
         GrouperToolCategory.readonly) {
       public GrouperToolResultBound resultBound() {
-        // one group and subject, paths capped at GrouperMcpMembershipTrace.MAX_PATHS
+        // one group, folder or attribute definition and subject, paths capped at GrouperMcpMembershipTrace.MAX_PATHS,
+        // the timeline (only when asked for) capped at its most recent moments by MembershipTraceHistory, and events
+        // and states per moment at GrouperMcpMembershipTrace.MAX_EVENTS_PER_MOMENT and MAX_STATES_PER_MOMENT
         return GrouperToolResultBound.cappedInTool;
       }
       public ObjectNode toolDefinition(GrouperMcpAuthUser authUser) {

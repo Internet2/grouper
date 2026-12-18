@@ -578,6 +578,36 @@ public class MembershipTraceHistoryTest extends GrouperTest {
       assertEquals(Boolean.FALSE, state(moment, this.outer));
       assertEquals(Boolean.FALSE, state(moment, this.app));
       assertEquals("a group an event names gets a state", Boolean.TRUE, state(moment, this.other));
+      assertFalse(membershipTrace.isTimelineOlderMomentsNotShown());
+    } finally {
+      GrouperSession.stopQuietly(grouperSession);
+    }
+  }
+
+  /**
+   * subject 0 added to and removed from inner in 12 different seconds: the timeline stops at 11 moments and says
+   * older ones were left out
+   */
+  public void testTimelineOlderMomentsNotShown() {
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    try {
+      // moments are by the second
+      for (int i = 0; i < 6; i++) {
+        GrouperUtil.sleep(1100);
+        this.inner.addMember(SubjectTestHelper.SUBJ0);
+        ChangeLogTempToEntity.convertRecords();
+        GrouperUtil.sleep(1100);
+        this.inner.deleteMember(SubjectTestHelper.SUBJ0);
+        ChangeLogTempToEntity.convertRecords();
+      }
+
+      // no event range, so moments a second apart are not combined
+      MembershipTrace membershipTrace = new MembershipTrace().assignGroup(this.app)
+          .assignSubject(SubjectTestHelper.SUBJ0).assignIncludeFormer(true).assignIncludeTimeline(true)
+          .assignTimelineEventsTimeRangeInSeconds(0).trace();
+
+      assertEquals(11, membershipTrace.getTimelineMoments().size());
+      assertTrue(membershipTrace.isTimelineOlderMomentsNotShown());
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }

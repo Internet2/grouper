@@ -410,6 +410,13 @@ public class MembershipTrace {
   }
 
   /**
+   * @return true if the timeline stopped at its most recent moments (at most 11) and older ones were left out
+   */
+  public boolean isTimelineOlderMomentsNotShown() {
+    return this.history != null && this.history.isTimelineOlderMomentsNotShown();
+  }
+
+  /**
    * look for a former membership when the subject has no current path, from point in time data (membership
    * traces only).  Off by default: it queries the point in time tables
    * @param theIncludeFormer

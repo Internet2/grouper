@@ -306,6 +306,9 @@ public class MembershipTraceHistory {
   /** the timeline, most recent moment first, null if not asked for or the subject is not in point in time */
   private List<MembershipTraceTimelineMoment> timelineMoments = null;
 
+  /** true if the timeline stopped at its most recent moments and older ones were left out */
+  private boolean timelineOlderMomentsNotShown = false;
+
   /** point in time group of the traced group, null if not in point in time yet */
   private PITGroup pitGroup;
 
@@ -359,6 +362,13 @@ public class MembershipTraceHistory {
   }
 
   /**
+   * @return true if the timeline stopped at its most recent moments (at most 11) and older ones were left out
+   */
+  public boolean isTimelineOlderMomentsNotShown() {
+    return this.timelineOlderMomentsNotShown;
+  }
+
+  /**
    * @param groupIds ids of groups on the visible current paths, whose membership changes make the moments
    */
   void addCurrentPathGroupIds(Collection<String> groupIds) {
@@ -407,6 +417,7 @@ public class MembershipTraceHistory {
   void traceTimeline() {
 
     this.timelineMoments = null;
+    this.timelineOlderMomentsNotShown = false;
 
     if (this.pitMember == null) {
       // not in point in time (yet)
@@ -504,6 +515,7 @@ public class MembershipTraceHistory {
     for (int i = 0; i < preliminaryMomentsOfInterestDescList.size(); i++) {
       // like the UI: at most 11 moments
       if (count > 10) {
+        this.timelineOlderMomentsNotShown = true;
         break;
       }
       count++;

@@ -81,7 +81,8 @@ public class GrouperAiAgentToolSummaries {
         + "point in time.");
 
     summary("membership_trace", "Explain why a subject is a member of a group, or has a "
-        + "privilege on it: the paths through nested groups and composites, in one call.");
+        + "privilege on a group, folder or attribute definition: the paths through nested groups and composites, "
+        + "in one call.  Past memberships and a timeline only when asked for (slow).");
 
     summary("institutional_tools", "Run this institution's own tools (GSH templates): action "
         + "'schema' with a template's configId gives its inputs, then 'execute' runs it.");
