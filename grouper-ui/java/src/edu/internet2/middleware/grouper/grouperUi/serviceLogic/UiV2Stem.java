@@ -1112,7 +1112,16 @@ public class UiV2Stem {
       if (stem != null) {
         grouperRequestContainer.getStemContainer().setGuiStem(new GuiStem(stem));      
   
-        if (requireStemPrivilege && !grouperRequestContainer.getStemContainer().isCanAdminPrivileges()) {
+        // check view first: the admin and create messages show the folder name
+        if (!grouperRequestContainer.getStemContainer().isCanViewPrivileges()) {
+          // GRP-5409 (backport): the static StemFinder lookups above are not an authorization
+          // check, so a folder the user cannot see (no privilege on it and nothing visible
+          // inside it) gets the same "cant find" error as a missing folder.  Otherwise a direct
+          // link or a walked stemIndex shows a hidden folder's name, id and description.
+          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, 
+              TextContainer.retrieveFromRequest().getText().get("stemCantFindStem")));
+          addedError = true;
+        } else if (requireStemPrivilege && !grouperRequestContainer.getStemContainer().isCanAdminPrivileges()) {
           
           guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, 
               TextContainer.retrieveFromRequest().getText().get("stemNotAllowedToAdminStem")));
@@ -1124,14 +1133,6 @@ public class UiV2Stem {
               TextContainer.retrieveFromRequest().getText().get("stemNotAllowedToCreateGroupsStem")));
           addedError = true;
   
-        } else if (!grouperRequestContainer.getStemContainer().isCanViewPrivileges()) {
-          // GRP-5409 (backport): the static StemFinder lookups above are not an authorization
-          // check, so a folder the user cannot see (no privilege on it and nothing visible
-          // inside it) gets the same "cant find" error as a missing folder.  Otherwise a direct
-          // link or a walked stemIndex shows a hidden folder's name, id and description.
-          guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, 
-              TextContainer.retrieveFromRequest().getText().get("stemCantFindStem")));
-          addedError = true;
         } else {
           result.setStem(stem);
           List<GrouperObjectTypesAttributeValue> attributeValuesForGroup = GrouperObjectTypesConfiguration.getGrouperObjectTypesAttributeValues(stem);
