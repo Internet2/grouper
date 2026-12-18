@@ -63,7 +63,7 @@ public class PrivilegeStemInheritanceFinderTest extends GrouperTest {
     
     assertEquals(2, effectivePrivileges.size());
     assertTrue(effectivePrivileges.contains(NamingPrivilege.CREATE));
-    assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_ADMIN));
+    assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_VIEW));
     
     Group testGroup1 = new GroupSave().assignName("test1:testGroup1").assignCreateParentStemsIfNotExist(true).save();
 
@@ -86,12 +86,13 @@ public class PrivilegeStemInheritanceFinderTest extends GrouperTest {
         .assignSubject(SubjectTestHelper.SUBJ0)
         .assignRunAsRoot(true).assignStemName(parentStem.getName()).findEffectivePrivileges();
         
-    assertEquals(5, effectivePrivileges.size());
+    assertEquals(6, effectivePrivileges.size());
     assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM));
     assertTrue(effectivePrivileges.contains(NamingPrivilege.CREATE));
     assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_ADMIN));
     assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_ATTR_READ));
     assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_ATTR_UPDATE));
+    assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_VIEW));
     
     assignedPrivileges = new PrivilegeStemInheritanceFinder()
         .assignSubject(SubjectTestHelper.SUBJ0)
@@ -107,7 +108,7 @@ public class PrivilegeStemInheritanceFinderTest extends GrouperTest {
         .assignRunAsRoot(true).assignStemName(childStem.getName()).findEffectivePrivileges();
     
     assertEquals(2, effectivePrivileges.size());
-    assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_ADMIN));
+    assertTrue(effectivePrivileges.contains(NamingPrivilege.STEM_VIEW));
     assertTrue(effectivePrivileges.contains(NamingPrivilege.CREATE));
     
   }

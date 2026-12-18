@@ -95,7 +95,7 @@ public class NamingPrivilege implements GrouperPrivilege, Comparable<Object> {
   
   /** these privileges are implied by CREATE  */
   public static Set<Privilege> CREATE_IMPLIED_PRIVILEGES = Collections.unmodifiableSet(
-      GrouperUtil.toSet(CREATE, STEM_ADMIN));
+      GrouperUtil.toSet(CREATE, STEM_VIEW));
   
   /** these privileges are implied by STEM_ATTR_READ  */
   public static Set<Privilege> STEM_ATTR_READ_IMPLIED_PRIVILEGES = Collections.unmodifiableSet(

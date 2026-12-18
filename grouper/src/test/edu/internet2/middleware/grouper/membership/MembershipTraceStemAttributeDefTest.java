@@ -113,6 +113,13 @@ public class MembershipTraceStemAttributeDefTest extends GrouperTest {
 
       MembershipTracePath path = membershipTrace.getPaths().get(0);
       assertTrue(path.getFields().contains(NamingPrivilege.CREATE.getField()));
+
+      // CREATE implies folder view, not STEM_ADMIN
+      assertEquals(2, path.getFieldsIncludingImplied().size());
+      assertTrue(path.getFieldsIncludingImplied().contains(NamingPrivilege.CREATE.getField()));
+      assertTrue(path.getFieldsIncludingImplied().contains(NamingPrivilege.STEM_VIEW.getField()));
+      assertFalse(path.getFieldsIncludingImplied().contains(NamingPrivilege.STEM_ADMIN.getField()));
+
       assertEquals(2, path.getSteps().size());
       assertEquals(this.admins.getName(), path.getSteps().get(0).getGroup().getName());
       assertFalse(path.getSteps().get(0).isPrivilege());
@@ -125,7 +132,7 @@ public class MembershipTraceStemAttributeDefTest extends GrouperTest {
   }
 
   /**
-   * one privilege: CREATE has the path, STEM_ATTR_UPDATE does not
+   * one privilege: CREATE has the path, STEM_ATTR_UPDATE and STEM_ADMIN do not
    */
   public void testStemOnePrivilege() {
     GrouperSession grouperSession = GrouperSession.startRootSession();
@@ -137,6 +144,12 @@ public class MembershipTraceStemAttributeDefTest extends GrouperTest {
 
       membershipTrace = new MembershipTrace().assignStem(this.stem)
           .assignSubject(SubjectTestHelper.SUBJ0).assignField(NamingPrivilege.STEM_ATTR_UPDATE.getField()).trace();
+      assertFalse(membershipTrace.isHasMembership());
+      assertEquals(0, membershipTrace.getPaths().size());
+
+      // CREATE does not give STEM_ADMIN, so the CREATE path is not shown
+      membershipTrace = new MembershipTrace().assignStem(this.stem)
+          .assignSubject(SubjectTestHelper.SUBJ0).assignField(NamingPrivilege.STEM_ADMIN.getField()).trace();
       assertFalse(membershipTrace.isHasMembership());
       assertEquals(0, membershipTrace.getPaths().size());
     } finally {
