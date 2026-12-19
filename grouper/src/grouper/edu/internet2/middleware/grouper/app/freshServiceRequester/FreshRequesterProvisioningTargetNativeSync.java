@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -38,6 +39,12 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
  * below are relative to that inner object (e.g. {@code /name}, {@code /primary_email}, and the
  * target-id at {@code /id}), exactly the shape {@code FreshRequesterGroup.fromJson} /
  * {@code FreshRequesterUser.fromJson} parse.
+ *
+ * <p>GRP-7691: the mirror reflects the target, not the DAO's managed view. Every object a read method
+ * gets back is captured, before the DAO's manage filters (agents, inactive requesters, rule-based
+ * groups), and the fields those filters decide on ({@code is_agent}, {@code active}, {@code type}) are
+ * always captured. {@link FreshRequesterTargetDao} applies the same filters when a full sync is served
+ * from the mirror.
  *
  * <p>Memberships are still group-centric: derived from the per-group member listing as typed
  * {@link FreshRequesterUser} beans during DAO translation ({@link #captureMembershipsForGroup}) --
@@ -74,6 +81,25 @@ public class FreshRequesterProvisioningTargetNativeSync extends GrouperProvision
       Collections.unmodifiableList(Arrays.asList(
           attrConfig("name")));
 
+  /**
+   * GRP-7691: user fields the DAO's manage filters decide on (agents and inactive requesters are not
+   * managed). Always captured, even when an operator configures {@code nativeAttributesEntities}, so
+   * a reporting row shows why the DAO skips a user and the sync-back filter
+   * ({@link FreshRequesterTargetDao#filterTargetEntitiesFromSyncBack}) can apply the same rules.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_ENTITY_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfig(FreshRequesterApiCommands.ATTR_IS_AGENT),
+          attrConfig(FreshRequesterApiCommands.ATTR_ACTIVE)));
+
+  /**
+   * GRP-7691: group field the DAO's manage filter decides on (rule-based groups are not managed).
+   * Always captured, even when an operator configures {@code nativeAttributesGroups}.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_GROUP_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfig(FreshRequesterApiCommands.ATTR_GROUP_TYPE)));
+
   private static GrouperProvisioningNativeAttributeConfig attrConfig(String name) {
     return attrConfigWithPath(name, null);
   }
@@ -97,6 +123,45 @@ public class FreshRequesterProvisioningTargetNativeSync extends GrouperProvision
   @Override
   protected List<GrouperProvisioningNativeAttributeConfig> getDefaultNativeAttributeConfigsGroups() {
     return DEFAULT_GROUP_ATTRS;
+  }
+
+  /**
+   * GRP-7691: the operator-configured or default list, plus the manage-filter tags if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsEntities() {
+    return addMissingAttributeConfigs(super.effectiveNativeAttributeConfigsEntities(), MANAGE_FILTER_ENTITY_ATTRS);
+  }
+
+  /**
+   * GRP-7691: the operator-configured or default list, plus the manage-filter tag if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsGroups() {
+    return addMissingAttributeConfigs(super.effectiveNativeAttributeConfigsGroups(), MANAGE_FILTER_GROUP_ATTRS);
+  }
+
+  /**
+   * @return {@code configs} with each of {@code required} appended whose name is not already present
+   */
+  private static List<GrouperProvisioningNativeAttributeConfig> addMissingAttributeConfigs(
+      List<GrouperProvisioningNativeAttributeConfig> configs,
+      List<GrouperProvisioningNativeAttributeConfig> required) {
+    List<GrouperProvisioningNativeAttributeConfig> result =
+        new ArrayList<GrouperProvisioningNativeAttributeConfig>(GrouperUtil.nonNull(configs));
+    for (GrouperProvisioningNativeAttributeConfig requiredConfig : required) {
+      boolean found = false;
+      for (GrouperProvisioningNativeAttributeConfig config : result) {
+        if (config != null && Strings.CS.equals(config.getName(), requiredConfig.getName())) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        result.add(requiredConfig);
+      }
+    }
+    return result;
   }
 
   // ----- build (raw Freshservice JSON -> native-reporting bean) ------------------------

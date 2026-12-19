@@ -186,6 +186,85 @@ public class FreshRequesterProvisioningTargetNativeSyncTest extends GrouperTest 
     assertEquals(Boolean.TRUE, bean.getAttributes().get("auto_ticket_assign"));
   }
 
+  // ===================== GRP-7691: manage-filter tags are always captured =====================
+
+  /**
+   * GRP-7691: the user fields the DAO's manage filters decide on ({@code is_agent}, {@code active})
+   * are captured with no operator config, so a reporting row shows why the DAO hides the user.
+   */
+  public void testBuildNativeUserCapturesManageFilterTagsByDefault() {
+    GrouperProvisioningTargetNativeUser bean = new FreshRequesterProvisioningTargetNativeSync()
+        .buildNativeUserFromJson(GrouperUtil.jsonJacksonNode(USER_JSON));
+
+    assertEquals(Boolean.FALSE, bean.getAttributes().get("is_agent"));
+    assertEquals(Boolean.TRUE, bean.getAttributes().get("active"));
+  }
+
+  /** GRP-7691: an agent record is tagged {@code is_agent=true} in the capture. */
+  public void testBuildNativeUserTagsAgent() {
+    JsonNode agent = GrouperUtil.jsonJacksonNode(
+        "{\"id\":5001,\"primary_email\":\"jdoe@upenn.edu\",\"is_agent\":true,\"active\":true}");
+    GrouperProvisioningTargetNativeUser bean = new FreshRequesterProvisioningTargetNativeSync()
+        .buildNativeUserFromJson(agent);
+
+    assertEquals("5001", bean.getTargetId());
+    assertEquals(Boolean.TRUE, bean.getAttributes().get("is_agent"));
+  }
+
+  /**
+   * GRP-7691: an operator-configured {@code nativeAttributesEntities} list replaces the defaults, but
+   * the manage-filter tags are still captured, so the sync-back filter can always tell an agent or an
+   * inactive requester from a managed one.
+   */
+  public void testBuildNativeUserKeepsManageFilterTagsWithOperatorConfig() {
+    FreshRequesterProvisioningTargetNativeSync sync = new FreshRequesterProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsEntities() {
+        return Arrays.asList(attr("firstName", "/first_name", null));
+      }
+    };
+    GrouperProvisioningTargetNativeUser bean =
+        sync.buildNativeUserFromJson(GrouperUtil.jsonJacksonNode(USER_JSON));
+
+    assertEquals("Jane", bean.getAttributes().get("firstName"));
+    assertEquals(Boolean.FALSE, bean.getAttributes().get("is_agent"));
+    assertEquals(Boolean.TRUE, bean.getAttributes().get("active"));
+  }
+
+  /** GRP-7691: the group {@code type} the DAO filters on is captured with no operator config. */
+  public void testBuildNativeGroupCapturesTypeByDefault() {
+    GrouperProvisioningTargetNativeGroup bean = new FreshRequesterProvisioningTargetNativeSync()
+        .buildNativeGroupFromJson(GrouperUtil.jsonJacksonNode(GROUP_JSON));
+
+    assertEquals("manual", bean.getAttributes().get("type"));
+  }
+
+  /** GRP-7691: a rule-based group is tagged {@code type=rule_based} in the capture. */
+  public void testBuildNativeGroupTagsRuleBased() {
+    JsonNode ruleBased = GrouperUtil.jsonJacksonNode(
+        "{\"id\":9001,\"name\":\"IT Staff\",\"type\":\"rule_based\"}");
+    GrouperProvisioningTargetNativeGroup bean = new FreshRequesterProvisioningTargetNativeSync()
+        .buildNativeGroupFromJson(ruleBased);
+
+    assertEquals("9001", bean.getTargetId());
+    assertEquals("rule_based", bean.getAttributes().get("type"));
+  }
+
+  /** GRP-7691: an operator-configured {@code nativeAttributesGroups} list still captures {@code type}. */
+  public void testBuildNativeGroupKeepsTypeWithOperatorConfig() {
+    FreshRequesterProvisioningTargetNativeSync sync = new FreshRequesterProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsGroups() {
+        return Arrays.asList(attr("description", null, null));
+      }
+    };
+    GrouperProvisioningTargetNativeGroup bean =
+        sync.buildNativeGroupFromJson(GrouperUtil.jsonJacksonNode(GROUP_JSON));
+
+    assertEquals("the test group", bean.getAttributes().get("description"));
+    assertEquals("manual", bean.getAttributes().get("type"));
+  }
+
   // ===================== static dispatchers (no provisioner on ThreadLocal) =====================
 
   public void testCaptureUserJsonFromCurrentProvisionerNoCrashWhenNoProvisioner() {

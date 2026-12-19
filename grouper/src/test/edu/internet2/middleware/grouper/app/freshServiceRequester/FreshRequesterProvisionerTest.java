@@ -9,6 +9,7 @@ import java.util.Map;
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
 import edu.internet2.middleware.grouper.GrouperSession;
+import edu.internet2.middleware.grouper.MemberFinder;
 import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.StemSave;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningAttributeValue;
@@ -32,7 +33,7 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
   public static void main(String[] args) {
 
     FreshRequesterMockServiceHandler.ensureFreshserviceMockTables();
-    TestRunner.run(new FreshRequesterProvisionerTest("testRetrieveRequesterUserByCustomAttribute"));
+    TestRunner.run(new FreshRequesterProvisionerTest("testFreshRequesterSyncBackCapturesUnmanagedRequestersTagged"));
 
     System.exit(0);
   }
@@ -2043,9 +2044,9 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
    * test:testGroup + SUBJ0 + their membership into the mirror, then delete the group in Grouper.
    * The default config has all delete-types ON, so the next full sync removes the group + its
    * membership from the target and DEACTIVATES the now-orphaned SUBJ0 (entity delete is a soft
-   * delete) on pass A; the re-read pass (pass B) no longer sees the group, the membership, or the
-   * now-inactive user (the read filters inactive), so the full-replace flush drops all three from
-   * the mirror.
+   * delete) on pass A; the re-read pass (pass B) no longer sees the group or the membership, so the
+   * full-replace flush drops both from the mirror. GRP-7691: the now-inactive user stays in the
+   * mirror, tagged active=false (the read captures it before the inactive filter).
    */
   public void testFreshRequesterGroupDeleteConvergesNextRead() {
 
@@ -2082,14 +2083,20 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
 
     // pass A: the delete writes hit the target (group removed, membership removed, SUBJ0 deactivated)
     assertEquals(0, fullProvision().getRecordsWithErrors());
-    // pass B: the re-read no longer sees the group, the membership, or the inactive SUBJ0; the
-    // full-replace flush drops their mirror rows
+    // pass B: the re-read no longer sees the group or the membership; the full-replace flush drops
+    // their mirror rows. The inactive SUBJ0 is still captured (GRP-7691), tagged active=false
     assertEquals(0, fullProvision().getRecordsWithErrors());
 
     assertEquals("group dropped from the mirror after the re-read pass", 0,
         countSyncBack(configId, "grouper_prov_group"));
-    assertEquals("orphaned SUBJ0 dropped from the mirror (deactivated -> filtered on read)", 0,
+    assertEquals("deactivated SUBJ0 stays in the mirror (GRP-7691: captured before the inactive filter)", 1,
         countSyncBack(configId, "grouper_prov_user"));
+    Long subj0Active = new GcDbAccess().connectionName("grouper")
+        .sql("select value_integer from grouper_prov_user_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and attribute_name = 'active'")
+        .addBindVar(configId).select(Long.class);
+    assertEquals("deactivated SUBJ0 is tagged active=false in the mirror", Long.valueOf(0L), subj0Active);
     assertEquals("membership dropped from the mirror after the re-read pass", 0,
         countSyncBack(configId, "grouper_prov_mship"));
   }
@@ -3083,6 +3090,147 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
         .addBindVar(syncInternalId).select(int.class);
     assertEquals("group attr catalog should stay deduped per (sync,name) after incremental", 0,
         dupGroupAttr);
+  }
+
+  /**
+   * GRP-7691 (A): the sync-back mirror reflects the target, not Grouper's managed view. An agent and
+   * an inactive requester that the DAO declines to manage are still captured into grouper_prov_user,
+   * tagged with the fields the manage filters decide on (is_agent, active), and unlinked from any
+   * Grouper member. Reconcile is unchanged: with delete-types ON (the FreshService default), the
+   * daemon still does not see them, so it leaves them alone in the target.
+   */
+  public void testFreshRequesterSyncBackCapturesUnmanagedRequestersTagged() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    String configId = "freshRequesterProvisioner";
+    setupFreshRequesterSyncBack(configId, null);
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_freshreq_user (id, email, first_name, last_name, is_agent, active) "
+            + "values (8850001, 'agent.only@example.edu', 'Agent', 'Only', 'T', 'T')")
+        .executeSql();
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_freshreq_user (id, email, first_name, last_name, is_agent, active) "
+            + "values (8850002, 'inactive.requester@example.edu', 'Inactive', 'Requester', 'F', 'F')")
+        .executeSql();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    GrouperProvisioningAttributeValue attributeValue = new GrouperProvisioningAttributeValue();
+    attributeValue.setDirectAssignment(true);
+    attributeValue.setDoProvision(configId);
+    attributeValue.setTargetName(configId);
+    attributeValue.setStemScopeString("sub");
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(attributeValue, stem);
+
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+
+    GcGrouperSync gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, configId);
+    long syncInternalId = gcGrouperSync.getInternalId();
+
+    assertEquals("agent captured into the mirror, unlinked", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_user "
+            + "where grouper_sync_internal_id = ? and target_user_id = ? and member_internal_id is null")
+        .addBindVar(syncInternalId).addBindVar("8850001").select(int.class).intValue());
+    assertEquals("inactive requester captured into the mirror, unlinked", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_user "
+            + "where grouper_sync_internal_id = ? and target_user_id = ? and member_internal_id is null")
+        .addBindVar(syncInternalId).addBindVar("8850002").select(int.class).intValue());
+
+    assertEquals("agent tagged is_agent=true", Long.valueOf(1L), mirroredUserAttributeInteger(configId, "8850001", "is_agent"));
+    assertEquals("inactive requester tagged active=false", Long.valueOf(0L), mirroredUserAttributeInteger(configId, "8850002", "active"));
+    assertEquals("inactive requester tagged is_agent=false", Long.valueOf(0L), mirroredUserAttributeInteger(configId, "8850002", "is_agent"));
+
+    // reconcile unchanged: neither was deactivated, reactivated, or converted in the target
+    assertEquals("agent still an active agent in the target", "T", new GcDbAccess().connectionName("grouper")
+        .sql("select is_agent from mock_freshreq_user where id = 8850001").select(String.class));
+    assertEquals("agent still active in the target", "T", new GcDbAccess().connectionName("grouper")
+        .sql("select active from mock_freshreq_user where id = 8850001").select(String.class));
+    assertEquals("inactive requester still inactive in the target", "F", new GcDbAccess().connectionName("grouper")
+        .sql("select active from mock_freshreq_user where id = 8850002").select(String.class));
+  }
+
+  /**
+   * GRP-7691 (B): a provisionable person whose email belongs to a Freshservice agent. Agents and
+   * requesters share one email namespace, so the requester insert gets a 409. Instead of a generic
+   * "already exists" ERR, the entity gets the DNE error code (so an operator can choose with
+   * errorHandlingTargetObjectDoesNotExistIsAnError whether it fails the daemon) and a message that
+   * names the agent. The agent itself is captured into the mirror, tagged is_agent=true (A), so the
+   * collision is diagnosable with a query.
+   */
+  public void testFreshRequesterInsertCollidingWithAgentGetsClearDneError() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    String configId = "freshRequesterProvisioner";
+    setupFreshRequesterSyncBack(configId, null);
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    String subj0Email = "test.subject.0@somewhere.someSchool.edu";
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_freshreq_user (id, email, first_name, last_name, is_agent, active) "
+            + "values (8860001, ?, 'Test', 'Agent', 'T', 'T')")
+        .addBindVar(subj0Email).executeSql();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    GrouperProvisioningAttributeValue attributeValue = new GrouperProvisioningAttributeValue();
+    attributeValue.setDirectAssignment(true);
+    attributeValue.setDoProvision(configId);
+    attributeValue.setTargetName(configId);
+    attributeValue.setStemScopeString("sub");
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(attributeValue, stem);
+
+    GrouperProvisioningOutput out = fullProvision(configId, true);
+    assertTrue("the colliding insert is an object error", out.getRecordsWithErrors() > 0);
+
+    // the target is unchanged: still one record with that email, still an agent
+    assertEquals(1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_freshreq_user where email = ?").addBindVar(subj0Email).select(int.class).intValue());
+    assertEquals("T", new GcDbAccess().connectionName("grouper")
+        .sql("select is_agent from mock_freshreq_user where id = 8860001").select(String.class));
+
+    String subj0MemberId = MemberFinder.findBySubject(grouperSession, SubjectTestHelper.SUBJ0, true).getId();
+    List<Object[]> errorRows = new GcDbAccess().connectionName("grouper")
+        .sql("select error_code, error_message from grouper_sync_member "
+            + "where grouper_sync_id = (select id from grouper_sync where provisioner_name = ?) and member_id = ?")
+        .addBindVar(configId).addBindVar(subj0MemberId).selectList(Object[].class);
+    assertEquals(1, errorRows.size());
+    String errorCode = (String) errorRows.get(0)[0];
+    String errorMessage = (String) errorRows.get(0)[1];
+    assertEquals("colliding insert uses the DNE error code", "DNE", errorCode);
+    assertNotNull(errorMessage);
+    assertTrue("error message names the conflicting agent id: " + errorMessage, errorMessage.contains("8860001"));
+    assertTrue("error message says it is an agent: " + errorMessage, errorMessage.toLowerCase().contains("agent"));
+
+    // A: the agent is captured into the mirror, tagged is_agent=true
+    assertEquals("conflicting agent tagged is_agent=true in the mirror", Long.valueOf(1L),
+        mirroredUserAttributeInteger(configId, "8860001", "is_agent"));
+  }
+
+  /**
+   * value_integer of a mirrored user attribute (booleans are stored as 1/0), or null if not captured
+   */
+  private Long mirroredUserAttributeInteger(String configId, String targetUserId, String attributeName) {
+    List<Long> values = new GcDbAccess().connectionName("grouper")
+        .sql("select value_integer from grouper_prov_user_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and target_user_id = ? and attribute_name = ?")
+        .addBindVar(configId).addBindVar(targetUserId).addBindVar(attributeName).selectList(Long.class);
+    return values.isEmpty() ? null : values.get(0);
   }
 
 }

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioner;
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningEntity;
@@ -49,9 +50,91 @@ import edu.internet2.middleware.grouper.app.provisioning.targetDao.TargetDaoUpda
 import edu.internet2.middleware.grouper.util.GrouperHttpClient;
 import edu.internet2.middleware.grouper.util.GrouperHttpClientLog;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncErrorCode;
 
 
 public class FreshRequesterTargetDao extends GrouperProvisionerTargetDaoBase {
+
+  /**
+   * GRP-7691: ids of the cache-reconstructed users dropped this run (agents, inactive requesters), so
+   * their cached memberships are dropped too
+   */
+  private Set<String> unmanagedUserIds = new HashSet<String>();
+
+  /**
+   * GRP-7691: ids of the cache-reconstructed groups dropped this run (rule_based), so their cached
+   * memberships are dropped too
+   */
+  private Set<String> unmanagedGroupIds = new HashSet<String>();
+
+  /**
+   * GRP-7691: the sync-back mirror keeps every requester the target returns, tagged with is_agent and
+   * active.  A full sync served from the mirror drops the ones a live retrieve skips: agents, and
+   * inactive requesters (retrieveAllEntities does not include inactive ones).  Untagged rows are kept.
+   */
+  @Override
+  public List<ProvisioningEntity> filterTargetEntitiesFromSyncBack(List<ProvisioningEntity> targetEntities) {
+    this.unmanagedUserIds.clear();
+    List<ProvisioningEntity> result = new ArrayList<ProvisioningEntity>();
+    for (ProvisioningEntity targetEntity : GrouperUtil.nonNull(targetEntities)) {
+      if (targetEntity == null) {
+        continue;
+      }
+      Boolean isAgent = targetEntity.retrieveAttributeValueBoolean(FreshRequesterApiCommands.ATTR_IS_AGENT);
+      Boolean active = targetEntity.retrieveAttributeValueBoolean(FreshRequesterApiCommands.ATTR_ACTIVE);
+      if ((isAgent != null && isAgent) || (active != null && !active)) {
+        if (!StringUtils.isBlank(targetEntity.getId())) {
+          this.unmanagedUserIds.add(targetEntity.getId());
+        }
+        continue;
+      }
+      result.add(targetEntity);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7691: the sync-back mirror keeps every requester group the target returns, tagged with type.
+   * A full sync served from the mirror drops the rule_based ones, like a live retrieve.  Untagged rows
+   * are kept.
+   */
+  @Override
+  public List<ProvisioningGroup> filterTargetGroupsFromSyncBack(List<ProvisioningGroup> targetGroups) {
+    this.unmanagedGroupIds.clear();
+    List<ProvisioningGroup> result = new ArrayList<ProvisioningGroup>();
+    for (ProvisioningGroup targetGroup : GrouperUtil.nonNull(targetGroups)) {
+      if (targetGroup == null) {
+        continue;
+      }
+      if (Strings.CS.equals(FreshRequesterApiCommands.GROUP_TYPE_RULE_BASED,
+          targetGroup.retrieveAttributeValueString(FreshRequesterApiCommands.ATTR_GROUP_TYPE))) {
+        if (!StringUtils.isBlank(targetGroup.getId())) {
+          this.unmanagedGroupIds.add(targetGroup.getId());
+        }
+        continue;
+      }
+      result.add(targetGroup);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7691: drop cached memberships of the users and groups the other sync-back filters dropped.
+   * Called after users and groups are seeded.
+   */
+  @Override
+  public List<ProvisioningMembership> filterTargetMembershipsFromSyncBack(List<ProvisioningMembership> targetMemberships) {
+    List<ProvisioningMembership> result = new ArrayList<ProvisioningMembership>();
+    for (ProvisioningMembership targetMembership : GrouperUtil.nonNull(targetMemberships)) {
+      if (targetMembership == null
+          || this.unmanagedGroupIds.contains(targetMembership.getProvisioningGroupId())
+          || this.unmanagedUserIds.contains(targetMembership.getProvisioningEntityId())) {
+        continue;
+      }
+      result.add(targetMembership);
+    }
+    return result;
+  }
   
   @Override
   public boolean loggingStart() {
@@ -149,6 +232,13 @@ public class FreshRequesterTargetDao extends GrouperProvisionerTargetDaoBase {
       targetGroup.setProvisioned(false);
       for (ProvisioningObjectChange provisioningObjectChange : GrouperUtil.nonNull(targetGroup.getInternal_objectChanges())) {
         provisioningObjectChange.setProvisioned(false);
+      }
+      // GRP-7691: a rule_based group with this name exists: missing in the target and not able to be
+      // inserted (DNE), so errorHandlingTargetObjectDoesNotExistIsAnError decides if the daemon fails
+      if (e instanceof FreshRequesterTargetObjectNotManagedException && targetGroup.getProvisioningGroupWrapper() != null
+          && targetGroup.getProvisioningGroupWrapper().getGcGrouperSyncGroup() != null) {
+        this.getGrouperProvisioner().retrieveGrouperProvisioningValidation().assignGroupError(
+            targetGroup.getProvisioningGroupWrapper(), GcGrouperSyncErrorCode.DNE, e.getMessage());
       }
       throw e;
     } finally {
@@ -315,6 +405,13 @@ public class FreshRequesterTargetDao extends GrouperProvisionerTargetDaoBase {
       targetEntity.setProvisioned(false);
       for (ProvisioningObjectChange provisioningObjectChange : GrouperUtil.nonNull(targetEntity.getInternal_objectChanges())) {
         provisioningObjectChange.setProvisioned(false);
+      }
+      // GRP-7691: an agent has this email: missing in the target and not able to be inserted (DNE),
+      // so errorHandlingTargetObjectDoesNotExistIsAnError decides if the daemon fails
+      if (e instanceof FreshRequesterTargetObjectNotManagedException && targetEntity.getProvisioningEntityWrapper() != null
+          && targetEntity.getProvisioningEntityWrapper().getGcGrouperSyncMember() != null) {
+        this.getGrouperProvisioner().retrieveGrouperProvisioningValidation().assignEntityError(
+            targetEntity.getProvisioningEntityWrapper(), GcGrouperSyncErrorCode.DNE, e.getMessage());
       }
       throw e;
     } finally {

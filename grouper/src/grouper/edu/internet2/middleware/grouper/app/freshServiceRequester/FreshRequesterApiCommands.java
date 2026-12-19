@@ -27,6 +27,18 @@ public class FreshRequesterApiCommands {
   private static final int MAX_PAGE_SIZE = 100;
   public static final Set<String> doNotLogParameters = GrouperUtil.toSet("client_secret");
   public static final Set<String> doNotLogHeaders = GrouperUtil.toSet("authorization");
+
+  /** requester JSON field: true for an agent, which the API does not manage */
+  public static final String ATTR_IS_AGENT = "is_agent";
+
+  /** requester JSON field: false for a deactivated requester */
+  public static final String ATTR_ACTIVE = "active";
+
+  /** requester group JSON field, see {@link #GROUP_TYPE_RULE_BASED} */
+  public static final String ATTR_GROUP_TYPE = "type";
+
+  /** requester group type whose membership Freshservice sets from rules, so the API cannot manage it */
+  public static final String GROUP_TYPE_RULE_BASED = "rule_based";
   
   public static void main(String[] args) {
     
@@ -183,6 +195,17 @@ public class FreshRequesterApiCommands {
           GrouperUtil.toSet(200, 201, 409), returnCode, jsonStringToSend, null, false, null);
 
       if (returnCode[0] == 409) {
+        // GRP-7691: the retrieve skips rule_based groups, so a name clash with one looks like a missing
+        // group and the create is attempted every run.  Say so, so it is not a blind duplicate error
+        JsonNode ruleBasedGroupNode = retrieveRuleBasedRequesterGroupNodeByName(configId, grouperRequesterGroup.getName());
+        if (ruleBasedGroupNode != null) {
+          throw new FreshRequesterTargetObjectNotManagedException("Requester group already exists: "
+              + grouperRequesterGroup.getName() + ". It is a " + GROUP_TYPE_RULE_BASED
+              + " group in Freshservice (id " + GrouperUtil.jsonJacksonGetLong(ruleBasedGroupNode, "id")
+              + "). Freshservice sets the membership of rule_based groups from rules, so Grouper does not "
+              + "manage them.  Change the name the Grouper group provisions to, or rename or remove the "
+              + "rule_based group in Freshservice.");
+        }
         throw new RuntimeException("Requester group already exists: " + grouperRequesterGroup.getName());
       }
 
@@ -575,19 +598,17 @@ public class FreshRequesterApiCommands {
       if (groupNode == null) {
         return null;
       }
-      // skip rule_based groups since the API cannot manage them
-      String groupType = GrouperUtil.jsonJacksonGetString(groupNode, "type");
-      if (Strings.CS.equals("rule_based", groupType)) {
-        return null;
-      }
-      FreshRequesterGroup grouperRequesterGroup = FreshRequesterGroup.fromJson(groupNode);
-
       // generic provisioner sync-back: register the group from the raw inner JSON (full fidelity,
       // not the lossy typed bean) while the node is in scope. No-op outside a FreshRequester
-      // provisioning cycle. Only non-rule_based groups reach here, matching what the DAO surfaces.
+      // provisioning cycle. GRP-7691: captured before the rule_based skip, so the mirror shows what is
+      // in the target (tagged with its type); the DAO filters when it uses the mirror
       FreshRequesterProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(groupNode);
 
-      return grouperRequesterGroup;
+      // skip rule_based groups since the API cannot manage them
+      if (isRuleBasedGroup(groupNode)) {
+        return null;
+      }
+      return FreshRequesterGroup.fromJson(groupNode);
 
     } catch (RuntimeException re) {
       debugMap.put("exception", GrouperClientUtils.getFullStackTrace(re));
@@ -612,44 +633,12 @@ public class FreshRequesterApiCommands {
     
     try {
       
-      boolean lastPage = false;
-      int page = 1;
-      
-      while (!lastPage) {
-        
-        JsonNode jsonNode = executeMethod(debugMap, "retrieveRequesterGroups", "GET", configId, "api/v2/requester_groups",
-            GrouperUtil.toSet(200), new int[] { -1 }, null, page, true, null);
-        
-        ArrayNode groupsArray = (ArrayNode) jsonNode.get("requester_groups");
-        
-        for (int i = 0; i < (groupsArray == null ? 0 : groupsArray.size()); i++) {
-          JsonNode groupNode = groupsArray.get(i);
-          // skip rule_based groups since the API cannot manage them
-          String groupType = GrouperUtil.jsonJacksonGetString(groupNode, "type");
-          if (Strings.CS.equals("rule_based", groupType)) {
-            continue;
-          }
-          FreshRequesterGroup grouperRequesterGroup = FreshRequesterGroup.fromJson(groupNode);
-          results.add(grouperRequesterGroup);
-          // generic provisioner sync-back: register the group from the raw inner JSON (full
-          // fidelity, not the lossy typed bean) while the node is in scope. No-op outside a
-          // FreshRequester provisioning cycle. Only non-rule_based groups reach here.
-          FreshRequesterProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(groupNode);
+      for (JsonNode groupNode : retrieveRequesterGroupNodes(debugMap, configId)) {
+        // skip rule_based groups since the API cannot manage them
+        if (isRuleBasedGroup(groupNode)) {
+          continue;
         }
-
-        // live progress: pages groups over many slow WS calls with no total available, so report
-        // count-so-far and page number.  Uses the existing thread-scoped current provisioner; null off a run.
-        GrouperProvisioner currentProvisionerForGroups = GrouperProvisioner.retrieveCurrentGrouperProvisioner();
-        if (currentProvisionerForGroups != null) {
-          currentProvisionerForGroups.assignProgressLabelTarget("retrieving groups from target: " + results.size() + " so far (page " + page + ")");
-        }
-
-        page++;
-        
-        if (groupsArray.size() < GrouperLoaderConfig.retrieveConfig().propertyValueInt("grouper.wsBearerToken." + configId + ".pageSize", MAX_PAGE_SIZE)) {
-          lastPage = true;
-        }
-        
+        results.add(FreshRequesterGroup.fromJson(groupNode));
       }
       
     } catch (RuntimeException re) {
@@ -660,6 +649,91 @@ public class FreshRequesterApiCommands {
     }
     
     return results;
+  }
+
+  /**
+   * page through all requester groups in Freshservice, including rule_based ones
+   * @param debugMap
+   * @param configId the id of the external system
+   * @return the inner JSON of every requester group
+   */
+  private static List<JsonNode> retrieveRequesterGroupNodes(Map<String, Object> debugMap, String configId) {
+
+    List<JsonNode> results = new ArrayList<JsonNode>();
+
+    boolean lastPage = false;
+    int page = 1;
+
+    while (!lastPage) {
+
+      JsonNode jsonNode = executeMethod(debugMap, "retrieveRequesterGroups", "GET", configId, "api/v2/requester_groups",
+          GrouperUtil.toSet(200), new int[] { -1 }, null, page, true, null);
+
+      ArrayNode groupsArray = (ArrayNode) jsonNode.get("requester_groups");
+
+      for (int i = 0; i < (groupsArray == null ? 0 : groupsArray.size()); i++) {
+        JsonNode groupNode = groupsArray.get(i);
+        // generic provisioner sync-back: register the group from the raw inner JSON (full
+        // fidelity, not the lossy typed bean) while the node is in scope. No-op outside a
+        // FreshRequester provisioning cycle. GRP-7691: every group the target returns is captured,
+        // including rule_based ones (tagged with their type); the DAO filters when it uses the mirror
+        FreshRequesterProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(groupNode);
+        results.add(groupNode);
+      }
+
+      // live progress: pages groups over many slow WS calls with no total available, so report
+      // count-so-far and page number.  Uses the existing thread-scoped current provisioner; null off a run.
+      GrouperProvisioner currentProvisionerForGroups = GrouperProvisioner.retrieveCurrentGrouperProvisioner();
+      if (currentProvisionerForGroups != null) {
+        currentProvisionerForGroups.assignProgressLabelTarget("retrieving groups from target: " + results.size() + " so far (page " + page + ")");
+      }
+
+      page++;
+
+      if (groupsArray == null || groupsArray.size() < GrouperLoaderConfig.retrieveConfig().propertyValueInt("grouper.wsBearerToken." + configId + ".pageSize", MAX_PAGE_SIZE)) {
+        lastPage = true;
+      }
+
+    }
+    return results;
+  }
+
+  /**
+   * GRP-7691: find a rule_based requester group by name, to explain a 409 on create
+   * @param configId the id of the external system
+   * @param name the requester group name
+   * @return the inner JSON of the rule_based group with that name, or null
+   */
+  private static JsonNode retrieveRuleBasedRequesterGroupNodeByName(String configId, String name) {
+    if (StringUtils.isBlank(name)) {
+      return null;
+    }
+    Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
+    debugMap.put("method", "retrieveRuleBasedRequesterGroupNodeByName");
+    long startTime = System.nanoTime();
+    try {
+      for (JsonNode groupNode : retrieveRequesterGroupNodes(debugMap, configId)) {
+        if (isRuleBasedGroup(groupNode) && Strings.CS.equals(name, GrouperUtil.jsonJacksonGetString(groupNode, "name"))) {
+          debugMap.put("found", true);
+          return groupNode;
+        }
+      }
+      debugMap.put("found", false);
+      return null;
+    } catch (RuntimeException re) {
+      debugMap.put("exception", GrouperClientUtils.getFullStackTrace(re));
+      throw re;
+    } finally {
+      FreshRequesterLog.freshserviceLog(debugMap, startTime);
+    }
+  }
+
+  /**
+   * @param groupNode inner requester group JSON
+   * @return true if the group is rule_based, which the API cannot manage
+   */
+  private static boolean isRuleBasedGroup(JsonNode groupNode) {
+    return Strings.CS.equals(GROUP_TYPE_RULE_BASED, GrouperUtil.jsonJacksonGetString(groupNode, ATTR_GROUP_TYPE));
   }
   
   /**
@@ -765,6 +839,18 @@ public class FreshRequesterApiCommands {
           GrouperUtil.toSet(200, 201, 409), returnCode, jsonStringToSend, null, false, null);
 
       if (returnCode[0] == 409) {
+        // GRP-7691: the requester lookups skip agents, so an agent with this email looks like a
+        // missing requester and the create is attempted every run.  Say so, so it is not a blind
+        // duplicate error
+        FreshRequesterUser agent = retrieveAgentByEmail(configId, grouperRequesterUser.getEmail());
+        if (agent != null) {
+          throw new FreshRequesterTargetObjectNotManagedException("Requester user already exists: "
+              + grouperRequesterUser.getEmail() + ". The email belongs to a Freshservice agent (id "
+              + agent.getId() + ", " + ATTR_IS_AGENT + "=true). Agents and requesters share one email "
+              + "namespace in Freshservice, and Grouper does not manage agents, so this requester cannot "
+              + "be created.  Remove the person from the provisionable population, or change the agent "
+              + "in Freshservice.");
+        }
         throw new RuntimeException("Requester user already exists: " + grouperRequesterUser.getEmail());
       }
 
@@ -812,6 +898,12 @@ public class FreshRequesterApiCommands {
 
         for (int i = 0; i < (requesterUsersArray == null ? 0 : requesterUsersArray.size()); i++) {
           JsonNode userNode = requesterUsersArray.get(i);
+          // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
+          // not the lossy typed bean) while the node is in scope. GRP-7691: captured before the
+          // agent/inactive skips, so the mirror shows what is in the target (tagged with is_agent and
+          // active); the DAO filters when it uses the mirror. No-op outside a FreshRequester
+          // provisioning cycle.
+          FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
           FreshRequesterUser grouperRequesterUser = FreshRequesterUser.fromJson(userNode);
           // skip agents since the API should not manage them
           if (grouperRequesterUser.getIsAgent() != null && grouperRequesterUser.getIsAgent()) {
@@ -823,11 +915,6 @@ public class FreshRequesterApiCommands {
             continue;
           }
           results.add(grouperRequesterUser);
-          // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-          // not the lossy typed bean) while the node is in scope. Captured after the agent/inactive
-          // skips so the captured population matches what the DAO reconciles. No-op outside a
-          // FreshRequester provisioning cycle.
-          FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         }
 
         // live progress: pages users over many slow WS calls with no total available, so report
@@ -886,6 +973,12 @@ public class FreshRequesterApiCommands {
         return null;
       }
 
+      // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
+      // not the lossy typed bean) while the node is in scope. GRP-7691: captured before the
+      // agent/inactive skips (tagged with is_agent and active). No-op outside a FreshRequester
+      // provisioning cycle.
+      FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
+
       FreshRequesterUser grouperRequesterUser = FreshRequesterUser.fromJson(userNode);
 
       // skip agents since the API should not manage them
@@ -898,12 +991,6 @@ public class FreshRequesterApiCommands {
           && (grouperRequesterUser.getActive() == null || !grouperRequesterUser.getActive())) {
         return null;
       }
-
-      // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-      // not the lossy typed bean) while the node is in scope. Captured only for users that survive
-      // the agent/inactive skips, matching what the DAO reconciles. No-op outside a FreshRequester
-      // provisioning cycle.
-      FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
 
       return grouperRequesterUser;
 
@@ -936,20 +1023,9 @@ public class FreshRequesterApiCommands {
     long startTime = System.nanoTime();
 
     try {
-      int[] returnCode = new int[] { -1 };
+      ArrayNode requesterUserArray = retrieveRequesterUserNodesByEmail(debugMap, configId, email);
 
-      // use the email= URL parameter instead of query=
-      String urlSuffix = "api/v2/requesters?email=" + GrouperUtil.escapeUrlEncode(email);
-      JsonNode jsonNode = executeMethod(debugMap, "retrieveRequesterUserByEmail", "GET", configId, urlSuffix,
-          GrouperUtil.toSet(200), returnCode, null, null, false, null);
-
-      if (jsonNode == null) {
-        return null;
-      }
-
-      ArrayNode requesterUserArray = (ArrayNode) jsonNode.get("requesters");
-
-      if (requesterUserArray.size()==1) {
+      if (requesterUserArray != null && requesterUserArray.size()==1) {
         JsonNode userNode = requesterUserArray.get(0);
         FreshRequesterUser grouperRequesterUser = FreshRequesterUser.fromJson(userNode);
         // skip agents since the API should not manage them
@@ -961,11 +1037,6 @@ public class FreshRequesterApiCommands {
             && (grouperRequesterUser.getActive() == null || !grouperRequesterUser.getActive())) {
           return null;
         }
-        // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-        // not the lossy typed bean) while the node is in scope. Captured only for users that
-        // survive the agent/inactive skips, matching what the DAO reconciles. No-op outside a
-        // FreshRequester provisioning cycle.
-        FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         return grouperRequesterUser;
       }
 
@@ -978,6 +1049,70 @@ public class FreshRequesterApiCommands {
       FreshRequesterLog.freshserviceLog(debugMap, startTime);
     }
 
+  }
+
+  /**
+   * GET /api/v2/requesters?email=... and capture every requester returned for sync-back, before any
+   * agent/inactive filtering (GRP-7691)
+   * @param debugMap
+   * @param configId the id of the external system
+   * @param email the email address
+   * @return the inner JSON of the requesters with that email, or null
+   */
+  private static ArrayNode retrieveRequesterUserNodesByEmail(Map<String, Object> debugMap, String configId, String email) {
+
+    // use the email= URL parameter instead of query=
+    String urlSuffix = "api/v2/requesters?email=" + GrouperUtil.escapeUrlEncode(email);
+    JsonNode jsonNode = executeMethod(debugMap, "retrieveRequesterUserByEmail", "GET", configId, urlSuffix,
+        GrouperUtil.toSet(200), new int[] { -1 }, null, null, false, null);
+
+    if (jsonNode == null) {
+      return null;
+    }
+
+    ArrayNode requesterUserArray = (ArrayNode) jsonNode.get("requesters");
+
+    for (int i = 0; i < (requesterUserArray == null ? 0 : requesterUserArray.size()); i++) {
+      // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
+      // not the lossy typed bean) while the node is in scope. GRP-7691: captured before the
+      // agent/inactive skips (tagged with is_agent and active). No-op outside a FreshRequester
+      // provisioning cycle.
+      FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(requesterUserArray.get(i));
+    }
+    return requesterUserArray;
+  }
+
+  /**
+   * GRP-7691: find an agent by email, to explain a 409 on requester create (agents and requesters
+   * share one email namespace, and the requester lookups skip agents)
+   * @param configId the id of the external system
+   * @param email the email address
+   * @return the agent with that email, or null
+   */
+  private static FreshRequesterUser retrieveAgentByEmail(String configId, String email) {
+    if (StringUtils.isBlank(email)) {
+      return null;
+    }
+    Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
+    debugMap.put("method", "retrieveAgentByEmail");
+    long startTime = System.nanoTime();
+    try {
+      ArrayNode requesterUserArray = retrieveRequesterUserNodesByEmail(debugMap, configId, email);
+      for (int i = 0; i < (requesterUserArray == null ? 0 : requesterUserArray.size()); i++) {
+        FreshRequesterUser freshRequesterUser = FreshRequesterUser.fromJson(requesterUserArray.get(i));
+        if (freshRequesterUser != null && freshRequesterUser.getIsAgent() != null && freshRequesterUser.getIsAgent()) {
+          debugMap.put("found", true);
+          return freshRequesterUser;
+        }
+      }
+      debugMap.put("found", false);
+      return null;
+    } catch (RuntimeException re) {
+      debugMap.put("exception", GrouperClientUtils.getFullStackTrace(re));
+      throw re;
+    } finally {
+      FreshRequesterLog.freshserviceLog(debugMap, startTime);
+    }
   }
 
   /**
@@ -1068,6 +1203,17 @@ public class FreshRequesterApiCommands {
         return null;
       }
 
+      // generic provisioner sync-back: register the users from the raw inner JSON (full fidelity,
+      // not the lossy typed bean) while the nodes are in scope. This branch handles the externalId /
+      // customField_ lookups; the id/email lookups return earlier via delegation to
+      // retrieveRequesterUserById/retrieveRequesterUserByEmail (which capture there), so there is
+      // no double capture. GRP-7691: captured before the agent skip (tagged with is_agent), and when
+      // several requesters match, all of them are captured so the duplicate identities are visible
+      // in the mirror. No-op outside a FreshRequester provisioning cycle.
+      for (int i = 0; i < requesterUserArray.size(); i++) {
+        FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(requesterUserArray.get(i));
+      }
+
       if (requesterUserArray.size() == 1) {
         JsonNode userNode = requesterUserArray.get(0);
         FreshRequesterUser grouperRequesterUser = FreshRequesterUser.fromJson(userNode);
@@ -1075,12 +1221,6 @@ public class FreshRequesterApiCommands {
         if (grouperRequesterUser.getIsAgent() != null && grouperRequesterUser.getIsAgent()) {
           return null;
         }
-        // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-        // not the lossy typed bean) while the node is in scope. This branch handles the externalId /
-        // customField_ lookups; the id/email lookups return earlier via delegation to
-        // retrieveRequesterUserById/retrieveRequesterUserByEmail (which capture there), so there is
-        // no double capture. No-op outside a FreshRequester provisioning cycle.
-        FreshRequesterProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         return grouperRequesterUser;
       }
 
