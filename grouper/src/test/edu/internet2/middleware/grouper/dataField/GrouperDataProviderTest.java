@@ -3,11 +3,17 @@ package edu.internet2.middleware.grouper.dataField;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
 import edu.internet2.middleware.grouper.GrouperSession;
@@ -17,8 +23,11 @@ import edu.internet2.middleware.grouper.SubjectFinder;
 import edu.internet2.middleware.grouper.abac.GrouperLoaderJexlScriptFullSync;
 import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderChangeLogQuery;
 import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderLogic;
+import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderQuery;
+import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderQueryTargetDao;
 import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderSync;
 import edu.internet2.middleware.grouper.app.dataProvider.GrouperDataProviderSyncType;
+import edu.internet2.middleware.grouper.app.dataProvider.GrouperSqlDataProviderQueryConfig;
 import edu.internet2.middleware.grouper.app.ldapProvisioning.LdapProvisionerTestUtils;
 import edu.internet2.middleware.grouper.app.ldapProvisioning.ldapSyncDao.LdapSyncDaoForLdap;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
@@ -1523,6 +1532,403 @@ public class GrouperDataProviderTest extends GrouperTest {
 
     // verify field assigns are also unchanged
     assertEquals(16, new GcDbAccess().sql("select count(1) from grouper_data_row_field_asgn_v where data_row_config_id = 'keyTypesRow'").select(int.class).intValue());
+  }
+
+  /**
+   * SQL data provider with providerDataFieldMultiValuedDelimiter configured on multi-valued
+   * data row fields (string and integer, single-char and multi-char delimiter): verifies
+   * splitting, trimming, blank dropping, deduplication, empty/null handling, idempotency on
+   * re-sync, and granular insert/delete of only changed values on update.
+   */
+  public void testSqlProviderMultiValuedDelimiterDataRow() {
+
+    GrouperSession.startRootSession();
+
+    String tableName = "testgrouper_row_mv_delim";
+    try {
+      new GcDbAccess().sql("select count(*) from " + tableName).select(int.class);
+    } catch (Exception e) {
+      GrouperDdlUtils.changeDatabase(GrouperTestDdl.V1.getObjectName(), new DdlUtilsChangeDatabase() {
+        public void changeDatabase(DdlVersionBean ddlVersionBean) {
+          Database database = ddlVersionBean.getDatabase();
+          Table table = GrouperDdlUtils.ddlutilsFindOrCreateTable(database, tableName);
+          GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "subject_id", Types.VARCHAR, "40", false, true);
+          GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "pursual_id", Types.VARCHAR, "40", false, true);
+          GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "term", Types.VARCHAR, "40", false, true);
+          GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "school", Types.VARCHAR, "40", false, false);
+          GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "cohorts", Types.VARCHAR, "200", false, false);
+          GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "tag_ids", Types.VARCHAR, "200", false, false);
+        }
+      });
+    }
+    new GcDbAccess().sql("delete from " + tableName).executeSql();
+
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    batchBindVars.add(GrouperUtil.toList("test.subject.0", "P100", "202630", "WH", " HONORS , ATHLETE , , HONORS , FIRSTGEN ", "10 || 20 || 010 || 30"));
+    batchBindVars.add(GrouperUtil.toList("test.subject.0", "P200", "202630", "SEAS", "SCHOLAR", null));
+    batchBindVars.add(GrouperUtil.toList("test.subject.1", "P100", "202630", "WH", "", "   ||  "));
+    batchBindVars.add(GrouperUtil.toList("test.subject.2", "P100", "202630", "WH", null, "42"));
+
+    new GcDbAccess().sql("insert into " + tableName + " (subject_id, pursual_id, term, school, cohorts, tag_ids) values (?, ?, ?, ?, ?, ?)")
+      .batchBindVars(batchBindVars).executeBatchSql();
+
+    new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName("otherJob.dataProviderMvDelim.class").value("edu.internet2.middleware.grouper.dataField.GrouperDataProviderFullSyncJob").store();
+    new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName("otherJob.dataProviderMvDelim.dataProviderConfigId").value("mvDelim").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperPrivacyRealm.public.privacyRealmName").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperPrivacyRealm.public.privacyRealmPublic").value("true").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvPursualId.fieldAliases").value("mvPursualId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvPursualId.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvPursualId.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvPursualId.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTerm.fieldAliases").value("mvTerm").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTerm.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTerm.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTerm.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvSchool.fieldAliases").value("mvSchool").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvSchool.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvSchool.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvSchool.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvCohort.fieldAliases").value("mvCohort").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvCohort.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvCohort.fieldMultiValued").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvCohort.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvCohort.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTagId.fieldAliases").value("mvTagId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTagId.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTagId.fieldDataType").value("integer").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTagId.fieldMultiValued").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTagId.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvTagId.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowAliases").value("mvPursualTerm").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.descriptionHtml").value("test").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowNumberOfDataFields").value("5").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowDataField.0.colDataFieldConfigId").value("mvPursualId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowDataField.0.rowKeyField").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowDataField.1.colDataFieldConfigId").value("mvTerm").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowDataField.1.rowKeyField").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowDataField.2.colDataFieldConfigId").value("mvSchool").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowDataField.3.colDataFieldConfigId").value("mvCohort").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvPursualTerm.rowDataField.4.colDataFieldConfigId").value("mvTagId").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProvider.mvDelim.name").value("mvDelim").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerConfigId").value("mvDelim").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryType").value("sql").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQuerySqlConfigId").value("grouper").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQuerySqlQuery").value("select subject_id, pursual_id, term, school, cohorts, tag_ids from " + tableName).store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataStructure").value("row").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryRowConfigId").value("mvPursualTerm").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQuerySubjectIdAttribute").value("subject_id").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQuerySubjectIdType").value("subjectId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQuerySubjectSourceId").value("jdbc").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryNumberOfDataFields").value("5").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.0.providerDataFieldConfigId").value("mvPursualId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.0.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.0.providerDataFieldAttribute").value("pursual_id").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.1.providerDataFieldConfigId").value("mvTerm").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.1.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.1.providerDataFieldAttribute").value("term").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.2.providerDataFieldConfigId").value("mvSchool").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.2.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.2.providerDataFieldAttribute").value("school").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.3.providerDataFieldConfigId").value("mvCohort").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.3.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.3.providerDataFieldAttribute").value("cohorts").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.3.providerDataFieldMultiValuedDelimiter").value(",").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.4.providerDataFieldConfigId").value("mvTagId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.4.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.4.providerDataFieldAttribute").value("tag_ids").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvDelimQuery.providerQueryDataField.4.providerDataFieldMultiValuedDelimiter").value("||").store();
+
+    // first full sync
+    GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProviderMvDelim");
+
+    assertEquals(4, new GcDbAccess().sql("select count(1) from grouper_data_row_assign_v where data_row_config_id = 'mvPursualTerm'").select(int.class).intValue());
+
+    Long s0P100RowId = new GcDbAccess().sql("select data_row_assign_internal_id from grouper_data_row_field_asgn_v where data_row_config_id = 'mvPursualTerm' and subject_id = 'test.subject.0' and data_field_config_id = 'mvPursualId' and value_text = 'P100'").select(Long.class);
+    Long s0P200RowId = new GcDbAccess().sql("select data_row_assign_internal_id from grouper_data_row_field_asgn_v where data_row_config_id = 'mvPursualTerm' and subject_id = 'test.subject.0' and data_field_config_id = 'mvPursualId' and value_text = 'P200'").select(Long.class);
+    Long s1P100RowId = new GcDbAccess().sql("select data_row_assign_internal_id from grouper_data_row_field_asgn_v where data_row_config_id = 'mvPursualTerm' and subject_id = 'test.subject.1' and data_field_config_id = 'mvPursualId' and value_text = 'P100'").select(Long.class);
+    Long s2P100RowId = new GcDbAccess().sql("select data_row_assign_internal_id from grouper_data_row_field_asgn_v where data_row_config_id = 'mvPursualTerm' and subject_id = 'test.subject.2' and data_field_config_id = 'mvPursualId' and value_text = 'P100'").select(Long.class);
+
+    // s0 P100: trimmed, blank dropped, deduplicated
+    List<String> s0P100Cohorts = new GcDbAccess().sql("select value_text from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvCohort' order by value_text").addBindVar(s0P100RowId).selectList(String.class);
+    assertEquals(Arrays.asList("ATHLETE", "FIRSTGEN", "HONORS"), s0P100Cohorts);
+
+    List<Long> s0P100TagIds = new GcDbAccess().sql("select value_integer from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvTagId' order by value_integer").addBindVar(s0P100RowId).selectList(Long.class);
+    assertEquals(Arrays.asList(10L, 20L, 30L), s0P100TagIds);
+
+    // s0 P200: single cohort, null tags
+    List<String> s0P200Cohorts = new GcDbAccess().sql("select value_text from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvCohort'").addBindVar(s0P200RowId).selectList(String.class);
+    assertEquals(Arrays.asList("SCHOLAR"), s0P200Cohorts);
+    assertEquals(0, new GcDbAccess().sql("select count(1) from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvTagId'").addBindVar(s0P200RowId).select(int.class).intValue());
+
+    // s1 P100: empty string and blank-only tokens store 0 values
+    assertEquals(0, new GcDbAccess().sql("select count(1) from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id in ('mvCohort', 'mvTagId')").addBindVar(s1P100RowId).select(int.class).intValue());
+
+    // s2 P100: null cohorts, single integer tag
+    assertEquals(0, new GcDbAccess().sql("select count(1) from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvCohort'").addBindVar(s2P100RowId).select(int.class).intValue());
+    List<Long> s2P100TagIds = new GcDbAccess().sql("select value_integer from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvTagId'").addBindVar(s2P100RowId).selectList(Long.class);
+    assertEquals(Arrays.asList(42L), s2P100TagIds);
+
+    // second full sync with no source changes -> zero thrashing
+    List<Long> cohortAssignIdsBefore = new GcDbAccess().sql("select gdrfa.internal_id from grouper_data_row_field_assign gdrfa, grouper_data_field gdf where gdrfa.data_field_internal_id = gdf.internal_id and gdf.config_id = 'mvCohort' order by gdrfa.internal_id").selectList(Long.class);
+    GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProviderMvDelim");
+    List<Long> cohortAssignIdsAfter = new GcDbAccess().sql("select gdrfa.internal_id from grouper_data_row_field_assign gdrfa, grouper_data_field gdf where gdrfa.data_field_internal_id = gdf.internal_id and gdf.config_id = 'mvCohort' order by gdrfa.internal_id").selectList(Long.class);
+    assertEquals(cohortAssignIdsBefore, cohortAssignIdsAfter);
+
+    // snapshot unchanged value assign IDs on s0 P100 before update
+    Long honorsIdBefore = new GcDbAccess().sql("select gdrfa.internal_id from grouper_data_row_field_assign gdrfa, grouper_data_field gdf, grouper_dictionary gd where gdrfa.data_field_internal_id = gdf.internal_id and gdrfa.value_dictionary_internal_id = gd.internal_id and gdrfa.data_row_assign_internal_id = ? and gdf.config_id = 'mvCohort' and gd.the_text = 'HONORS'").addBindVar(s0P100RowId).select(Long.class);
+    Long firstgenIdBefore = new GcDbAccess().sql("select gdrfa.internal_id from grouper_data_row_field_assign gdrfa, grouper_data_field gdf, grouper_dictionary gd where gdrfa.data_field_internal_id = gdf.internal_id and gdrfa.value_dictionary_internal_id = gd.internal_id and gdrfa.data_row_assign_internal_id = ? and gdf.config_id = 'mvCohort' and gd.the_text = 'FIRSTGEN'").addBindVar(s0P100RowId).select(Long.class);
+
+    // update s0 P100: drop ATHLETE, keep FIRSTGEN & HONORS, add RESEARCH; clear s0 P200 cohorts
+    new GcDbAccess().sql("update " + tableName + " set cohorts = 'FIRSTGEN, HONORS, RESEARCH' where subject_id = 'test.subject.0' and pursual_id = 'P100'").executeSql();
+    new GcDbAccess().sql("update " + tableName + " set cohorts = null where subject_id = 'test.subject.0' and pursual_id = 'P200'").executeSql();
+
+    GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProviderMvDelim");
+
+    s0P100Cohorts = new GcDbAccess().sql("select value_text from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvCohort' order by value_text").addBindVar(s0P100RowId).selectList(String.class);
+    assertEquals(Arrays.asList("FIRSTGEN", "HONORS", "RESEARCH"), s0P100Cohorts);
+
+    Long honorsIdAfter = new GcDbAccess().sql("select gdrfa.internal_id from grouper_data_row_field_assign gdrfa, grouper_data_field gdf, grouper_dictionary gd where gdrfa.data_field_internal_id = gdf.internal_id and gdrfa.value_dictionary_internal_id = gd.internal_id and gdrfa.data_row_assign_internal_id = ? and gdf.config_id = 'mvCohort' and gd.the_text = 'HONORS'").addBindVar(s0P100RowId).select(Long.class);
+    Long firstgenIdAfter = new GcDbAccess().sql("select gdrfa.internal_id from grouper_data_row_field_assign gdrfa, grouper_data_field gdf, grouper_dictionary gd where gdrfa.data_field_internal_id = gdf.internal_id and gdrfa.value_dictionary_internal_id = gd.internal_id and gdrfa.data_row_assign_internal_id = ? and gdf.config_id = 'mvCohort' and gd.the_text = 'FIRSTGEN'").addBindVar(s0P100RowId).select(Long.class);
+    assertEquals("Unchanged HONORS assign should not be recreated", honorsIdBefore, honorsIdAfter);
+    assertEquals("Unchanged FIRSTGEN assign should not be recreated", firstgenIdBefore, firstgenIdAfter);
+
+    assertEquals(0, new GcDbAccess().sql("select count(1) from grouper_data_row_field_asgn_v where data_row_assign_internal_id = ? and data_field_config_id = 'mvCohort'").addBindVar(s0P200RowId).select(int.class).intValue());
+  }
+
+  /**
+   * Validation for providerDataFieldMultiValuedDelimiter: rejected in both validatePreSave
+   * and runtime sync when the target field is single-valued or is a row key field; allowed
+   * on multi-valued direct attribute queries as well.
+   */
+  public void testSqlProviderMultiValuedDelimiterValidation() {
+
+    GrouperSession.startRootSession();
+
+    new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName("otherJob.dataProviderMvVal.class").value("edu.internet2.middleware.grouper.dataField.GrouperDataProviderFullSyncJob").store();
+    new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName("otherJob.dataProviderMvVal.dataProviderConfigId").value("mvVal").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperPrivacyRealm.public.privacyRealmName").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperPrivacyRealm.public.privacyRealmPublic").value("true").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValKey.fieldAliases").value("mvValKey").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValKey.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValKey.fieldMultiValued").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValKey.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValKey.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValSingle.fieldAliases").value("mvValSingle").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValSingle.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValSingle.fieldMultiValued").value("false").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValSingle.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.mvValSingle.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvValRow.rowPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvValRow.rowAliases").value("mvValRow").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvValRow.descriptionHtml").value("test").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvValRow.rowNumberOfDataFields").value("2").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvValRow.rowDataField.0.colDataFieldConfigId").value("mvValKey").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvValRow.rowDataField.0.rowKeyField").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.mvValRow.rowDataField.1.colDataFieldConfigId").value("mvValSingle").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProvider.mvVal.name").value("mvVal").store();
+
+    // Case 1: delimiter on a single-valued field (fieldMultiValued=false)
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerConfigId").value("mvVal").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryType").value("sql").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQuerySqlConfigId").value("grouper").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQuerySqlQuery").value("select subject_id, affiliation_code, org from testgrouper_field_row_affil").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataStructure").value("row").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryRowConfigId").value("mvValRow").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQuerySubjectIdAttribute").value("subject_id").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQuerySubjectIdType").value("subjectId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQuerySubjectSourceId").value("jdbc").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryNumberOfDataFields").value("2").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.0.providerDataFieldConfigId").value("mvValKey").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.0.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.0.providerDataFieldAttribute").value("affiliation_code").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.1.providerDataFieldConfigId").value("mvValSingle").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.1.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.1.providerDataFieldAttribute").value("org").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.1.providerDataFieldMultiValuedDelimiter").value(",").store();
+
+    // pre-save validation rejects single-valued field with delimiter
+    GrouperDataProviderQueryConfiguration queryConfig = new GrouperDataProviderQueryConfiguration();
+    queryConfig.setConfigId("mvValQuery");
+    List<String> errors = new ArrayList<String>();
+    Map<String, String> validationErrors = new LinkedHashMap<String, String>();
+    queryConfig.validatePreSave(false, errors, validationErrors);
+    assertTrue("Expected validatePreSave error for non-multi-valued field, got errors=" + errors + ", validationErrors=" + validationErrors,
+        errors.size() > 0 && errors.get(0).contains("mvValSingle"));
+
+    // runtime validation rejects single-valued field with delimiter
+    try {
+      GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProviderMvVal");
+      fail("Expected RuntimeException when delimiter is set on non-multi-valued field");
+    } catch (RuntimeException e) {
+      assertTrue("Unexpected error: " + e.getMessage(), e.getMessage().contains("fieldMultiValued=true"));
+    }
+
+    // Case 2: delimiter on a row key field (even with fieldMultiValued=true)
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.1.providerDataFieldMultiValuedDelimiter").delete();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.mvValQuery.providerQueryDataField.0.providerDataFieldMultiValuedDelimiter").value(",").store();
+
+    queryConfig = new GrouperDataProviderQueryConfiguration();
+    queryConfig.setConfigId("mvValQuery");
+    errors.clear();
+    validationErrors.clear();
+    queryConfig.validatePreSave(false, errors, validationErrors);
+    assertTrue("Expected validatePreSave error for row key field, got errors=" + errors + ", validationErrors=" + validationErrors,
+        errors.size() > 0 && errors.get(0).contains("mvValKey"));
+
+    try {
+      GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProviderMvVal");
+      fail("Expected RuntimeException when delimiter is set on row key field");
+    } catch (RuntimeException e) {
+      assertTrue("Unexpected error: " + e.getMessage(), e.getMessage().contains("row key field"));
+    }
+  }
+
+  /**
+   * Provider returning a Set value (e.g. LDAP multi-valued attribute) for a data row column
+   * must assign those values to the data row (grouper_data_row_field_assign), not to the member.
+   */
+  public void testProviderSetValueOnDataRow() {
+
+    GrouperSession.startRootSession();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperPrivacyRealm.public.privacyRealmName").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperPrivacyRealm.public.privacyRealmPublic").value("true").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowCode.fieldAliases").value("setRowCode").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowCode.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowCode.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowCode.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowTags.fieldAliases").value("setRowTags").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowTags.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowTags.fieldMultiValued").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowTags.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.setRowTags.descriptionHtml").value("test").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.setRow.rowPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.setRow.rowAliases").value("setRow").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.setRow.descriptionHtml").value("test").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.setRow.rowNumberOfDataFields").value("2").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.setRow.rowDataField.0.colDataFieldConfigId").value("setRowCode").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.setRow.rowDataField.0.rowKeyField").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.setRow.rowDataField.1.colDataFieldConfigId").value("setRowTags").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProvider.setRowProv.name").value("setRowProv").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerConfigId").value("setRowProv").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryType").value("sql").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQuerySqlConfigId").value("grouper").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQuerySqlQuery").value("select 1").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryDataStructure").value("row").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryRowConfigId").value("setRow").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQuerySubjectIdAttribute").value("subject_id").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQuerySubjectIdType").value("subjectId").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQuerySubjectSourceId").value("jdbc").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryNumberOfDataFields").value("2").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryDataField.0.providerDataFieldConfigId").value("setRowCode").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryDataField.0.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryDataField.0.providerDataFieldAttribute").value("row_code").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryDataField.1.providerDataFieldConfigId").value("setRowTags").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryDataField.1.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.setRowQuery.providerQueryDataField.1.providerDataFieldAttribute").value("tags").store();
+
+    final GrouperDataProviderQueryTargetDao inMemoryDao = new GrouperDataProviderQueryTargetDao() {
+      private List<Object[]> buildRows(Map<String, Integer> lowerColumnNameToZeroIndex) {
+        lowerColumnNameToZeroIndex.put("subject_id", 0);
+        lowerColumnNameToZeroIndex.put("row_code", 1);
+        lowerColumnNameToZeroIndex.put("tags", 2);
+        Set<String> tagSet = new LinkedHashSet<String>(Arrays.asList("ALPHA", "BETA", "GAMMA"));
+        List<Object[]> rows = new ArrayList<Object[]>();
+        rows.add(new Object[] { "test.subject.0", "R1", tagSet });
+        return rows;
+      }
+
+      @Override
+      public List<String> selectDistinctSubjectIds() {
+        return Collections.singletonList("test.subject.0");
+      }
+
+      @Override
+      public List<Object[]> selectDataBySubjectIdRange(Map<String, Integer> lowerColumnNameToZeroIndex, String fromSubjectIdLower, String toSubjectIdLower) {
+        return buildRows(lowerColumnNameToZeroIndex);
+      }
+
+      @Override
+      public List<Object[]> selectDataBySubjectIds(Map<String, Integer> lowerColumnNameToZeroIndex, List<String> subjectIdsLower) {
+        return buildRows(lowerColumnNameToZeroIndex);
+      }
+
+      @Override
+      public List<Object[]> selectData(Map<String, Integer> lowerColumnNameToZeroIndex) {
+        return buildRows(lowerColumnNameToZeroIndex);
+      }
+
+      @Override
+      public List<Object[]> selectDataByMembers(Map<String, Integer> lowerColumnNameToZeroIndex, Set<Member> members) {
+        return buildRows(lowerColumnNameToZeroIndex);
+      }
+
+      @Override
+      public List<Object[]> selectChangeLogData(Map<String, Integer> lowerColumnNameToZeroIndex, Timestamp changesFromTimestamp, Timestamp changesToTimestamp) {
+        return new ArrayList<Object[]>();
+      }
+    };
+
+    GrouperDataProviderSync sync = new GrouperDataProviderSync() {
+      private Set<GrouperDataProviderQuery> customQueries;
+
+      @Override
+      public Set<GrouperDataProviderQuery> retrieveGrouperDataProviderQueries() {
+        if (this.customQueries == null) {
+          GrouperDataProviderQuery query = new GrouperDataProviderQuery() {
+            @Override
+            protected Class<? extends GrouperDataProviderQueryTargetDao> grouperDataProviderQueryTargetDaoClass() {
+              return inMemoryDao.getClass();
+            }
+
+            @Override
+            public GrouperDataProviderQueryTargetDao retrieveGrouperDataProviderQueryTargetDao() {
+              inMemoryDao.setGrouperDataProviderQuery(this);
+              return inMemoryDao;
+            }
+
+            @Override
+            protected Class<? extends GrouperDataProviderQueryConfig> grouperDataProviderQueryConfigClass() {
+              return GrouperSqlDataProviderQueryConfig.class;
+            }
+          };
+          query.setGrouperDataProviderSync(this);
+          query.retrieveGrouperDataProviderQueryConfig().configureGenericSettings("setRowQuery", null);
+          query.retrieveGrouperDataProviderQueryConfig().configureSpecificSettings();
+          this.customQueries = new LinkedHashSet<GrouperDataProviderQuery>(Collections.singletonList(query));
+        }
+        return this.customQueries;
+      }
+    };
+    sync.setConfigId("setRowProv");
+    GrouperDataProviderLogic logic = new GrouperDataProviderLogic();
+    logic.setGrouperDataProviderSync(sync);
+    logic.syncFull();
+
+    assertEquals(1, new GcDbAccess().sql("select count(1) from grouper_data_row_assign_v where data_row_config_id = 'setRow'").select(int.class).intValue());
+    List<String> storedTags = new GcDbAccess().sql("select value_text from grouper_data_row_field_asgn_v where data_row_config_id = 'setRow' and subject_id = 'test.subject.0' and data_field_config_id = 'setRowTags' order by value_text").selectList(String.class);
+    assertEquals(Arrays.asList("ALPHA", "BETA", "GAMMA"), storedTags);
+    assertEquals(0, new GcDbAccess().sql("select count(1) from grouper_data_field_assign_v where data_field_config_id = 'setRowTags'").select(int.class).intValue());
   }
 
   public void testSqlProviderFullSyncFailsafe() {

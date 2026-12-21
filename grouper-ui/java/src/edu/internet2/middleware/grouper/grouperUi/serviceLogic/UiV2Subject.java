@@ -2876,7 +2876,12 @@ public class UiV2Subject {
           rowFieldValues = new LinkedHashMap<>();
           rowsByInternalId.put(dataRowAssignInternalId, rowFieldValues);
         }
-        rowFieldValues.put(dataFieldConfigId, uiFriendlyValue);
+        String existingValue = rowFieldValues.get(dataFieldConfigId);
+        if (StringUtils.isBlank(existingValue)) {
+          rowFieldValues.put(dataFieldConfigId, uiFriendlyValue);
+        } else if (!StringUtils.isBlank(uiFriendlyValue)) {
+          rowFieldValues.put(dataFieldConfigId, existingValue + ", " + uiFriendlyValue);
+        }
       }
 
       // assemble the per-data-row-config GUI tables from the row-identity-preserving maps

@@ -82,6 +82,17 @@ public class GrouperDataProviderQueryConfiguration extends GrouperConfigurationM
       GrouperDataEngine dataEngine = new GrouperDataEngine();
       dataEngine.loadFieldsAndRows(null);
 
+      GrouperDataRowConfig rowConfig = null;
+      GrouperConfigurationModuleAttribute dataStructureAttribute = this.retrieveAttributes().get("providerQueryDataStructure");
+      String dataStructure = dataStructureAttribute == null ? null : dataStructureAttribute.getValueOrExpressionEvaluationValue();
+      if (StringUtils.equalsIgnoreCase("row", dataStructure)) {
+        GrouperConfigurationModuleAttribute rowConfigIdAttribute = this.retrieveAttributes().get("providerQueryRowConfigId");
+        String rowConfigId = rowConfigIdAttribute == null ? null : rowConfigIdAttribute.getValueOrExpressionEvaluationValue();
+        if (!StringUtils.isBlank(rowConfigId)) {
+          rowConfig = dataEngine.getRowConfigByConfigId().get(rowConfigId);
+        }
+      }
+
       for (int i=0; i<numberOfQueryAttributesLength; i++) {
 
         GrouperConfigurationModuleAttribute attribute = this.retrieveAttributes().get("providerQueryDataField."+i+".providerDataFieldConfigId");
@@ -101,6 +112,22 @@ public class GrouperDataProviderQueryConfiguration extends GrouperConfigurationM
           if (!dataEngine.getFieldConfigByConfigId().containsKey(attributeName)) {
             errorsToDisplay.add("Data field config 'grouperDataField." + attributeName + ".*' not found, referenced by grouperDataProviderQuery." + this.getConfigId() + ".providerQueryDataField." + i + ".providerDataFieldConfigId");
             return;
+          }
+
+          GrouperConfigurationModuleAttribute delimiterAttribute = this.retrieveAttributes().get("providerQueryDataField." + i + ".providerDataFieldMultiValuedDelimiter");
+          String delimiter = delimiterAttribute == null ? null : delimiterAttribute.getValueOrExpressionEvaluationValue();
+          if (!StringUtils.isBlank(delimiter)) {
+            GrouperDataFieldConfig fieldConfig = dataEngine.getFieldConfigByConfigId().get(attributeName);
+            if (!fieldConfig.isFieldMultiValued()) {
+              String errorMessage = GrouperTextContainer.textOrNull("providerQueryDataFieldErrorDelimiterNotMultiValued") + " " + attributeName;
+              errorsToDisplay.add(errorMessage);
+              return;
+            }
+            if (rowConfig != null && rowConfig.getRowKeyFieldConfigIds().contains(attributeName)) {
+              String errorMessage = GrouperTextContainer.textOrNull("providerQueryDataFieldErrorDelimiterOnRowKeyField") + " " + attributeName;
+              errorsToDisplay.add(errorMessage);
+              return;
+            }
           }
 
         }

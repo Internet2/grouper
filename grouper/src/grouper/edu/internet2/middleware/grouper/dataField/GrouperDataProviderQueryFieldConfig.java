@@ -33,6 +33,12 @@ public class GrouperDataProviderQueryFieldConfig {
     //  # grouperDataProviderQuery.dataProviderQueryConfigId.providerQueryDataField.$i$.providerDataFieldAttribute = 
     this.setProviderDataFieldAttribute(GrouperConfig.retrieveConfig().propertyValueString(
         "grouperDataProviderQuery." + configId + ".providerQueryDataField." + index + ".providerDataFieldAttribute"));
+
+    //  # optional delimiter to split a single string value into multiple values for a multi-valued data field
+    //  # {valueType: "string", regex: "^dataProviderQueryConfigId\\.[^.]+\\.providerQueryDataField\\.[0-9]+\\.providerDataFieldMultiValuedDelimiter$", showEl: "${providerQueryDataField.$i$.providerDataFieldMappingType == 'attribute'}"}
+    //  # grouperDataProviderQuery.dataProviderQueryConfigId.providerQueryDataField.$i$.providerDataFieldMultiValuedDelimiter = 
+    this.providerDataFieldMultiValuedDelimiter = GrouperConfig.retrieveConfig().propertyValueString(
+        "grouperDataProviderQuery." + configId + ".providerQueryDataField." + index + ".providerDataFieldMultiValuedDelimiter");
     
   }  
 
@@ -72,6 +78,11 @@ public class GrouperDataProviderQueryFieldConfig {
    * grouperDataProviderQuery.dataProviderQueryConfigId.providerQueryDataField.$i$.providerDataFieldAttribute = 
    */
   private String providerDataFieldAttribute;
+
+  /**
+   * optional delimiter to split a single string value into multiple values for a multi-valued data field
+   */
+  private String providerDataFieldMultiValuedDelimiter;
 
   /**
    * data field for this column
@@ -137,6 +148,22 @@ public class GrouperDataProviderQueryFieldConfig {
     } else {
       this.providerDataFieldAttributeLowerCase = null;
     }
+  }
+
+  /**
+   * optional delimiter to split a single string value into multiple values for a multi-valued data field
+   * @return delimiter
+   */
+  public String getProviderDataFieldMultiValuedDelimiter() {
+    return providerDataFieldMultiValuedDelimiter;
+  }
+
+  /**
+   * optional delimiter to split a single string value into multiple values for a multi-valued data field
+   * @param providerDataFieldMultiValuedDelimiter
+   */
+  public void setProviderDataFieldMultiValuedDelimiter(String providerDataFieldMultiValuedDelimiter) {
+    this.providerDataFieldMultiValuedDelimiter = providerDataFieldMultiValuedDelimiter;
   }
   
   

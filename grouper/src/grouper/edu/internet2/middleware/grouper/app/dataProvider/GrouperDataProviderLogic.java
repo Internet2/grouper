@@ -3,6 +3,7 @@ package edu.internet2.middleware.grouper.app.dataProvider;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -182,7 +183,7 @@ public class GrouperDataProviderLogic {
       return;
     }
 
-    syncFullValidateQueryFieldConfigs();
+    validateQueryFieldConfigs(this.dataEngine);
 
     // get the configured batch size for this provider
     int subjectIdBatchSize = GrouperConfig.retrieveConfig().propertyValueInt(
@@ -559,18 +560,38 @@ public class GrouperDataProviderLogic {
   }
 
   /**
-   * validate that all data field configIds referenced by query field configs exist.
-   * throws RuntimeException if a referenced data field config is missing.
+   * validate that all data field configIds referenced by query field configs exist,
+   * and that any configured multi-valued delimiter targets a multi-valued, non-row-key field.
+   * throws RuntimeException if a query field config is invalid.
+   * @param dataEngine the data engine
    */
-  private void syncFullValidateQueryFieldConfigs() {
+  private void validateQueryFieldConfigs(GrouperDataEngine dataEngine) {
     for (GrouperDataProviderQuery grouperDataProviderQuery : grouperDataProviderSync.retrieveGrouperDataProviderQueries()) {
       GrouperDataProviderQueryConfig grouperDataProviderQueryConfig = grouperDataProviderQuery.retrieveGrouperDataProviderQueryConfig();
+      String rowConfigId = grouperDataProviderQueryConfig.getProviderQueryRowConfigId();
+      GrouperDataRowConfig rowConfig = StringUtils.isBlank(rowConfigId) ? null : dataEngine.getRowConfigByConfigId().get(rowConfigId);
       for (GrouperDataProviderQueryFieldConfig grouperDataProviderQueryFieldConfig : GrouperUtil.nonNull(grouperDataProviderQueryConfig.getGrouperDataProviderQueryFieldConfigs())) {
         String dataFieldConfigId = grouperDataProviderQueryFieldConfig.getProviderDataFieldConfigId();
-        if (!StringUtils.isBlank(dataFieldConfigId) && !dataEngine.getFieldConfigByConfigId().containsKey(dataFieldConfigId)) {
-          throw new RuntimeException("Data field config 'grouperDataField." + dataFieldConfigId
-              + ".*' not found, referenced by grouperDataProviderQuery." + grouperDataProviderQueryConfig.getConfigId()
-              + ". Fix the data provider query config or add the missing data field config.");
+        if (!StringUtils.isBlank(dataFieldConfigId)) {
+          GrouperDataFieldConfig fieldConfig = dataEngine.getFieldConfigByConfigId().get(dataFieldConfigId);
+          if (fieldConfig == null) {
+            throw new RuntimeException("Data field config 'grouperDataField." + dataFieldConfigId
+                + ".*' not found, referenced by grouperDataProviderQuery." + grouperDataProviderQueryConfig.getConfigId()
+                + ". Fix the data provider query config or add the missing data field config.");
+          }
+          String delimiter = grouperDataProviderQueryFieldConfig.getProviderDataFieldMultiValuedDelimiter();
+          if (!StringUtils.isBlank(delimiter)) {
+            if (!fieldConfig.isFieldMultiValued()) {
+              throw new RuntimeException("Multi-valued delimiter is configured on grouperDataProviderQuery."
+                  + grouperDataProviderQueryConfig.getConfigId() + " for data field '" + dataFieldConfigId
+                  + "', which does not have fieldMultiValued=true.");
+            }
+            if (rowConfig != null && rowConfig.getRowKeyFieldConfigIds().contains(dataFieldConfigId)) {
+              throw new RuntimeException("Multi-valued delimiter is configured on grouperDataProviderQuery."
+                  + grouperDataProviderQueryConfig.getConfigId() + " for data field '" + dataFieldConfigId
+                  + "', which is a row key field on data row '" + rowConfigId + "'.");
+            }
+          }
         }
       }
     }
@@ -621,6 +642,8 @@ public class GrouperDataProviderLogic {
     if (isSubjectSource && StringUtils.isBlank(subjectSourceIdIfSubjectSource)) {
       throw new RuntimeException("subjectSourceId is not specified for " + grouperDataProviderSync.getConfigId());
     }
+
+    validateQueryFieldConfigs(dataEngine);
 
     Timestamp changesFromTimestamp = grouperDataProviderSync.getGcGrouperSyncJob().getLastSyncTimestamp(); // start time of the last success
     Timestamp changesToTimestamp = grouperDataProviderSync.getGcGrouperSyncJob().getLastSyncStart();
@@ -752,6 +775,8 @@ public class GrouperDataProviderLogic {
     if (isSubjectSource && StringUtils.isBlank(subjectSourceIdIfSubjectSource)) {
       throw new RuntimeException("subjectSourceId is not specified for " + grouperDataProviderSync.getConfigId());
     }
+
+    validateQueryFieldConfigs(dataEngine);
     
     syncIncremental(subjectIds, subjectIdentifiers, sourceToSubjectIds, sourceToSubjectIdentifiers);
   }
@@ -1657,77 +1682,61 @@ public class GrouperDataProviderLogic {
             }
 
             Object value = row[rowIndex];
+            String delimiter = grouperDataProviderQueryFieldConfig.getProviderDataFieldMultiValuedDelimiter();
+            boolean hasDelimiter = !StringUtils.isBlank(delimiter);
+            boolean storeNulls = grouperDataProviderQueryConfig.isStoreNulls();
+            GrouperDataFieldType fieldDataType = grouperDataFieldConfig.getFieldDataType();
+            long dataFieldInternalId = grouperDataFieldWrapper.getGrouperDataField().getInternalId();
 
-            if (value instanceof Set) {
-              if (((Set)value).size() > 0) {
-
-                if (!grouperDataProviderQueryConfig.isStoreNulls()) {
-                  ((Set)value).remove(null);
-                  if (((Set) value).size() == 0) {
+            if (hasDelimiter) {
+              if (value == null) {
+                continue;
+              }
+              Collection<?> rawItems = value instanceof Set ? (Set<?>) value : Collections.singletonList(value);
+              Set<Object> splitValues = new LinkedHashSet<>();
+              for (Object rawItem : rawItems) {
+                if (rawItem == null) {
+                  continue;
+                }
+                String rawString = GrouperUtil.stringValue(rawItem);
+                if (StringUtils.isBlank(rawString)) {
+                  continue;
+                }
+                String[] parts = StringUtils.splitByWholeSeparator(rawString, delimiter);
+                for (String part : parts) {
+                  String trimmed = StringUtils.trim(part);
+                  if (StringUtils.isBlank(trimmed)) {
                     continue;
                   }
-                }
-
-                List<Object> data = grouperDataMemberWrapper.getDataProviderDataByDataFieldIternalId().get(grouperDataFieldWrapper.getGrouperDataField().getInternalId());
-                if (data == null) {
-                  data = new ArrayList<>();
-                  grouperDataMemberWrapper.getDataProviderDataByDataFieldIternalId().put(grouperDataFieldWrapper.getGrouperDataField().getInternalId(), data);
-                }
-
-                for (Object currentValue : (Set)value) {
-                  currentValue = grouperDataFieldConfig.getFieldDataType().convertValue(currentValue);
-
-                  if (!grouperDataProviderQueryConfig.isStoreNulls()) {
-                    if (currentValue == Void.TYPE || (grouperDataFieldConfig.getFieldDataType() == GrouperDataFieldType.string && currentValue instanceof String && ((String)currentValue).isBlank())) {
-                      continue;
-                    }
+                  Object converted = fieldDataType.convertValue(trimmed);
+                  if (converted != null && converted != Void.TYPE) {
+                    splitValues.add(converted);
                   }
-
-                  if (currentValue != null && currentValue != Void.TYPE && grouperDataFieldConfig.getFieldDataType() == GrouperDataFieldType.string) {
-                    needsDictionaryText.add((String)currentValue);
+                }
+              }
+              for (Object converted : splitValues) {
+                addConvertedValue(converted, false, fieldDataType, dataFieldInternalId, rowConfigId,
+                    grouperDataMemberWrapper, rowDataFieldInternalIdToValues, needsDictionaryText);
+              }
+            } else if (value instanceof Set) {
+              Set<?> valueSet = (Set<?>) value;
+              if (valueSet.size() > 0) {
+                for (Object currentValue : valueSet) {
+                  if (!storeNulls && currentValue == null) {
+                    continue;
                   }
-                  data.add(currentValue);
+                  Object converted = fieldDataType.convertValue(currentValue);
+                  addConvertedValue(converted, storeNulls, fieldDataType, dataFieldInternalId, rowConfigId,
+                      grouperDataMemberWrapper, rowDataFieldInternalIdToValues, needsDictionaryText);
                 }
               }
             } else {
-
-              if (!grouperDataProviderQueryConfig.isStoreNulls()) {
-                if (value == null) {
-                  continue;
-                }
+              if (!storeNulls && value == null) {
+                continue;
               }
-
-              value = grouperDataFieldConfig.getFieldDataType().convertValue(value);
-
-              if (!grouperDataProviderQueryConfig.isStoreNulls()) {
-                if (value == Void.TYPE || (grouperDataFieldConfig.getFieldDataType() == GrouperDataFieldType.string && value instanceof String && ((String)value).isBlank())) {
-                  continue;
-                }
-              }
-
-              if (value != null && value != Void.TYPE && grouperDataFieldConfig.getFieldDataType() == GrouperDataFieldType.string) {
-                needsDictionaryText.add((String)value);
-              }
-
-              if (StringUtils.isBlank(rowConfigId)) {
-
-                List<Object> data = grouperDataMemberWrapper.getDataProviderDataByDataFieldIternalId().get(grouperDataFieldWrapper.getGrouperDataField().getInternalId());
-                if (data == null) {
-                  data = new ArrayList<>();
-                  grouperDataMemberWrapper.getDataProviderDataByDataFieldIternalId().put(grouperDataFieldWrapper.getGrouperDataField().getInternalId(), data);
-                }
-
-                if (value != null && value != Void.TYPE) {
-                  data.add(value);
-                }
-              } else {
-                List<Object> values = rowDataFieldInternalIdToValues.get(grouperDataFieldWrapper.getGrouperDataField().getInternalId());
-                if (values == null) {
-                  values = new ArrayList<>();
-                  rowDataFieldInternalIdToValues.put(grouperDataFieldWrapper.getGrouperDataField().getInternalId(), values);
-                }
-                values.add(value);
-              }
+              Object converted = fieldDataType.convertValue(value);
+              addConvertedValue(converted, storeNulls, fieldDataType, dataFieldInternalId, rowConfigId,
+                  grouperDataMemberWrapper, rowDataFieldInternalIdToValues, needsDictionaryText);
             }
           }
 
@@ -1746,6 +1755,59 @@ public class GrouperDataProviderLogic {
         Long internalId = dictionaryTextToInternalId.get(text);
         dataEngine.getGrouperDataProviderIndex().getDictionaryTextByInternalId().put(internalId, text);
         dataEngine.getGrouperDataProviderIndex().getDictionaryTextByString().put(text, internalId);
+      }
+    }
+  }
+
+  /**
+   * route a converted source value to either the member's attribute data or the current data row's field map.
+   * @param convertedValue value converted by fieldDataType.convertValue(...)
+   * @param storeNulls whether null/blank values are stored for this query type
+   * @param fieldDataType configured field data type
+   * @param dataFieldInternalId internal id of the target data field
+   * @param rowConfigId row config id if this query targets a data row, or blank for a direct attribute query
+   * @param grouperDataMemberWrapper target member wrapper
+   * @param rowDataFieldInternalIdToValues current row's field map (non-null when rowConfigId is non-blank)
+   * @param needsDictionaryText set of string values that need dictionary resolution
+   */
+  private void addConvertedValue(
+      Object convertedValue,
+      boolean storeNulls,
+      GrouperDataFieldType fieldDataType,
+      long dataFieldInternalId,
+      String rowConfigId,
+      GrouperDataMemberWrapper grouperDataMemberWrapper,
+      Map<Long, List<Object>> rowDataFieldInternalIdToValues,
+      Set<String> needsDictionaryText) {
+
+    if (!storeNulls) {
+      if (convertedValue == Void.TYPE || (fieldDataType == GrouperDataFieldType.string && convertedValue instanceof String && ((String) convertedValue).isBlank())) {
+        return;
+      }
+    }
+
+    if (convertedValue != null && convertedValue != Void.TYPE && fieldDataType == GrouperDataFieldType.string) {
+      needsDictionaryText.add((String) convertedValue);
+    }
+
+    if (StringUtils.isBlank(rowConfigId)) {
+      List<Object> data = grouperDataMemberWrapper.getDataProviderDataByDataFieldIternalId().get(dataFieldInternalId);
+      if (data == null) {
+        data = new ArrayList<>();
+        grouperDataMemberWrapper.getDataProviderDataByDataFieldIternalId().put(dataFieldInternalId, data);
+      }
+
+      if (convertedValue != null && convertedValue != Void.TYPE) {
+        data.add(convertedValue);
+      }
+    } else {
+      List<Object> values = rowDataFieldInternalIdToValues.get(dataFieldInternalId);
+      if (values == null) {
+        values = new ArrayList<>();
+        rowDataFieldInternalIdToValues.put(dataFieldInternalId, values);
+      }
+      if (!values.contains(convertedValue)) {
+        values.add(convertedValue);
       }
     }
   }
