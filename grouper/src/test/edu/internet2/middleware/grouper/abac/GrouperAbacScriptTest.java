@@ -896,6 +896,95 @@ public class GrouperAbacScriptTest extends GrouperTest {
   }
 
   /**
+   * ABAC JEXL hasRow queries against a multi-valued data row field populated via
+   * providerDataFieldMultiValuedDelimiter: verifies single-value match, multi-value match on the
+   * same row, row correlation across rows of the same subject, negation (!=), and null/empty checks.
+   */
+  public void testRowAttributeMultiValuedDelimiter() {
+    GrouperAbacTestHelper.setupDataFields();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationCohort.fieldAliases").value("affiliationCohort").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationCohort.fieldDataType").value("string").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationCohort.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationCohort.fieldMultiValued").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationCohort.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationCohort.descriptionHtml").value("<b>cohort</b>").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.affiliation.rowNumberOfDataFields").value("7").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataRow.affiliation.rowDataField.6.colDataFieldConfigId").value("affiliationCohort").store();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQuerySqlQuery")
+      .value("select subject_id, affiliation_code, active, org, dept_number, affiliation_code_primary, dept_number_primary, "
+          + "case "
+          + "when subject_id = 'test.subject.0' and affiliation_code = 'staff' then 'HONORS, ATHLETE' "
+          + "when subject_id = 'test.subject.0' and affiliation_code = 'alum' then 'FIRSTGEN' "
+          + "when subject_id = 'test.subject.1' and affiliation_code = 'contr' then 'HONORS, FIRSTGEN' "
+          + "when subject_id = 'test.subject.2' and affiliation_code = 'staff' then 'ATHLETE' "
+          + "when subject_id = 'test.subject.3' and affiliation_code = 'fac' then '' "
+          + "else null end as cohorts "
+          + "from testgrouper_field_row_affil").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryNumberOfDataFields").value("7").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.6.providerDataFieldConfigId").value("affiliationCohort").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.6.providerDataFieldMappingType").value("attribute").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.6.providerDataFieldAttribute").value("cohorts").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.6.providerDataFieldMultiValuedDelimiter").value(",").store();
+
+    GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProvider1");
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    Map<String, String> groupExtensionToScript = new LinkedHashMap<String, String>();
+    Map<String, Set<String>> groupExtensionToExpected = new LinkedHashMap<String, Set<String>>();
+
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortSingle",
+        "affiliationCohort == 'HONORS'", "test.subject.0", "test.subject.1");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortBothSameRow",
+        "affiliationCohort == 'HONORS' && affiliationCohort == 'ATHLETE'", "test.subject.0");
+    // test.subject.0 has HONORS on staff and FIRSTGEN on alum, so only test.subject.1 matches on the same row
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortRowCorrelation",
+        "affiliationCohort == 'HONORS' && affiliationCohort == 'FIRSTGEN'", "test.subject.1");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortWithCode",
+        "affiliationCode == 'staff' && affiliationCohort == 'ATHLETE'", "test.subject.0", "test.subject.2");
+    // negated match excludes test.subject.0 even though its staff row also has ATHLETE
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortNotEquals",
+        "affiliationCode == 'staff' && affiliationCohort != 'HONORS'", "test.subject.2");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortIsNull",
+        "affiliationCohort == null", "test.subject.1", "test.subject.3");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortEmptyStringStoresNone",
+        "affiliationCode == 'fac' && affiliationCohort != null");
+
+    AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
+    AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
+
+    Map<String, Group> groupExtensionToGroup = new LinkedHashMap<String, Group>();
+    for (String groupExtension : groupExtensionToScript.keySet()) {
+      Group group = new GroupSave().assignName("test:" + groupExtension).assignCreateParentStemsIfNotExist(true).save();
+      AttributeAssign attributeAssign = new AttributeAssignSave(grouperSession).assignOwnerGroup(group)
+          .assignAttributeDefName(attributeDefNameMarker).save();
+      attributeAssign.getAttributeValueDelegate().assignValueString(attributeDefNameScript.getName(),
+          "entity.hasRow('affiliation', \"" + groupExtensionToScript.get(groupExtension) + "\")");
+      groupExtensionToGroup.put(groupExtension, group);
+    }
+
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+    GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
+
+    StringBuilder failures = new StringBuilder();
+    for (String groupExtension : groupExtensionToGroup.keySet()) {
+      Set<String> actual = new TreeSet<String>();
+      for (Member member : groupExtensionToGroup.get(groupExtension).getMembers()) {
+        actual.add(member.getSubjectId());
+      }
+      Set<String> expected = groupExtensionToExpected.get(groupExtension);
+      if (!expected.equals(actual)) {
+        failures.append(groupExtension).append(" [").append(groupExtensionToScript.get(groupExtension))
+          .append("] expected ").append(expected).append(" but was ").append(actual).append("\n");
+      }
+    }
+    assertTrue("multi-valued row delimiter ABAC mismatches:\n" + failures, failures.length() == 0);
+  }
+
+  /**
    * register one hasRow null-check case for testRowAttributeNullCheckAllDataTypes
    * @param groupExtensionToScript
    * @param groupExtensionToExpected

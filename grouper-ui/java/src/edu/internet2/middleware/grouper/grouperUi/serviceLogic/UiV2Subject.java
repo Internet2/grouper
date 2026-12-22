@@ -1928,13 +1928,10 @@ public class UiV2Subject {
       
       int changes = 0;
       
-      Privilege[] privileges = assignAll ? (assign ? new Privilege[]{  
-          NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ADMINS)} : new Privilege[]{  
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ADMINS),
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_CREATORS),
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ATTR_READERS),
-            NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ATTR_UPDATERS)
-          } ) : new Privilege[]{NamingPrivilege.listToPriv(fieldName)};
+      // revoke all is every folder privilege, including stem view
+      Privilege[] privileges = assignAll ? (assign ? new Privilege[]{
+          NamingPrivilege.listToPriv(Field.FIELD_NAME_STEM_ADMINS)}
+          : Privilege.getNamingPrivs().toArray(new Privilege[0]) ) : new Privilege[]{NamingPrivilege.listToPriv(fieldName)};
       
       for (Stem parentStem : parentStems) {
         
@@ -2879,7 +2876,12 @@ public class UiV2Subject {
           rowFieldValues = new LinkedHashMap<>();
           rowsByInternalId.put(dataRowAssignInternalId, rowFieldValues);
         }
-        rowFieldValues.put(dataFieldConfigId, uiFriendlyValue);
+        String existingValue = rowFieldValues.get(dataFieldConfigId);
+        if (StringUtils.isBlank(existingValue)) {
+          rowFieldValues.put(dataFieldConfigId, uiFriendlyValue);
+        } else if (!StringUtils.isBlank(uiFriendlyValue)) {
+          rowFieldValues.put(dataFieldConfigId, existingValue + ", " + uiFriendlyValue);
+        }
       }
 
       // assemble the per-data-row-config GUI tables from the row-identity-preserving maps
