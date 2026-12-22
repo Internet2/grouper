@@ -112,7 +112,14 @@
         <commons.jexl3.version>3.6.1</commons.jexl3.version>
         <commons.beanutils.version>1.11.0</commons.beanutils.version>
         <commons.cli.version>1.11.0</commons.cli.version>
-        <commons.codec.version>1.23.0</commons.codec.version>
+        <!-- GRP-7642: held back at 1.20.0.  1.23.0 (GRP-7623) made STRICT base64 decoding also require exactly
+             76-char lines with LF (CODEC-348), and Shibboleth Base64Support (used by pac4j/OpenSAML) decodes the
+             posted SAMLResponse in STRICT mode, so SAML SSO fails with "Invalid line separator or line length" for
+             IdPs that wrap differently.  1.22.x does not have that check but adds CVE-2026-124077, so 1.20.0 is used.
+             1.20.0 still has CVE-2026-119078 (Blake3), which Grouper does not use.  Do not upgrade until a
+             commons-codec release relaxes the STRICT line check (or Shibboleth stops using STRICT), then retest
+             pac4j SAML login. -->
+        <commons.codec.version>1.20.0</commons.codec.version>
         <commons.collections.version>3.2.2</commons.collections.version>
         <commons.digester.version>2.1</commons.digester.version>
         <commons.digester3.version>3.2</commons.digester3.version>
