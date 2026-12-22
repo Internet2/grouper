@@ -20,25 +20,28 @@
 package edu.internet2.middleware.grouper.j2ee;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 
+import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletRequestWrapper;
 import javax.servlet.http.HttpSession;
+import javax.servlet.http.Part;
 
-import org.apache.commons.fileupload.FileItem;
-import org.apache.commons.fileupload.FileItemFactory;
-import org.apache.commons.fileupload.FileUploadException;
-import org.apache.commons.fileupload.disk.DiskFileItemFactory;
-import org.apache.commons.fileupload.servlet.ServletFileUpload;
+import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -119,14 +122,14 @@ public class GrouperRequestWrapper extends HttpServletRequestWrapper {
   }
 
   /**
-   * get a param from file request as fileItem
+   * get a param from file request as an uploaded file
    * @param name
-   * @return the param
+   * @return the uploaded file or null if there is no file with that name
    */
-  public FileItem getParameterFileItem(String name) {
+  public GrouperUploadedFile getParameterUploadedFile(String name) {
     Object object = this.parameterMap.get(name);
-    if (object instanceof FileItem) {
-      return (FileItem)object;
+    if (object instanceof GrouperUploadedFile) {
+      return (GrouperUploadedFile)object;
     }
     // sometimes this is an arraylist for some reason
     return null;
@@ -142,7 +145,7 @@ public class GrouperRequestWrapper extends HttpServletRequestWrapper {
    */
   private StringBuffer requestURL = null;
   
-  /** map of multipart mime data.  From String of the name submitted to either a FileItem or a List<String> of data */
+  /** map of multipart mime data.  From String of the name submitted to either a GrouperUploadedFile or a List<String> of data */
   private java.util.Map<String,Object> parameterMap;
 
   /** logger */
@@ -161,11 +164,7 @@ public class GrouperRequestWrapper extends HttpServletRequestWrapper {
    */
   public void init() {
     this.requestURL = super.getRequestURL();
-    this.multipart = ServletFileUpload.isMultipartContent(this);
-
-    if (this.multipart) {
-      this.initMultipartMap();
-    }
+    this.initMultipart();
 
     SessionContainer sessionContainer = null;
     try {
@@ -227,116 +226,178 @@ public class GrouperRequestWrapper extends HttpServletRequestWrapper {
   }
 
   /**
-   * make sure the multipart mime map is initted (if so, dont do it again)
+   * see if this is a multipart request and if so read its parts into the parameter map
    */
-  @SuppressWarnings("unchecked")
+  void initMultipart() {
+    this.multipart = isMultipartContent(this);
+
+    if (this.multipart) {
+      this.initMultipartMap();
+    }
+  }
+
+  /**
+   * same test as commons-fileupload ServletFileUpload.isMultipartContent(): a POST with a multipart/ content type
+   * @param request
+   * @return true if multipart
+   */
+  static boolean isMultipartContent(HttpServletRequest request) {
+    if (!"POST".equalsIgnoreCase(request.getMethod())) {
+      return false;
+    }
+    String contentType = request.getContentType();
+    return contentType != null && contentType.toLowerCase(Locale.ENGLISH).startsWith("multipart/");
+  }
+
+  /**
+   * make sure the multipart mime map is initted (if so, dont do it again).
+   * The container parses the request (size limits and temp dir are the multipart config of the servlet,
+   * see CommonServletContainerInitializer)
+   */
   private synchronized void initMultipartMap() {
     //if initted, dont worry about it
     if (this.parameterMap != null) {
       return;
     }
-  
-    ServletFileUpload servletFileUpload = servletFileUpload();
-    
-    List<FileItem> fileItemList = null;
+
+    Collection<Part> parts = null;
     try {
-      fileItemList = servletFileUpload.parseRequest(this);
-      
-      //this is here for debugging
-      boolean testError = false;
-      if (testError) {
-        throw new FileUploadException("Stream ended unexpectedly");
-      }
-      
-    } catch (FileUploadException fue) {
-      
-      throw new RuntimeException("Error uploading files or params: " + fue.getMessage(), fue);
+      parts = this.getParts();
+    } catch (IOException ioe) {
+      throw new RuntimeException("Error uploading files or params: " + uploadErrorMessage(ioe), ioe);
+    } catch (ServletException se) {
+      throw new RuntimeException("Error uploading files or params: " + uploadErrorMessage(se), se);
+    } catch (IllegalStateException ise) {
+      // e.g. over file.upload.max.bytes, or the servlet has no multipart config
+      throw new RuntimeException("Error uploading files or params: " + uploadErrorMessage(ise), ise);
     }
-  
-  
-    this.parameterMap = new HashMap<String,Object>();
-  
+
+    this.parameterMap = multipartParameterMap(parts, this.getCharacterEncoding());
+  }
+
+  /**
+   * Tomcat wraps the parser exception (e.g. the size limit) in an IllegalStateException or ServletException whose
+   * message is the class name and message of the cause, so use the message of the cause like before GRP-7705
+   * @param exception from getParts()
+   * @return the message
+   */
+  private static String uploadErrorMessage(Exception exception) {
+    if (!(exception instanceof IOException) && exception.getCause() != null) {
+      return exception.getCause().getMessage();
+    }
+    return exception.getMessage();
+  }
+
+  /**
+   * <pre>
+   * the parameter map of a multipart request: form field name to List&lt;String&gt; of its values (in request order),
+   * file field name to GrouperUploadedFile (last one wins).  A part is a file if it has a filename, even an empty one.
+   * The query string is not in here.
+   * </pre>
+   * @param parts from the container
+   * @param requestCharacterEncoding encoding of form field values that do not say which they use, may be null
+   * @return the map
+   */
+  @SuppressWarnings("unchecked")
+  static Map<String, Object> multipartParameterMap(Collection<Part> parts, String requestCharacterEncoding) {
+
+    Map<String, Object> parameterMap = new HashMap<String, Object>();
+
     //now, loop through array and process the items
-    for (FileItem fileItem : fileItemList) {
-            
+    for (Part part : parts) {
+
       //this means not an upload file
-      if (fileItem.isFormField()) {
-  
+      if (GrouperUploadedFile.submittedFileName(part) == null) {
+
+        String fieldValue = multipartFieldValue(part, requestCharacterEncoding);
+
         //see if there is something there already
-        Object existing = this.parameterMap.get(fileItem.getFieldName());
+        Object existing = parameterMap.get(part.getName());
         if (existing != null) {
-  
+
           //see if we have a vector
           if (existing instanceof List) {
-            ((List) existing).add(fileItem.getString());
-  
+            ((List) existing).add(fieldValue);
+
             //else we need a new vector and add the existing item
           } else {
             throw new RuntimeException("Why is this not a list??? " + existing.getClass());
           }
-  
+
           //else we can just insert it since there is nothing there
         } else {
           List<String> itemList = new ArrayList<String>();
-          itemList.add(fileItem.getString());
+          itemList.add(fieldValue);
           //put this vector in the pace of the existing value
-          this.parameterMap.put(fileItem.getFieldName(), itemList);
+          parameterMap.put(part.getName(), itemList);
         }
-  
+
       } else {
-        //just store as file item 
-        this.parameterMap.put(fileItem.getFieldName(), fileItem);
+        //just store as uploaded file
+        parameterMap.put(part.getName(), new GrouperUploadedFile(part));
       }
-  
+
     }
-  
+    return parameterMap;
   }
 
-  /** keep 100k in memory, why not */
-  private static FileItemFactory fileItemFactory = null;
-  
   /**
-   * 
-   * @return the factory
+   * <pre>
+   * value of a multipart form field.  Decoded with the charset of the part's content type if it has one, else with the
+   * request character encoding (UTF-8, GrouperUiFilter sets it; Tomcat uses the same for its own parameter map), else
+   * ISO-8859-1.  Browsers send no part charset and encode the value as UTF-8.  commons-fileupload decoded such values as
+   * ISO-8859-1, so non-ASCII text (e.g. in a GSH template input or the group import list) arrived garbled.
+   * </pre>
+   * @param part
+   * @param requestCharacterEncoding may be null
+   * @return the value
    */
-  private static synchronized ServletFileUpload servletFileUpload() {
-
-    HttpServletRequest httpServletRequest = GrouperUiFilter.retrieveHttpServletRequest();
-    
-    if (fileItemFactory == null) {
-      
-      // the location for saving data that is larger than getSizeThreshold()
-      String tempDir = GrouperUiConfig.retrieveConfig().propertyValueString("file.upload.temp.dir");
-
-      File tempDirFile = null;
-      
-      if (!StringUtils.isBlank(tempDir)) {
-        
-        tempDirFile = new File(tempDir);
-        if (!tempDirFile.exists()) {
-          tempDirFile.mkdirs();
-        }
-        LOG.warn("Created upload temp dir: " + GrouperUtil.fileCanonicalPath(tempDirFile));
-        
-      }
-      
-      fileItemFactory = new DiskFileItemFactory(100000, tempDirFile);
+  static String multipartFieldValue(Part part, String requestCharacterEncoding) {
+    byte[] bytes = null;
+    InputStream inputStream = null;
+    try {
+      inputStream = part.getInputStream();
+      bytes = IOUtils.toByteArray(inputStream);
+    } catch (IOException ioe) {
+      throw new RuntimeException("Error uploading files or params: " + ioe.getMessage(), ioe);
+    } finally {
+      GrouperUtil.closeQuietly(inputStream);
     }
-    if (staticServletFileUpload == null) {
-      staticServletFileUpload = new ServletFileUpload(fileItemFactory);
-
-      int maxBytes = 
-          GrouperUiConfig.retrieveConfig().propertyValueInt("file.upload.max.bytes", 10000000);
-      
-      //10 megs
-      staticServletFileUpload.setSizeMax(maxBytes);
+    String charset = contentTypeCharset(part.getContentType());
+    if (StringUtils.isBlank(charset)) {
+      charset = requestCharacterEncoding;
     }
-    return staticServletFileUpload;
+    if (StringUtils.isBlank(charset)) {
+      charset = "ISO-8859-1";
+    }
+    try {
+      return new String(bytes, charset);
+    } catch (UnsupportedEncodingException uee) {
+      // same as commons-fileupload DiskFileItem.getString()
+      return "";
+    }
   }
-  
 
-  /** Create a new file upload handler */
-  private static ServletFileUpload staticServletFileUpload = null;
+  /**
+   * @param contentType e.g. text/plain; charset=UTF-8, may be null
+   * @return the charset parameter or null
+   */
+  static String contentTypeCharset(String contentType) {
+    if (contentType == null) {
+      return null;
+    }
+    for (String parameter : contentType.split(";")) {
+      int equalsIndex = parameter.indexOf('=');
+      if (equalsIndex > 0 && "charset".equals(parameter.substring(0, equalsIndex).trim().toLowerCase(Locale.ROOT))) {
+        String charset = parameter.substring(equalsIndex + 1).trim();
+        if (charset.length() >= 2 && charset.startsWith("\"") && charset.endsWith("\"")) {
+          charset = charset.substring(1, charset.length() - 1);
+        }
+        return charset;
+      }
+    }
+    return null;
+  }
 
   /**
    * find the request parameter names by prefix
@@ -594,7 +655,7 @@ public class GrouperRequestWrapper extends HttpServletRequestWrapper {
       }
       return (String)((List) objectSubmitted).get(0);
     }
-    if (objectSubmitted instanceof FileItem) {
+    if (objectSubmitted instanceof GrouperUploadedFile) {
     	return null; 
     }
     throw new RuntimeException("Not expecting type: " + (objectSubmitted == null ? null : objectSubmitted.getClass()));

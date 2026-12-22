@@ -30,7 +30,9 @@ public class AllJ2eeUiTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.j2ee");
     //$JUnit-BEGIN$
     suite.addTestSuite(GrouperRequestWrapperFocusParamTest.class);
+    suite.addTestSuite(GrouperRequestWrapperMultipartTest.class);
     suite.addTestSuite(GrouperUiUrlOperationGuardTest.class);
+    suite.addTestSuite(GrouperUploadedFileTest.class);
     //$JUnit-END$
     return suite;
   }

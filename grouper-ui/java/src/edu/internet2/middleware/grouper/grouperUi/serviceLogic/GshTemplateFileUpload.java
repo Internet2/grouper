@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
 
-import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.lang3.StringUtils;
 
 import edu.internet2.middleware.grouper.Group;
@@ -24,6 +23,7 @@ import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiGroup;
 import edu.internet2.middleware.grouper.grouperUi.beans.api.GuiStem;
 import edu.internet2.middleware.grouper.grouperUi.beans.ui.GrouperRequestContainer;
 import edu.internet2.middleware.grouper.grouperUi.beans.ui.GuiGshTemplateConfig;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFile;
 import edu.internet2.middleware.grouper.misc.GrouperSessionHandler;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.subject.Subject;
@@ -68,12 +68,12 @@ public class GshTemplateFileUpload {
    * directory with a sanitized basename.
    * @param gshTemplateConfig populated config of the template the upload is for
    * @param loggedInSubject the logged in user
-   * @param fileItem the multipart upload
+   * @param uploadedFile the multipart upload
    * @return the file written
    * @throws RuntimeException if not allowed, the file name is not acceptable, or the write fails; nothing is
    * written to disk when not allowed or the name is not acceptable
    */
-  public static File writeUploadAfterAuthorization(GshTemplateConfig gshTemplateConfig, Subject loggedInSubject, FileItem fileItem) {
+  public static File writeUploadAfterAuthorization(GshTemplateConfig gshTemplateConfig, Subject loggedInSubject, GrouperUploadedFile uploadedFile) {
 
     // owner from the request: the template screens look up the folder or group (with the user's privileges)
     // before populating inputs, and that puts it in the request container
@@ -93,7 +93,7 @@ public class GshTemplateFileUpload {
           + (gshTemplateConfig == null ? null : gshTemplateConfig.getConfigId()) + "'");
     }
 
-    return writeUpload(fileItem);
+    return writeUpload(uploadedFile);
   }
 
   /**
@@ -199,17 +199,17 @@ public class GshTemplateFileUpload {
   /**
    * Write the upload into a new temp directory as its sanitized basename, after proving the target is a direct
    * child of that directory.
-   * @param fileItem upload
+   * @param uploadedFile upload
    * @return the file written
    */
-  static File writeUpload(FileItem fileItem) {
+  static File writeUpload(GrouperUploadedFile uploadedFile) {
 
-    if (fileItem == null) {
+    if (uploadedFile == null) {
       throw new RuntimeException("No upload");
     }
 
     // check the name before anything is created on disk
-    String fileName = sanitizeFileName(fileItem.getName());
+    String fileName = sanitizeFileName(uploadedFile.getFileName());
 
     Path tempDirectory = null;
     try {
@@ -222,7 +222,7 @@ public class GshTemplateFileUpload {
       }
 
       File file = target.toFile();
-      fileItem.write(file);
+      uploadedFile.write(file);
       return file;
     } catch (RuntimeException re) {
       deleteRejectedUpload(tempDirectory, fileName);
