@@ -67,7 +67,8 @@ public class FreshRequesterMockServiceHandler extends MockServiceHandler {
 
   public static void ensureFreshserviceMockTables() {
     try {
-      new GcDbAccess().sql("select count(*) from mock_freshreq_group").select(int.class);
+      // group_type was added later (GRP-7691), so a table without it is brought up to date
+      new GcDbAccess().sql("select count(group_type) from mock_freshreq_group").select(int.class);
       new GcDbAccess().sql("select count(*) from mock_freshreq_user").select(int.class);
       new GcDbAccess().sql("select count(*) from mock_freshreq_membership").select(int.class);
     } catch (Exception e) {
@@ -119,6 +120,20 @@ public class FreshRequesterMockServiceHandler extends MockServiceHandler {
   // ==================== Group operations ====================
 
   /**
+   * requester group as Freshservice returns it: the writable fields plus the read only id and type
+   * @param freshRequesterGroup
+   * @return the json
+   */
+  private static ObjectNode groupToResponseJson(FreshRequesterGroup freshRequesterGroup) {
+    ObjectNode objectNode = freshRequesterGroup.toJson(null);
+    objectNode.put("id", freshRequesterGroup.getId());
+    if (freshRequesterGroup.getType() != null) {
+      objectNode.put(FreshRequesterApiCommands.ATTR_GROUP_TYPE, freshRequesterGroup.getType());
+    }
+    return objectNode;
+  }
+
+  /**
    * GET /requester_groups - retrieve all groups
    */
   public void getGroups(MockServiceRequest mockServiceRequest, MockServiceResponse mockServiceResponse) {
@@ -145,9 +160,7 @@ public class FreshRequesterMockServiceHandler extends MockServiceHandler {
     ArrayNode groupsArray = GrouperUtil.jsonJacksonArrayNode();
 
     for (FreshRequesterGroup freshRequesterGroup : freshRequesterGroups) {
-      ObjectNode objectNode = freshRequesterGroup.toJson(null);
-      objectNode.put("id", freshRequesterGroup.getId());
-      groupsArray.add(objectNode);
+      groupsArray.add(groupToResponseJson(freshRequesterGroup));
     }
 
     resultNode.set("requester_groups", groupsArray);
@@ -183,9 +196,7 @@ public class FreshRequesterMockServiceHandler extends MockServiceHandler {
       FreshRequesterGroup freshRequesterGroup = freshRequesterGroups.get(0);
 
       ObjectNode resultNode = GrouperUtil.jsonJacksonNode();
-      ObjectNode objectNode = freshRequesterGroup.toJson(null);
-      objectNode.put("id", freshRequesterGroup.getId());
-      resultNode.set("requester_group", objectNode);
+      resultNode.set("requester_group", groupToResponseJson(freshRequesterGroup));
 
       mockServiceResponse.setResponseCode(200);
       mockServiceResponse.setContentType("application/json");
@@ -228,6 +239,11 @@ public class FreshRequesterMockServiceHandler extends MockServiceHandler {
       return;
     }
 
+    // groups created through the API are manual, like real Freshservice
+    if (freshReqGroup.getType() == null) {
+      freshReqGroup.setType("manual");
+    }
+
     boolean idSaved = false;
 
     while(!idSaved) {
@@ -241,9 +257,7 @@ public class FreshRequesterMockServiceHandler extends MockServiceHandler {
     }
 
     ObjectNode resultNode = GrouperUtil.jsonJacksonNode();
-    ObjectNode objectNode = freshReqGroup.toJson(null);
-    objectNode.put("id", freshReqGroup.getId());
-    resultNode.set("requester_group", objectNode);
+    resultNode.set("requester_group", groupToResponseJson(freshReqGroup));
 
     mockServiceResponse.setResponseCode(200);
     mockServiceResponse.setContentType("application/json");
@@ -300,9 +314,7 @@ public class FreshRequesterMockServiceHandler extends MockServiceHandler {
     HibernateSession.byObjectStatic().saveOrUpdate(freshRequesterGroup);
 
     ObjectNode resultNode = GrouperUtil.jsonJacksonNode();
-    ObjectNode objectNode = freshRequesterGroup.toJson(null);
-    objectNode.put("id", freshRequesterGroup.getId());
-    resultNode.set("requester_group", objectNode);
+    resultNode.set("requester_group", groupToResponseJson(freshRequesterGroup));
 
     mockServiceResponse.setResponseCode(200);
     mockServiceResponse.setContentType("application/json");

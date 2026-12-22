@@ -24,6 +24,12 @@ public enum GcGrouperSyncErrorCode {
   /** group has no members, and configured to be not provisionable */
   MEM,
   
-  /** group skipped because it already exists in target on first encounter */
+  /**
+   * object skipped because it already exists in the target and Grouper does not take it over: a pre-existing
+   * target group on first encounter (skipIfTargetGroupExists), or a target object the provisioner does not
+   * manage that has the same identity as the group or entity Grouper would create (e.g. a Freshservice agent
+   * with the user's email, or a rule_based requester group with the group's name).  Not an error unless
+   * errorHandlingSkipIfTargetGroupExistsIsAnError is true
+   */
   SKP;
 }

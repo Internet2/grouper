@@ -694,15 +694,19 @@ public abstract class GrouperProvisioningConfiguration {
   }
 
   /**
-   * # If skip-if-target-group-exists counts as an error.  This happens when a pre-existing target group is skipped on first encounter
-   * # {valueType: "boolean", order: 130075, defaultValue: "false", subSection: "errorHandling", showEl: "${errorHandlingShow}"}
+   * # If a skipped object (SKP) counts as an error.  A group or entity is skipped when it already exists in the target and Grouper does not take it over:
+   * # a pre-existing target group on first encounter (skipIfTargetGroupExists), or a target object the provisioner does not manage with the same identity,
+   * # e.g. a Freshservice agent with the user's email, or a rule_based requester group with the group's name.  The skip and its message show on the group or entity.
+   * # {valueType: "boolean", order: 130073, defaultValue: "false", subSection: "errorHandling", showEl: "${errorHandlingShow}"}
    * # provisioner.genericProvisioner.errorHandlingSkipIfTargetGroupExistsIsAnError = 
    */
   private boolean errorHandlingSkipIfTargetGroupExistsIsAnError = false;
 
   /**
-   * # If skip-if-target-group-exists counts as an error.  This happens when a pre-existing target group is skipped on first encounter
-   * # {valueType: "boolean", order: 130075, defaultValue: "false", subSection: "errorHandling", showEl: "${errorHandlingShow}"}
+   * # If a skipped object (SKP) counts as an error.  A group or entity is skipped when it already exists in the target and Grouper does not take it over:
+   * # a pre-existing target group on first encounter (skipIfTargetGroupExists), or a target object the provisioner does not manage with the same identity,
+   * # e.g. a Freshservice agent with the user's email, or a rule_based requester group with the group's name.  The skip and its message show on the group or entity.
+   * # {valueType: "boolean", order: 130073, defaultValue: "false", subSection: "errorHandling", showEl: "${errorHandlingShow}"}
    * # provisioner.genericProvisioner.errorHandlingSkipIfTargetGroupExistsIsAnError = 
    * @return
    */
@@ -711,8 +715,10 @@ public abstract class GrouperProvisioningConfiguration {
   }
 
   /**
-   * # If skip-if-target-group-exists counts as an error.  This happens when a pre-existing target group is skipped on first encounter
-   * # {valueType: "boolean", order: 130075, defaultValue: "false", subSection: "errorHandling", showEl: "${errorHandlingShow}"}
+   * # If a skipped object (SKP) counts as an error.  A group or entity is skipped when it already exists in the target and Grouper does not take it over:
+   * # a pre-existing target group on first encounter (skipIfTargetGroupExists), or a target object the provisioner does not manage with the same identity,
+   * # e.g. a Freshservice agent with the user's email, or a rule_based requester group with the group's name.  The skip and its message show on the group or entity.
+   * # {valueType: "boolean", order: 130073, defaultValue: "false", subSection: "errorHandling", showEl: "${errorHandlingShow}"}
    * # provisioner.genericProvisioner.errorHandlingSkipIfTargetGroupExistsIsAnError = 
    * @param errorHandlingSkipIfTargetGroupExistsIsAnError
    */

@@ -3,9 +3,8 @@ package edu.internet2.middleware.grouper.app.freshServiceRequester;
 /**
  * GRP-7691: a requester or requester group cannot be created because Freshservice already has an
  * object with the same email or name that Grouper does not manage (an agent, or a rule-based group).
- * {@link FreshRequesterTargetDao} records it as a DNE object error (missing in the target and not
- * able to be inserted), so errorHandlingTargetObjectDoesNotExistIsAnError decides whether it fails
- * the daemon.
+ * {@link FreshRequesterTargetDao} records it on the group or entity as skipped (SKP), which is not an
+ * error unless errorHandlingSkipIfTargetGroupExistsIsAnError is true, so the daemon stays green.
  */
 public class FreshRequesterTargetObjectNotManagedException extends RuntimeException {
 

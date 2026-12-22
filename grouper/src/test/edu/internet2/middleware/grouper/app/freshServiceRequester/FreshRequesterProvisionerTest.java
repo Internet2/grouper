@@ -8,10 +8,12 @@ import java.util.Map;
 
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
+import edu.internet2.middleware.grouper.GroupTypeFinder;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.MemberFinder;
 import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.StemSave;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningAttributeValue;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningBaseTest;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningOutput;
@@ -3161,12 +3163,12 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
   /**
    * GRP-7691 (B): a provisionable person whose email belongs to a Freshservice agent. Agents and
    * requesters share one email namespace, so the requester insert gets a 409. Instead of a generic
-   * "already exists" ERR, the entity gets the DNE error code (so an operator can choose with
-   * errorHandlingTargetObjectDoesNotExistIsAnError whether it fails the daemon) and a message that
-   * names the agent. The agent itself is captured into the mirror, tagged is_agent=true (A), so the
-   * collision is diagnosable with a query.
+   * "already exists" ERR that fails the daemon on every run, the entity is skipped (SKP, not an
+   * error by default) with a message that names the agent, and the daemon stays green. The agent
+   * itself is captured into the mirror, tagged is_agent=true (A), so the collision is diagnosable with
+   * a query.
    */
-  public void testFreshRequesterInsertCollidingWithAgentGetsClearDneError() {
+  public void testFreshRequesterInsertCollidingWithAgentIsSkipped() {
 
     if (!tomcatRunTests()) {
       return;
@@ -3195,7 +3197,7 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
     GrouperProvisioningService.saveOrUpdateProvisioningAttributes(attributeValue, stem);
 
     GrouperProvisioningOutput out = fullProvision(configId, true);
-    assertTrue("the colliding insert is an object error", out.getRecordsWithErrors() > 0);
+    assertFalse("a skipped object does not fail the daemon", "ERROR".equals(out.getHib3GrouperLoaderLog().getStatus()));
 
     // the target is unchanged: still one record with that email, still an agent
     assertEquals(1, new GcDbAccess().connectionName("grouper")
@@ -3211,7 +3213,7 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
     assertEquals(1, errorRows.size());
     String errorCode = (String) errorRows.get(0)[0];
     String errorMessage = (String) errorRows.get(0)[1];
-    assertEquals("colliding insert uses the DNE error code", "DNE", errorCode);
+    assertEquals("colliding insert is skipped (SKP)", "SKP", errorCode);
     assertNotNull(errorMessage);
     assertTrue("error message names the conflicting agent id: " + errorMessage, errorMessage.contains("8860001"));
     assertTrue("error message says it is an agent: " + errorMessage, errorMessage.toLowerCase().contains("agent"));
@@ -3219,6 +3221,184 @@ public class FreshRequesterProvisionerTest extends GrouperProvisioningBaseTest {
     // A: the agent is captured into the mirror, tagged is_agent=true
     assertEquals("conflicting agent tagged is_agent=true in the mirror", Long.valueOf(1L),
         mirroredUserAttributeInteger(configId, "8860001", "is_agent"));
+  }
+
+  /**
+   * GRP-7691 (B): a Grouper group provisions to the same name as a rule_based requester group in
+   * Freshservice. The retrieve skips rule_based groups, so the create is attempted and gets a 409.
+   * The group is skipped (SKP, not an error by default) with a message that names the rule_based
+   * group, the daemon stays green, the rule_based group is left alone, and the group's members are
+   * still provisioned as requesters. The rule_based group is captured into the mirror, tagged
+   * type=rule_based (A).
+   */
+  public void testFreshRequesterGroupCollidingWithRuleBasedGroupIsSkipped() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    String configId = "freshRequesterProvisioner";
+    setupFreshRequesterSyncBack(configId, null);
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_freshreq_group (id, name, description, group_type) "
+            + "values (8870001, 'testGroup', 'rule based group', 'rule_based')")
+        .executeSql();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    GrouperProvisioningAttributeValue attributeValue = new GrouperProvisioningAttributeValue();
+    attributeValue.setDirectAssignment(true);
+    attributeValue.setDoProvision(configId);
+    attributeValue.setTargetName(configId);
+    attributeValue.setStemScopeString("sub");
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(attributeValue, stem);
+
+    GrouperProvisioningOutput out = fullProvision(configId, true);
+    assertFalse("a skipped object does not fail the daemon", "ERROR".equals(out.getHib3GrouperLoaderLog().getStatus()));
+
+    // the rule_based group is left alone: still the only group with that name, no members added
+    assertEquals(1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_freshreq_group where name = 'testGroup'").select(int.class).intValue());
+    assertEquals("rule_based", new GcDbAccess().connectionName("grouper")
+        .sql("select group_type from mock_freshreq_group where id = 8870001").select(String.class));
+    assertEquals(0, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_freshreq_membership where group_id = 8870001").select(int.class).intValue());
+
+    // the member is still provisioned as a requester
+    assertEquals(1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_freshreq_user where email = ?")
+        .addBindVar("test.subject.0@somewhere.someSchool.edu").select(int.class).intValue());
+
+    List<Object[]> errorRows = new GcDbAccess().connectionName("grouper")
+        .sql("select error_code, error_message from grouper_sync_group "
+            + "where grouper_sync_id = (select id from grouper_sync where provisioner_name = ?) and group_id = ?")
+        .addBindVar(configId).addBindVar(testGroup.getId()).selectList(Object[].class);
+    assertEquals(1, errorRows.size());
+    String errorCode = (String) errorRows.get(0)[0];
+    // a long group error message is stored zipped
+    String errorMessage = GrouperUtil.zipUnBase64UnGzip((String) errorRows.get(0)[1]);
+    assertEquals("colliding group is skipped (SKP)", "SKP", errorCode);
+    assertNotNull(errorMessage);
+    assertTrue("error message names the rule_based group id: " + errorMessage, errorMessage.contains("8870001"));
+    assertTrue("error message says it is rule_based: " + errorMessage, errorMessage.contains("rule_based"));
+
+    // A: the rule_based group is captured into the mirror, unlinked, tagged type=rule_based
+    GcGrouperSync gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, configId);
+    assertEquals("rule_based group captured into the mirror, unlinked", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_group "
+            + "where grouper_sync_internal_id = ? and target_group_id = ? and group_internal_id is null")
+        .addBindVar(gcGrouperSync.getInternalId()).addBindVar("8870001").select(int.class).intValue());
+    assertEquals("rule_based", new GcDbAccess().connectionName("grouper")
+        .sql("select value_string from grouper_prov_group_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and target_group_id = ? and attribute_name = 'type'")
+        .addBindVar(configId).addBindVar("8870001").select(String.class));
+  }
+
+  /**
+   * the example SQL loader query (also in the wiki) that loads the agents of a Freshservice requester
+   * provisioner from its sync-back data: users tagged is_agent = 1, matched to subjects by email.  The
+   * provisioner needs loadEntitiesToGenericGrouperTable and selectAllEntities
+   * @param configId the requester provisioner config id
+   * @return the query
+   */
+  private static String agentLoaderQuery(String configId) {
+    return "select distinct gm.subject_id as SUBJECT_ID, gm.subject_source as SUBJECT_SOURCE_ID "
+        + "from grouper_prov_user_attr_v agent "
+        + "join grouper_prov_user_attr_v email on email.grouper_sync_id = agent.grouper_sync_id "
+        + "and email.target_user_id = agent.target_user_id and email.attribute_name = 'email' "
+        + "join grouper_members gm on lower(gm.email0) = lower(email.value_string) "
+        + "where agent.provisioner_name = '" + configId + "' "
+        + "and agent.attribute_name = 'is_agent' and agent.value_integer = 1";
+  }
+
+  /**
+   * GRP-7691: the documented way to keep agents out of a requester provisioner.  A SQL loader group
+   * loads the agents from the provisioner's sync-back data (is_agent = 1, matched to subjects by
+   * email), and groupIdOfUsersNotToProvision is set to that group.  After the agent is excluded, the
+   * full sync still captures the agent (selectAllEntities), so the agent stays in the loader group and
+   * the exclusion is stable, and the run has no errors.
+   */
+  @SuppressWarnings("deprecation")
+  public void testFreshRequesterAgentsLoadedFromSyncBackStayExcluded() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    String configId = "freshRequesterProvisioner";
+    String agentsGroupName = "freshserviceLoader:freshserviceAgents";
+    Map<String, String> extraConfig = new HashMap<String, String>();
+    extraConfig.put("groupIdOfUsersNotToProvision", agentsGroupName);
+    setupFreshRequesterSyncBack(configId, extraConfig);
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    // the agents group, loaded by SQL from the requester provisioner's sync-back data
+    Group agentsGroup = new GroupSave(grouperSession).assignName(agentsGroupName).assignCreateParentStemsIfNotExist(true).save();
+    agentsGroup.addType(GroupTypeFinder.find("grouperLoader", true));
+    agentsGroup.setAttribute(GrouperLoader.GROUPER_LOADER_TYPE, "SQL_SIMPLE");
+    agentsGroup.setAttribute(GrouperLoader.GROUPER_LOADER_DB_NAME, "grouper");
+    agentsGroup.setAttribute(GrouperLoader.GROUPER_LOADER_QUERY, agentLoaderQuery(configId));
+    agentsGroup.setAttribute(GrouperLoader.GROUPER_LOADER_SCHEDULE_TYPE, "CRON");
+    agentsGroup.setAttribute(GrouperLoader.GROUPER_LOADER_QUARTZ_CRON, "0 0 4 * * ?");
+
+    String subj0Email = "test.subject.0@somewhere.someSchool.edu";
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_freshreq_user (id, email, first_name, last_name, is_agent, active) "
+            + "values (8880001, ?, 'Test', 'Agent', 'T', 'T')")
+        .addBindVar(subj0Email).executeSql();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+    testGroup.addMember(SubjectTestHelper.SUBJ1, false);
+
+    GrouperProvisioningAttributeValue attributeValue = new GrouperProvisioningAttributeValue();
+    attributeValue.setDirectAssignment(true);
+    attributeValue.setDoProvision(configId);
+    attributeValue.setTargetName(configId);
+    attributeValue.setStemScopeString("sub");
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(attributeValue, stem);
+
+    // pass 1: the agents group is still empty, so SUBJ0 (the agent) is skipped; the agent is captured
+    GrouperProvisioningOutput out1 = fullProvision(configId, true);
+    assertFalse("a skipped object does not fail the daemon", "ERROR".equals(out1.getHib3GrouperLoaderLog().getStatus()));
+    assertEquals(Long.valueOf(1L), mirroredUserAttributeInteger(configId, "8880001", "is_agent"));
+
+    // the loader picks up the agent, and not the requester SUBJ1
+    GrouperLoader.runJobOnceForGroup(grouperSession, agentsGroup);
+    assertTrue("agent loaded into the agents group", agentsGroup.hasMember(SubjectTestHelper.SUBJ0));
+    assertFalse("requester not in the agents group", agentsGroup.hasMember(SubjectTestHelper.SUBJ1));
+
+    // pass 2: SUBJ0 is excluded, so there is no insert and no error (fullProvision asserts no records with errors)
+    fullProvision(configId);
+
+    String subj0MemberId = MemberFinder.findBySubject(grouperSession, SubjectTestHelper.SUBJ0, true).getId();
+    List<Object[]> syncMemberRows = new GcDbAccess().connectionName("grouper")
+        .sql("select provisionable, error_code from grouper_sync_member "
+            + "where grouper_sync_id = (select id from grouper_sync where provisioner_name = ?) and member_id = ?")
+        .addBindVar(configId).addBindVar(subj0MemberId).selectList(Object[].class);
+    assertEquals(1, syncMemberRows.size());
+    assertEquals("excluded agent is not provisionable", "F", syncMemberRows.get(0)[0]);
+    assertNull("excluded agent has no error", syncMemberRows.get(0)[1]);
+
+    // the agent is still in the sync-back data (selectAllEntities), so the loader keeps them in the group
+    assertEquals(Long.valueOf(1L), mirroredUserAttributeInteger(configId, "8880001", "is_agent"));
+    GrouperLoader.runJobOnceForGroup(grouperSession, agentsGroup);
+    assertTrue("agent stays in the agents group after being excluded", agentsGroup.hasMember(SubjectTestHelper.SUBJ0));
+
+    // the agent is left alone in the target, and the requester SUBJ1 is provisioned
+    assertEquals("T", new GcDbAccess().connectionName("grouper")
+        .sql("select is_agent from mock_freshreq_user where id = 8880001").select(String.class));
+    assertEquals(1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_freshreq_user where email = ?")
+        .addBindVar("test.subject.1@somewhere.someSchool.edu").select(int.class).intValue());
   }
 
   /**

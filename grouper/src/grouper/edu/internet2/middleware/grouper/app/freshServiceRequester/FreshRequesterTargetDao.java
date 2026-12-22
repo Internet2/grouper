@@ -233,12 +233,12 @@ public class FreshRequesterTargetDao extends GrouperProvisionerTargetDaoBase {
       for (ProvisioningObjectChange provisioningObjectChange : GrouperUtil.nonNull(targetGroup.getInternal_objectChanges())) {
         provisioningObjectChange.setProvisioned(false);
       }
-      // GRP-7691: a rule_based group with this name exists: missing in the target and not able to be
-      // inserted (DNE), so errorHandlingTargetObjectDoesNotExistIsAnError decides if the daemon fails
+      // GRP-7691: a rule_based group with this name exists, which Grouper does not manage: skipped (SKP),
+      // shown on the group, and not an error unless errorHandlingSkipIfTargetGroupExistsIsAnError
       if (e instanceof FreshRequesterTargetObjectNotManagedException && targetGroup.getProvisioningGroupWrapper() != null
           && targetGroup.getProvisioningGroupWrapper().getGcGrouperSyncGroup() != null) {
         this.getGrouperProvisioner().retrieveGrouperProvisioningValidation().assignGroupError(
-            targetGroup.getProvisioningGroupWrapper(), GcGrouperSyncErrorCode.DNE, e.getMessage());
+            targetGroup.getProvisioningGroupWrapper(), GcGrouperSyncErrorCode.SKP, e.getMessage());
       }
       throw e;
     } finally {
@@ -406,12 +406,12 @@ public class FreshRequesterTargetDao extends GrouperProvisionerTargetDaoBase {
       for (ProvisioningObjectChange provisioningObjectChange : GrouperUtil.nonNull(targetEntity.getInternal_objectChanges())) {
         provisioningObjectChange.setProvisioned(false);
       }
-      // GRP-7691: an agent has this email: missing in the target and not able to be inserted (DNE),
-      // so errorHandlingTargetObjectDoesNotExistIsAnError decides if the daemon fails
+      // GRP-7691: an agent has this email, which Grouper does not manage: skipped (SKP), shown on the
+      // entity, and not an error unless errorHandlingSkipIfTargetGroupExistsIsAnError
       if (e instanceof FreshRequesterTargetObjectNotManagedException && targetEntity.getProvisioningEntityWrapper() != null
           && targetEntity.getProvisioningEntityWrapper().getGcGrouperSyncMember() != null) {
         this.getGrouperProvisioner().retrieveGrouperProvisioningValidation().assignEntityError(
-            targetEntity.getProvisioningEntityWrapper(), GcGrouperSyncErrorCode.DNE, e.getMessage());
+            targetEntity.getProvisioningEntityWrapper(), GcGrouperSyncErrorCode.SKP, e.getMessage());
       }
       throw e;
     } finally {

@@ -10,6 +10,7 @@
 
     <property name="description" column="description" />
     <property name="name" column="name" />
+    <property name="type" column="group_type" />
 
   </class>
 </hibernate-mapping>

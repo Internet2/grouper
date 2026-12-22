@@ -23,7 +23,8 @@ public class FreshRequesterGroup {
     final String groupTableName = "mock_freshreq_group";
     
     try {
-      new GcDbAccess().sql("select count(*) from " + groupTableName).select(int.class);
+      // group_type was added later (GRP-7691), so a table without it is brought up to date below
+      new GcDbAccess().sql("select count(group_type) from " + groupTableName).select(int.class);
     } catch (Exception e) {
       
       Table groupTable = GrouperDdlUtils.ddlutilsFindOrCreateTable(database, groupTableName);
@@ -31,6 +32,8 @@ public class FreshRequesterGroup {
       GrouperDdlUtils.ddlutilsFindOrCreateColumn(groupTable, "description", Types.VARCHAR, "1024", false, false);
       GrouperDdlUtils.ddlutilsFindOrCreateColumn(groupTable, "name", Types.VARCHAR, "256", false, true);
       GrouperDdlUtils.ddlutilsFindOrCreateColumn(groupTable, "id", Types.BIGINT, "20", true, true);
+      // Freshservice requester group type, e.g. manual or rule_based
+      GrouperDdlUtils.ddlutilsFindOrCreateColumn(groupTable, "group_type", Types.VARCHAR, "64", false, false);
       
       GrouperDdlUtils.ddlutilsFindOrCreateIndex(database, groupTableName, "mock_freshreq_group_name_idx", true, "name");
     }
@@ -50,6 +53,7 @@ public class FreshRequesterGroup {
     FreshRequesterGroup grouperRequesterGroup = new FreshRequesterGroup();
     grouperRequesterGroup.name = GrouperUtil.jsonJacksonGetString(groupNode, "name");
     grouperRequesterGroup.description = GrouperUtil.jsonJacksonGetString(groupNode, "description");
+    grouperRequesterGroup.type = GrouperUtil.jsonJacksonGetString(groupNode, FreshRequesterApiCommands.ATTR_GROUP_TYPE);
     
     grouperRequesterGroup.id = GrouperUtil.jsonJacksonGetLong(groupNode, "id");
     
@@ -128,6 +132,26 @@ public class FreshRequesterGroup {
   private Long id;
   private String name;
   private String description;
+
+  /**
+   * Freshservice requester group type, e.g. manual or rule_based.  Read only: it is not sent on create
+   * or update (see {@link #toJson(Set)})
+   */
+  private String type;
+
+  /**
+   * @return Freshservice requester group type, e.g. manual or rule_based
+   */
+  public String getType() {
+    return this.type;
+  }
+
+  /**
+   * @param type1 Freshservice requester group type, e.g. manual or rule_based
+   */
+  public void setType(String type1) {
+    this.type = type1;
+  }
   
   
   public Long getId() {
