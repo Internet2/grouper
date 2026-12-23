@@ -33,7 +33,6 @@ import java.util.stream.Collectors;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
-import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -107,6 +106,7 @@ import edu.internet2.middleware.grouper.hibernate.HibUtils;
 import edu.internet2.middleware.grouper.hibernate.HibernateSession;
 import edu.internet2.middleware.grouper.internal.dao.QueryOptions;
 import edu.internet2.middleware.grouper.j2ee.GrouperRequestWrapper;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFile;
 import edu.internet2.middleware.grouper.j2ee.status.DaemonJobStatus;
 import edu.internet2.middleware.grouper.ldap.LdapAttribute;
 import edu.internet2.middleware.grouper.ldap.LdapEntry;
@@ -5809,7 +5809,7 @@ public class UiV2GrouperLoader {
       String contentsToImport = null;
       if (StringUtils.equals(grouperLoaderImportConfigFormat, "file")) {
         
-        FileItem importConfigFile = grouperRequestWrapper.getParameterFileItem("importConfigFile");
+        GrouperUploadedFile importConfigFile = grouperRequestWrapper.getParameterUploadedFile("importConfigFile");
 
         if (importConfigFile == null) {
           
@@ -5819,7 +5819,7 @@ public class UiV2GrouperLoader {
           return;
         }
 
-        String fileName = StringUtils.defaultString(importConfigFile == null ? "" : importConfigFile.getName());
+        String fileName = StringUtils.defaultString(importConfigFile.getFileName());
 
         // GRP-2836: Configuration file upload fails on browsers that include full file path
         if (fileName.contains("/")) {

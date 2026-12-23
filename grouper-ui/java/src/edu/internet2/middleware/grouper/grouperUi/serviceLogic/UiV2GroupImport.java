@@ -33,7 +33,6 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import org.apache.commons.csv.CSVRecord;
-import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 import org.quartz.JobBuilder;
@@ -93,6 +92,7 @@ import edu.internet2.middleware.grouper.internal.dao.GrouperDAOException;
 import edu.internet2.middleware.grouper.internal.dao.QueryOptions;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
 import edu.internet2.middleware.grouper.j2ee.GrouperRequestWrapper;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFile;
 import edu.internet2.middleware.grouper.j2ee.GrouperUiRestServlet;
 import edu.internet2.middleware.grouper.membership.MembershipType;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
@@ -863,7 +863,7 @@ public class UiV2GroupImport {
 
           GrouperRequestWrapper grouperRequestWrapper = GrouperRequestWrapper.retrieveGrouperRequestWrapper(request);
 
-          FileItem importGroupCsvFile = grouperRequestWrapper.getParameterFileItem("importGroupCsvFile");
+          GrouperUploadedFile importGroupCsvFile = grouperRequestWrapper.getParameterUploadedFile("importGroupCsvFile");
 
           if (importGroupCsvFile == null) {
             guiResponseJs.addAction(GuiScreenAction.newValidationMessage(GuiMessageType.error,
@@ -873,7 +873,7 @@ public class UiV2GroupImport {
           }
 
           Reader groupReader = new InputStreamReader(importGroupCsvFile.getInputStream());
-          String groupFileName = StringUtils.defaultString(importGroupCsvFile.getName());
+          String groupFileName = StringUtils.defaultString(importGroupCsvFile.getFileName());
 
           List<CSVRecord> groupCsvEntries;
           try {
@@ -938,7 +938,7 @@ public class UiV2GroupImport {
           
           GrouperRequestWrapper grouperRequestWrapper = GrouperRequestWrapper.retrieveGrouperRequestWrapper(request);
           
-          FileItem importCsvFile = grouperRequestWrapper.getParameterFileItem("importCsvFile");
+          GrouperUploadedFile importCsvFile = grouperRequestWrapper.getParameterUploadedFile("importCsvFile");
   
           if (importCsvFile == null) {
             
@@ -951,7 +951,7 @@ public class UiV2GroupImport {
           Reader reader = null;
           reader = new InputStreamReader(importCsvFile.getInputStream());
           
-          fileName[0] = StringUtils.defaultString(importCsvFile == null ? "" : importCsvFile.getName());
+          fileName[0] = StringUtils.defaultString(importCsvFile.getFileName());
   
           try {
             

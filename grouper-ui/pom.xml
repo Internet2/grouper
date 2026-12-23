@@ -98,10 +98,6 @@
             <artifactId>standard</artifactId>
             <!--<version>1.1.2</version>-->
         </dependency>
-        <dependency>
-            <groupId>commons-fileupload</groupId>
-            <artifactId>commons-fileupload</artifactId>
-        </dependency>
         <!-- renders the AI assistant's markdown answers; flexmark core comes from grouper -->
         <dependency>
             <groupId>com.vladsch.flexmark</groupId>
