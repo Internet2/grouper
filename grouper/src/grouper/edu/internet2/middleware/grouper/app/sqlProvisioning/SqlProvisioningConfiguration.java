@@ -1,5 +1,7 @@
 package edu.internet2.middleware.grouper.app.sqlProvisioning;
 
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
@@ -286,8 +288,17 @@ public class SqlProvisioningConfiguration extends GrouperProvisioningConfigurati
     
     String membershipEntityForeignKeyColumn = this.retrieveConfigString("membershipEntityForeignKeyColumn", false);
 
+    String inferredGroupColumn = membershipGroupMatchingIdAttribute;
+    String inferredEntityColumn = membershipEntityMatchingIdAttribute;
+
     membershipGroupMatchingIdAttribute = GrouperUtil.defaultIfBlank(membershipGroupForeignKeyColumn, membershipGroupMatchingIdAttribute);
     membershipEntityMatchingIdAttribute = GrouperUtil.defaultIfBlank(membershipEntityForeignKeyColumn, membershipEntityMatchingIdAttribute);
+
+    // say where the group and entity key columns came from, they are in the configuration which is logged
+    String groupKeyColumnSource = StringUtils.isBlank(membershipGroupForeignKeyColumn) ? "inferred"
+        : ("membershipGroupForeignKeyColumn" + (StringUtils.equals(membershipGroupForeignKeyColumn, inferredGroupColumn) ? ", same as inferred" : ", inferred was " + inferredGroupColumn));
+    String entityKeyColumnSource = StringUtils.isBlank(membershipEntityForeignKeyColumn) ? "inferred"
+        : ("membershipEntityForeignKeyColumn" + (StringUtils.equals(membershipEntityForeignKeyColumn, inferredEntityColumn) ? ", same as inferred" : ", inferred was " + inferredEntityColumn));
     
 //    this.membershipUserColumn = this.retrieveConfigString("membershipUserColumn", false);
 //    this.membershipUserValueFormat = this.retrieveConfigString("membershipUserValueFormat", true);
@@ -327,6 +338,28 @@ public class SqlProvisioningConfiguration extends GrouperProvisioningConfigurati
     this.useSeparateTableForEntityAttributes = GrouperUtil.booleanValue(this.retrieveConfigBoolean("useSeparateTableForEntityAttributes", false), false);
 
    
+    for (GrouperProvisioningConfigurationAttribute attribute : this.getTargetMembershipAttributeNameToConfig().values()) {
+      SqlGrouperProvisioningConfigurationAttribute sqlAttribute = (SqlGrouperProvisioningConfigurationAttribute) attribute;
+      sqlAttribute.setMatchingKey(GrouperUtil.booleanValue(this.retrieveConfigBoolean(
+          "targetMembershipAttribute." + sqlAttribute.getConfigIndex() + ".matchingKey", false), false));
+      if (sqlAttribute.isMatchingKey()) {
+        // a row inserted with a null key could never be updated or deleted
+        sqlAttribute.setRequired(true);
+      }
+    }
+   
+    if (!StringUtils.isBlank(this.membershipTableName)) {
+      StringBuilder extraColumns = new StringBuilder();
+      for (String keyColumn : this.retrieveMembershipKeyColumns()) {
+        if (!StringUtils.equals(keyColumn, membershipGroupMatchingIdAttribute) && !StringUtils.equals(keyColumn, membershipEntityMatchingIdAttribute)) {
+          extraColumns.append("extra column '").append(keyColumn).append("' (explicit), ");
+        }
+      }
+      this.membershipKeyColumns = "group column '" + membershipGroupMatchingIdAttribute + "' (" + groupKeyColumnSource 
+          + "), entity column '" + membershipEntityMatchingIdAttribute + "' (" + entityKeyColumnSource 
+          + "), " + extraColumns + "update/delete WHERE columns " + this.retrieveMembershipKeyColumns();
+    }
+
     if (!StringUtils.isBlank(this.membershipTableName) && StringUtils.isBlank(this.getMembershipMatchingIdExpression())
         && !StringUtils.isBlank(getMembershipGroupMatchingIdAttribute()) && !StringUtils.isBlank(getMembershipEntityMatchingIdAttribute())) {
       //setMembershipMatchingIdExpression("${new edu.internet2.middleware.grouperClient.collections.MultiKey(targetMembership.getProvisioningGroup().retrieveAttributeValueString('"+groupTableIdColumn+"'), targetMembership.getProvisioningEntity().retrieveAttributeValueString('"+entityTableIdColumn+"'))}");
@@ -470,6 +503,45 @@ public class SqlProvisioningConfiguration extends GrouperProvisioningConfigurati
   public void setEntityAttributesAttributeValueColumn(
       String entityAttributesAttributeValueColumn) {
     this.entityAttributesAttributeValueColumn = entityAttributesAttributeValueColumn;
+  }
+
+  /**
+   * description of the key columns of the membership table and where they came from, this is
+   * in the configuration which is logged
+   */
+  private String membershipKeyColumns;
+
+  /**
+   * @return description of the key columns of the membership table
+   */
+  public String getMembershipKeyColumns() {
+    return this.membershipKeyColumns;
+  }
+
+  /**
+   * @param membershipKeyColumns
+   */
+  public void setMembershipKeyColumns(String membershipKeyColumns) {
+    this.membershipKeyColumns = membershipKeyColumns;
+  }
+
+  /**
+   * columns which identify a row in the membership table for updates and deletes: the group column,
+   * the entity column, then any other attributes configured as matchingKey
+   * @return the column names
+   */
+  public List<String> retrieveMembershipKeyColumns() {
+    List<String> columns = new ArrayList<String>();
+    columns.add(this.getMembershipGroupMatchingIdAttribute());
+    if (!columns.contains(this.getMembershipEntityMatchingIdAttribute())) {
+      columns.add(this.getMembershipEntityMatchingIdAttribute());
+    }
+    for (GrouperProvisioningConfigurationAttribute attribute : this.getTargetMembershipAttributeNameToConfig().values()) {
+      if (((SqlGrouperProvisioningConfigurationAttribute) attribute).isMatchingKey() && !columns.contains(attribute.getName())) {
+        columns.add(attribute.getName());
+      }
+    }
+    return columns;
   }
 
 }

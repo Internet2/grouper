@@ -568,6 +568,7 @@ public class GrouperProvisioningConfigurationValidation {
     validateGroupShowValidation();
     validateEntityShowValidation();
     validateMembershipShowAttributeCrud();
+    validateMembershipMatchingKey();
     validateGroupShowAttributeCrud();
     validateEntityShowAttributeCrud();
     validateMembershipShowAttributeValueSettings();
@@ -1645,6 +1646,62 @@ public class GrouperProvisioningConfigurationValidation {
     }      
   }
   /**
+   * a membership attribute which is a matchingKey identifies the row, so it needs a matching ID
+   * expression, must be selected, and cannot be updated
+   */
+  public void validateMembershipMatchingKey() {
+    for (int i=0;i<20;i++) {
+      
+      String prefix = "targetMembershipAttribute." + i + ".";
+      if (!GrouperUtil.booleanValue(suffixToConfigValue.get(prefix + "matchingKey"), false)) {
+        continue;
+      }
+
+      // the default expression only has the group and entity
+      if (StringUtils.isBlank(suffixToConfigValue.get("membershipMatchingIdExpression"))) {
+        addMembershipMatchingKeyError("provisioning.configuration.validation.matchingKeyNeedsMatchingIdExpression", 
+            i, prefix + "matchingKey");
+      }
+
+      // select and update are only used if customizing the attribute crud, otherwise update is true
+      boolean showAttributeCrud = GrouperUtil.booleanValue(suffixToConfigValue.get(prefix + "showAttributeCrud"), false);
+      if (showAttributeCrud && !GrouperUtil.booleanValue(suffixToConfigValue.get(prefix + "select"), true)) {
+        addMembershipMatchingKeyError("provisioning.configuration.validation.matchingKeyMustSelect", i, prefix + "select");
+      }
+
+      // if the membership CRUD is customized and membership updates are off, the attribute update option is not shown and nothing is updated
+      if (GrouperUtil.booleanValue(suffixToConfigValue.get("customizeMembershipCrud"), false)
+          && !GrouperUtil.booleanValue(suffixToConfigValue.get("updateMemberships"), false)) {
+        continue;
+      }
+
+      if (!showAttributeCrud) {
+        addMembershipMatchingKeyError("provisioning.configuration.validation.matchingKeyCannotUpdate", i, prefix + "showAttributeCrud");
+        continue;
+      }
+      // update defaults to true, and the default is not stored, so only an explicit false is ok
+      if (GrouperUtil.booleanValue(suffixToConfigValue.get(prefix + "update"), true)) {
+        addMembershipMatchingKeyError("provisioning.configuration.validation.matchingKeyCannotUpdate", i, prefix + "update");
+      }
+    }
+  }
+
+  /**
+   * @param textKey
+   * @param configIndex of the membership attribute
+   * @param suffix for the screen
+   */
+  private void addMembershipMatchingKeyError(String textKey, int configIndex, String suffix) {
+    String errorMessage = GrouperTextContainer.textOrNull(textKey);
+    errorMessage = StringUtils.replace(errorMessage, "$$attributeName$$", 
+        suffixToConfigValue.get("targetMembershipAttribute." + configIndex + ".name"));
+    this.addErrorMessage(new ProvisioningValidationIssue()
+        .assignMessage(errorMessage)
+        .assignJqueryHandle(suffix)
+        .assignRuntimeError(true));
+  }
+
+  /**
    * 
    */
   public void validateGroupShowAttributeCrud() {
@@ -1847,8 +1904,9 @@ public class GrouperProvisioningConfigurationValidation {
       String ignoreIfMatchesValueKey = "targetMembershipAttribute." + i + ".ignoreIfMatchesValue";
       String defaultValueKey = "targetMembershipAttribute." + i + ".defaultValue";
       String multiValuedKey = "targetMembershipAttribute." + i + ".multiValued";
+      String matchingKeyKey = "targetMembershipAttribute." + i + ".matchingKey";
       // cannot contain any of these if now showing Membership attribute validation
-      for (String key : new String[] {valueTypeKey, ignoreIfMatchesValueKey, defaultValueKey, multiValuedKey}) {
+      for (String key : new String[] {valueTypeKey, ignoreIfMatchesValueKey, defaultValueKey, multiValuedKey, matchingKeyKey}) {
         
         if (suffixToConfigValue.containsKey(key)) {
           String errorMessage = GrouperTextContainer.textOrNull("provisioning.configuration.validation.upgradeTask");

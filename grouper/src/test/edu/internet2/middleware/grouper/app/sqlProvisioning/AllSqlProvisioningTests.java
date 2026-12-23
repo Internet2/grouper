@@ -13,6 +13,7 @@ public class AllSqlProvisioningTests extends TestCase {
     if (GrouperConfig.retrieveConfig().propertyValueBoolean("junit.test.sqlProvisioning", false)) {
     //$JUnit-BEGIN$
     suite.addTestSuite(SqlProvisionerIgnoreIfMatchesValueTest.class);
+    suite.addTestSuite(SqlProvisionerMatchingKeyTest.class);
     // manual memory measurement with 1M memberships, slow and needs a large heap, run by hand
     //suite.addTestSuite(SqlProvisionerMemoryTest.class);
     suite.addTestSuite(SqlProvisionerTest.class);

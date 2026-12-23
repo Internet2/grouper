@@ -24,6 +24,7 @@ import edu.internet2.middleware.grouper.app.config.check.rules.RulesSendEmailGat
 import edu.internet2.middleware.grouper.app.config.check.provisioning.GoogleDirectoryUserScopeConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.provisioning.ProvisionerTrustTargetToRelinkEntitiesConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.provisioning.ScimUserGroupsConfigurationCheck;
+import edu.internet2.middleware.grouper.app.config.check.provisioning.SqlProvisionerMatchingKeyConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.ui.UiAntiFramingDisabledConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.workflow.WorkflowOffWithDataConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.ws.WsAllowJsonWrapperConfigurationCheck;
@@ -89,6 +90,7 @@ public class GrouperConfigurationCheckEngine {
     // provisioning (grouper-loader.properties)
     checks.add(new ProvisionerTrustTargetToRelinkEntitiesConfigurationCheck());
     checks.add(new ScimUserGroupsConfigurationCheck());
+    checks.add(new SqlProvisionerMatchingKeyConfigurationCheck());
     checks.add(new GoogleDirectoryUserScopeConfigurationCheck());
 
     // database: object ids outside the allowed pattern (from before ids were limited)
