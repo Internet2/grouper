@@ -1274,6 +1274,7 @@ public class GrouperProvisioningGrouperDao {
     
     // call wrappers so that they are available when querying memberships
     this.grouperProvisioner.retrieveGrouperDao().processWrappers(grouperProvisioningObjects);
+    this.grouperProvisioner.retrieveGrouperProvisioningLogic().logMemory("AfterGrouperEntities");
 
     {
       long start = System.currentTimeMillis();

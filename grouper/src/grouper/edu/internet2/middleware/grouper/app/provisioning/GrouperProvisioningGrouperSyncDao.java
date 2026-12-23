@@ -507,6 +507,7 @@ public class GrouperProvisioningGrouperSyncDao {
       debugMap.put("syncGroupCount",
           GrouperUtil.length(retrieveAllSyncGroups));
     }
+    this.grouperProvisioner.retrieveGrouperProvisioningLogic().logMemory("AfterSyncGroups");
 
     List<ProvisioningEntityWrapper> newProvisioningEntityWrappers = new ArrayList<>();
     {
@@ -541,6 +542,7 @@ public class GrouperProvisioningGrouperSyncDao {
       debugMap.put("retrieveSyncEntitiesMillis", System.currentTimeMillis() - start);
       debugMap.put("syncEntityCount", GrouperUtil.length(retrieveAllSyncMembers));
     }
+    this.grouperProvisioner.retrieveGrouperProvisioningLogic().logMemory("AfterSyncEntities");
     
     Set<String> syncGroupIdsInMemberships = new HashSet<>();
     Set<String> syncMemberIdsInMemberships = new HashSet<>();
@@ -593,6 +595,7 @@ public class GrouperProvisioningGrouperSyncDao {
       debugMap.put("retrieveSyncMshipsMillis", System.currentTimeMillis() - start);
       debugMap.put("syncMshipCount", GrouperUtil.length(retrieveAllSyncMemberships));
     }
+    this.grouperProvisioner.retrieveGrouperProvisioningLogic().logMemory("AfterSyncMships");
     
     
     for (ProvisioningGroupWrapper provisioningGroupWrapper : newProvisioningGroupWrappers) {

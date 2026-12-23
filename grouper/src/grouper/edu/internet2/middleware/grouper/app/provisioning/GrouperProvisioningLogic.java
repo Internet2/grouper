@@ -622,7 +622,8 @@ public class GrouperProvisioningLogic {
     this.getGrouperProvisioner().getGcGrouperSyncJob().setErrorMessage(null);
     this.getGrouperProvisioner().getGcGrouperSyncJob().setErrorTimestamp(null);
     
-    garbageCollectAndLogMemoryIfDebug(debugMap, "Start");
+    debugMap.put("heapMaxMb", Runtime.getRuntime().maxMemory() / (1024 * 1024));
+    logMemory("Start");
 
     {
       debugMap.put("state", "propagateProvisioningAttributes");
@@ -648,7 +649,7 @@ public class GrouperProvisioningLogic {
     debugMap.put("state", "retrieveAllDataFromGrouperAndTarget");
     grouperProvisioner.retrieveGrouperProvisioningLogic().retrieveAllData();
     
-    garbageCollectAndLogMemoryIfDebug(debugMap, "AfterRetrieveAllData");
+    logMemory("AfterRetrieveAllData");
     
     debugMap.put("state", "clearInvalidErrors");
     clearInvalidErrors();
@@ -6856,6 +6857,7 @@ public class GrouperProvisioningLogic {
     if (RUNTIME_EXCEPTION[0] != null) {
       throw RUNTIME_EXCEPTION[0];
     }
+    logMemory("AfterTargetData");
 
     // get all grouper data for the provisioner
     // and put in GrouperProvisioningDataSyncGrouper
@@ -6873,10 +6875,12 @@ public class GrouperProvisioningLogic {
     // point the membership pointers to groups and entities to what they should point to
     // and fix data problems (for instance race conditions as data was retrieved)
     this.grouperProvisioner.retrieveGrouperDao().fixGrouperProvisioningMembershipReferences();
+    logMemory("AfterGrouperMships");
     GrouperDaemonUtils.stopProcessingIfJobPaused();
 
     // add / update / delete sync objects based on grouper data
     this.grouperProvisioner.retrieveGrouperProvisioningSyncDao().fixSyncObjects();
+    logMemory("AfterFixSyncObjects");
     GrouperDaemonUtils.stopProcessingIfJobPaused();
 
     // incrementals need to consult sync objects to know what to delete
@@ -9243,6 +9247,22 @@ public class GrouperProvisioningLogic {
       throw new RuntimeException("Not expecting DAO capabilities when selecting memberships!  Should be able to select memberships by group or entity!");
     }
 
+  }
+
+  /**
+   * GRP-7696: log the heap in use without a garbage collection (cheap, but includes garbage and memory of other jobs
+   * in the daemon), and if debugLog is on also the heap after a garbage collection
+   * @param logLabel e.g. AfterSyncMships
+   */
+  public void logMemory(String logLabel) {
+    Map<String, Object> debugMap = this.getGrouperProvisioner().getDebugMap();
+    Runtime runtime = Runtime.getRuntime();
+    debugMap.put("heapUsed" + logLabel + "Mb", (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024));
+    Object state = debugMap.get("state");
+    garbageCollectAndLogMemoryIfDebug(debugMap, logLabel);
+    if (state != null) {
+      debugMap.put("state", state);
+    }
   }
 
   private void garbageCollectAndLogMemoryIfDebug(Map<String, Object> debugMap, String logLabel) {
