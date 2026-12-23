@@ -42,6 +42,7 @@ import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.StemFinder;
 import edu.internet2.middleware.grouper.app.daemon.GrouperDaemonConfiguration;
+import edu.internet2.middleware.grouper.app.loader.GrouperDaemonUtils;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderType;
@@ -123,6 +124,16 @@ public class GuiDaemonJob implements Serializable, Comparable<GuiDaemonJob> {
    * Whether to show this additional action
    */
   private boolean showMoreActionsDisable;
+
+  /**
+   * show the stop action, if the job is running and its run in grouper_loader_log is found
+   */
+  private boolean showMoreActionsStop;
+
+  /**
+   * grouper_loader_log id of the run in progress, so the stop action stops that run and not a later one
+   */
+  private String runningLoaderLogId;
   
   /**
    * Last status based on loader log
@@ -345,6 +356,13 @@ public class GuiDaemonJob implements Serializable, Comparable<GuiDaemonJob> {
         this.setShowMoreActionsDisable(true);
       } else {
         this.setShowMoreActionsEnable(true);
+      }
+
+      if (isRunning) {
+        this.runningLoaderLogId = GrouperDaemonUtils.retrieveRunningLoaderLogId(jobName);
+        if (this.runningLoaderLogId != null) {
+          this.setShowMoreActionsStop(true);
+        }
       }
       
       {
@@ -623,6 +641,27 @@ public class GuiDaemonJob implements Serializable, Comparable<GuiDaemonJob> {
 
 
   
+  /**
+   * @return grouper_loader_log id of the run in progress, or null
+   */
+  public String getRunningLoaderLogId() {
+    return this.runningLoaderLogId;
+  }
+
+  /**
+   * @return true to show the stop action, if the job is running and its run in grouper_loader_log is found
+   */
+  public boolean isShowMoreActionsStop() {
+    return this.showMoreActionsStop;
+  }
+
+  /**
+   * @param showMoreActionsStop1 true to show the stop action
+   */
+  public void setShowMoreActionsStop(boolean showMoreActionsStop1) {
+    this.showMoreActionsStop = showMoreActionsStop1;
+  }
+
   /**
    * @return the lastRunStatus
    */

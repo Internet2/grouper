@@ -748,6 +748,11 @@ public enum AuditTypeBuiltin implements AuditTypeIdentifier {
    * disable a daemon job
    */
   DAEMON_JOB_DISABLE(new AuditType("daemonJob", "daemonJobDisable", null, "jobName")),
+
+  /**
+   * stop a running daemon job (the job stays enabled)
+   */
+  DAEMON_JOB_STOP(new AuditType("daemonJob", "daemonJobStop", null, "jobName")),
   
   /**
    * gsh template execute

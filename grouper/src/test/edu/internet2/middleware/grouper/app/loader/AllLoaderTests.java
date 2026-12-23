@@ -46,6 +46,7 @@ public class AllLoaderTests {
     suite.addTestSuite(GrouperLoaderTargetAuthorizationTest.class);
     suite.addTestSuite(GrouperLoaderTest.class);
     suite.addTestSuite(GrouperDaemonSchedulerCheckTest.class);
+    suite.addTestSuite(GrouperDaemonStopJobTest.class);
     suite.addTestSuite(GshTemplateDaemonChangeLogTest.class);
     suite.addTestSuite(NotificationDaemonTest.class);
     suite.addTestSuite(OtherJobScriptTest.class);

@@ -151,6 +151,9 @@ public class GrouperLoader {
     GrouperDaemonSchedulerCheck.startDaemonSchedulerCheckThreadIfNeeded();
     
     GrouperDaemonUtils.startDaemonPausedJobsCheckThread();
+
+    // listen for stop requests for running jobs, e.g. from the UI
+    GrouperDaemonUtils.registerStopJobListener();
     
     // delay starting the scheduler until the end to make sure things that need to be unscheduled are taken care of first?
     // GRP-6745: add a random delay before starting the scheduler to stagger daemon nodes.
