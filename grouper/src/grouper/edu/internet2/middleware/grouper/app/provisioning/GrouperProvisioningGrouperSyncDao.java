@@ -373,8 +373,6 @@ public class GrouperProvisioningGrouperSyncDao {
 
     Map<MultiKey, ProvisioningMembershipWrapper> groupUuidMemberUuidToProvisioningMembershipWrapper = this.getGrouperProvisioner()
         .retrieveGrouperProvisioningDataIndex().getGroupUuidMemberUuidToProvisioningMembershipWrapper();
-    Map<MultiKey, ProvisioningMembershipWrapper> grouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper = this.getGrouperProvisioner()
-        .retrieveGrouperProvisioningDataIndex().getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper();
 
     for (MultiKey groupIdMemberId : grouperSyncMembershipMap.keySet()) {
       GcGrouperSyncMembership gcGrouperSyncMembership = grouperSyncMembershipMap.get(groupIdMemberId);
@@ -412,9 +410,6 @@ public class GrouperProvisioningGrouperSyncDao {
         }
       } else {
         provisioningMembershipWrapper.setGcGrouperSyncMembership(gcGrouperSyncMembership);
-        this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex()
-        .getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper().put(new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId()), provisioningMembershipWrapper);
-        
       }
       ProvisioningGroupWrapper provisioningGroupWrapper = provisioningMembershipWrapper.getProvisioningGroupWrapper();
       if (provisioningGroupWrapper != null && !provisioningGroupWrapper.getProvisioningStateGroup().isRecalcObjectMemberships() && provisioningGroupWrapper.getProvisioningStateGroup().isDelete()) {
@@ -456,8 +451,6 @@ public class GrouperProvisioningGrouperSyncDao {
               provisioningMembershipWrapper.setGcGrouperSyncMembership(gcGrouperSyncMembership);
               MultiKey syncGroupIdSyncMemberId = new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId());
               provisioningMembershipWrapper.setSyncGroupIdSyncMemberId(syncGroupIdSyncMemberId);
-              
-              grouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper.put(syncGroupIdSyncMemberId, provisioningMembershipWrapper);
             }
           }
         }
@@ -555,8 +548,6 @@ public class GrouperProvisioningGrouperSyncDao {
 
       Map<MultiKey, ProvisioningMembershipWrapper> groupUuidMemberUuidToProvisioningMembershipWrapper = this.getGrouperProvisioner()
           .retrieveGrouperProvisioningDataIndex().getGroupUuidMemberUuidToProvisioningMembershipWrapper();
-      Map<MultiKey, ProvisioningMembershipWrapper> grouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper = this.getGrouperProvisioner()
-          .retrieveGrouperProvisioningDataIndex().getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper();
 
       for (GcGrouperSyncMembership gcGrouperSyncMembership : retrieveAllSyncMemberships) {
         
@@ -583,8 +574,6 @@ public class GrouperProvisioningGrouperSyncDao {
           //
         } else {
           provisioningMembershipWrapper.setGcGrouperSyncMembership(gcGrouperSyncMembership);
-          this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex()
-            .getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper().put(new MultiKey(gcGrouperSyncGroup.getId(), gcGrouperSyncMember.getId()), provisioningMembershipWrapper);
         }
         
         syncGroupIdsInMemberships.add(provisioningMembershipWrapper.getGcGrouperSyncMembership().getGrouperSyncGroupId());
@@ -1856,9 +1845,8 @@ public class GrouperProvisioningGrouperSyncDao {
 
         } else {
 
-          Map<MultiKey, ProvisioningMembershipWrapper> syncGroupIdSyncMemberIdToMembershipWrappersProcessed = new HashMap<MultiKey, ProvisioningMembershipWrapper>(
-              this.grouperProvisioner.retrieveGrouperProvisioningDataIndex()
-                  .getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper());
+          Map<MultiKey, ProvisioningMembershipWrapper> syncGroupIdSyncMemberIdToMembershipWrappersProcessed = this.grouperProvisioner
+              .retrieveGrouperProvisioningDataIndex().getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper();
 
           Map<String, GcGrouperSyncMember> provisioningAttributeToMember = new HashMap<String, GcGrouperSyncMember>();
 
@@ -2001,9 +1989,8 @@ public class GrouperProvisioningGrouperSyncDao {
 
         } else {
 
-          Map<MultiKey, ProvisioningMembershipWrapper> syncGroupIdSyncMemberIdToMembershipWrappersProcessed = new HashMap<MultiKey, ProvisioningMembershipWrapper>(
-              this.grouperProvisioner.retrieveGrouperProvisioningDataIndex()
-                  .getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper());
+          Map<MultiKey, ProvisioningMembershipWrapper> syncGroupIdSyncMemberIdToMembershipWrappersProcessed = this.grouperProvisioner
+              .retrieveGrouperProvisioningDataIndex().getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper();
 
           Map<String, GcGrouperSyncGroup> provisioningAttributeToGroup = new HashMap<String, GcGrouperSyncGroup>();
 

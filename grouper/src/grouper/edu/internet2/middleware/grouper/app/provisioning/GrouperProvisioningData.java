@@ -268,8 +268,6 @@ public class GrouperProvisioningData {
     if (gcGrouperSyncMembership != null) {
       MultiKey syncGroupIdSyncMemberId = new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId());
       provisioningMembershipWrapper.setSyncGroupIdSyncMemberId(syncGroupIdSyncMemberId);
-      this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex().getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper().put(
-          syncGroupIdSyncMemberId, provisioningMembershipWrapper);
     }
     
     if (provisioningMembershipWrapper.getTargetProvisioningMembership() != null && StringUtils.isNotBlank(provisioningMembershipWrapper.getTargetProvisioningMembership().getProvisioningEntityId())
@@ -277,8 +275,6 @@ public class GrouperProvisioningData {
       MultiKey groupIdEntityId = new MultiKey(provisioningMembershipWrapper.getTargetProvisioningMembership().getProvisioningGroupId(), provisioningMembershipWrapper.getTargetProvisioningMembership().getProvisioningEntityId());
       
       provisioningMembershipWrapper.setGroupIdMemberId(groupIdEntityId);
-      this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex()
-      .getTargetGroupIdTargetEntityIdToProvisioningMembershipWrapper().put(groupIdEntityId, provisioningMembershipWrapper);
     }
   }
   
@@ -977,23 +973,9 @@ public class GrouperProvisioningData {
    */
   public void removeAndUnindexMembershipWrapper(ProvisioningMembershipWrapper provisioningMembershipWrapper) {
     this.provisioningMembershipWrappers.remove(provisioningMembershipWrapper);
-    GcGrouperSyncMembership gcGrouperSyncMembership = provisioningMembershipWrapper.getGcGrouperSyncMembership();
     
     if (provisioningMembershipWrapper.getGroupIdMemberId() != null) {
       this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex().getGroupUuidMemberUuidToProvisioningMembershipWrapper().remove(provisioningMembershipWrapper.getGroupIdMemberId());
-    }
-    
-    if (gcGrouperSyncMembership != null) {
-      this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex().getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper().remove(provisioningMembershipWrapper.getSyncGroupIdSyncMemberId());
-    }    
-    
-    if (provisioningMembershipWrapper.getTargetProvisioningMembership() != null && StringUtils.isNotBlank(provisioningMembershipWrapper.getTargetProvisioningMembership().getProvisioningEntityId())
-        && StringUtils.isNotBlank(provisioningMembershipWrapper.getTargetProvisioningMembership().getProvisioningGroupId())) {
-      
-      MultiKey groupIdEntityId = new MultiKey(provisioningMembershipWrapper.getTargetProvisioningMembership().getProvisioningGroupId(), provisioningMembershipWrapper.getTargetProvisioningMembership().getProvisioningEntityId());
-      
-      this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex()
-      .getTargetGroupIdTargetEntityIdToProvisioningMembershipWrapper().remove(groupIdEntityId);
     }
   }
 

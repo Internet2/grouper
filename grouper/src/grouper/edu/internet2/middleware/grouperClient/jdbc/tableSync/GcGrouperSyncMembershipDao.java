@@ -34,9 +34,27 @@ public class GcGrouperSyncMembershipDao {
    * keep an internal cache of memberships by uuid
    */
   @GcPersistableField(persist = GcPersist.dontPersist)
-  private Map<String, GcGrouperSyncMembership> internalCacheSyncMembershipsById = new HashMap<String, GcGrouperSyncMembership>();
+  private Map<String, GcGrouperSyncMembership> internalCacheSyncMembershipsById = null;
 
   public GcGrouperSyncMembershipDao() {
+  }
+
+  /**
+   * get the cache of memberships by uuid, build it from the cache by syncGroupId and syncMemberId on first use
+   * @return the cache by uuid
+   */
+  private Map<String, GcGrouperSyncMembership> internal_membershipCacheById() {
+    if (this.internalCacheSyncMembershipsById == null) {
+      int initialCapacity = (int) Math.min(Integer.MAX_VALUE, Math.max(16L, (long) Math.ceil(this.internalCacheSyncMemberships.size() / 0.75d)));
+      Map<String, GcGrouperSyncMembership> cacheById = new HashMap<String, GcGrouperSyncMembership>(initialCapacity);
+      for (GcGrouperSyncMembership gcGrouperSyncMembership : this.internalCacheSyncMemberships.values()) {
+        if (gcGrouperSyncMembership.getId() != null) {
+          cacheById.put(gcGrouperSyncMembership.getId(), gcGrouperSyncMembership);
+        }
+      }
+      this.internalCacheSyncMembershipsById = cacheById;
+    }
+    return this.internalCacheSyncMembershipsById;
   }
 
   /**
@@ -160,7 +178,7 @@ public class GcGrouperSyncMembershipDao {
    */
   public int membershipDeleteAll(boolean deleteLogs) {
     this.internalCacheSyncMemberships.clear();
-    this.internalCacheSyncMembershipsById.clear();
+    this.internalCacheSyncMembershipsById = null;
     
     int rowDeleteCount = 0;
     
@@ -377,7 +395,7 @@ public class GcGrouperSyncMembershipDao {
    * @return the membership
    */
   public GcGrouperSyncMembership internal_membershipRetrieveFromCacheById(String gcGrouperSyncMembershipId) {
-    GcGrouperSyncMembership gcGrouperSyncMembership = this.internalCacheSyncMembershipsById.get(gcGrouperSyncMembershipId);
+    GcGrouperSyncMembership gcGrouperSyncMembership = this.internal_membershipCacheById().get(gcGrouperSyncMembershipId);
     return gcGrouperSyncMembership;
   }
 
@@ -387,7 +405,7 @@ public class GcGrouperSyncMembershipDao {
    * @return the membership
    */
   public GcGrouperSyncMembership membershipRetrieveById(String gcGrouperSyncMembershipId) {
-    GcGrouperSyncMembership gcGrouperSyncMembership = this.internalCacheSyncMembershipsById.get(gcGrouperSyncMembershipId);
+    GcGrouperSyncMembership gcGrouperSyncMembership = this.internal_membershipCacheById().get(gcGrouperSyncMembershipId);
     if (gcGrouperSyncMembership == null) {
       gcGrouperSyncMembership = internal_membershipRetrieveFromDbById(gcGrouperSyncMembershipId);
     }
@@ -592,7 +610,7 @@ public class GcGrouperSyncMembershipDao {
       this.internalCacheSyncMemberships.put(
           new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId()), gcGrouperSyncMembership);
     }
-    if (gcGrouperSyncMembership.getId() != null) { 
+    if (gcGrouperSyncMembership.getId() != null && this.internalCacheSyncMembershipsById != null) { 
       this.internalCacheSyncMembershipsById.put(gcGrouperSyncMembership.getId(), gcGrouperSyncMembership);
     }
   }
@@ -602,10 +620,10 @@ public class GcGrouperSyncMembershipDao {
    * @param gcGrouperSyncMembership
    */
   public void internal_membershipCacheDelete(GcGrouperSyncMembership gcGrouperSyncMembership) {
-    if (gcGrouperSyncMembership.getMembershipId() != null) {
+    if (gcGrouperSyncMembership.getGrouperSyncGroupId() != null && gcGrouperSyncMembership.getGrouperSyncMemberId() != null) {
       this.internalCacheSyncMemberships.remove(new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId()));
     }
-    if (gcGrouperSyncMembership.getId() != null) {
+    if (gcGrouperSyncMembership.getId() != null && this.internalCacheSyncMembershipsById != null) {
       this.internalCacheSyncMembershipsById.remove(gcGrouperSyncMembership.getId());
     }
     
@@ -621,7 +639,7 @@ public class GcGrouperSyncMembershipDao {
     
     // clear the cache
     this.internalCacheSyncMemberships.clear();
-    this.internalCacheSyncMembershipsById.clear();
+    this.internalCacheSyncMembershipsById = null;
     
     List<GcGrouperSyncMembership> gcGrouperSyncMembershipList = new GcDbAccess().connectionName(this.getGcGrouperSync().getConnectionName())
         .sql("select * from grouper_sync_membership where grouper_sync_id = ?").addBindVar(this.getGcGrouperSync().getId()).selectList(GcGrouperSyncMembership.class);

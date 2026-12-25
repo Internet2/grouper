@@ -8824,11 +8824,6 @@ public class GrouperProvisioningLogic {
         
       }
       provisioningMembershipWrapper.setGcGrouperSyncMembership(gcGrouperSyncMembership);
-        
-      if (gcGrouperSyncMembership != null) {
-        this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex()
-        .getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper().put(new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId()), provisioningMembershipWrapper);
-      }
       
     }      
     if (provisioningMshipsInTargetNotGrouper > 0) {

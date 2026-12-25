@@ -72,7 +72,7 @@ public class ProvisioningToSyncTest extends GrouperTest {
     //TestRunner.run(new ProvisioningToSyncTest("testGcGrouperSyncGroupStoreAndDelete"));
     //TestRunner.run(new ProvisioningToSyncTest("testGcGrouperSyncMembershipStoreAndDelete"));
     //TestRunner.run(new ProvisioningToSyncTest("testProvisioningAttributesToGroupSyncFull"));
-    TestRunner.run(new ProvisioningToSyncTest("testGcGrouperSyncLogStoreAndDelete"));
+    TestRunner.run(new ProvisioningToSyncTest("testEsbConsumerPrint"));
     
   }
   
@@ -1767,7 +1767,7 @@ public class ProvisioningToSyncTest extends GrouperTest {
 //    assertEquals("SUCCESS", hib3GrouperLoaderLog.getStatus());
 //  }
 
-  /**
+  /**   
    * add provisioning attributes and see them transition to group sync attribute
    */
   public void testEsbConsumerPrint() {

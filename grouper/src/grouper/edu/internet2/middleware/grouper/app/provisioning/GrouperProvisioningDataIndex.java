@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.commons.lang3.StringUtils;
+
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
 
 /**
@@ -30,14 +32,9 @@ public class GrouperProvisioningDataIndex {
 
   private Map<String, ProvisioningEntityWrapper> grouperSyncMemberIdToProvisioningEntityWrapper = new HashMap<String, ProvisioningEntityWrapper>();
 
-  private Map<MultiKey, ProvisioningMembershipWrapper> grouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper = new HashMap<MultiKey, ProvisioningMembershipWrapper>();
-  
-  
   private Map<String, ProvisioningGroupWrapper> targetGroupIdToProvisioningGroupWrapper = new HashMap<String, ProvisioningGroupWrapper>();
 
   private Map<String, ProvisioningEntityWrapper> targetEntityIdToProvisioningEntityWrapper = new HashMap<String, ProvisioningEntityWrapper>();
-
-  private Map<MultiKey, ProvisioningMembershipWrapper> targetGroupIdTargetEntityIdToProvisioningMembershipWrapper = new HashMap<MultiKey, ProvisioningMembershipWrapper>();
 
   public Map<String, ProvisioningGroupWrapper> getTargetGroupIdToProvisioningGroupWrapper() {
     return targetGroupIdToProvisioningGroupWrapper;
@@ -49,8 +46,36 @@ public class GrouperProvisioningDataIndex {
   }
 
 
+  /**
+   * @deprecated this index is no longer maintained; builds a new map on each call from the membership wrappers
+   * @return the new map of target group id and target entity id to membership wrapper
+   */
+  @Deprecated
   public Map<MultiKey, ProvisioningMembershipWrapper> getTargetGroupIdTargetEntityIdToProvisioningMembershipWrapper() {
-    return targetGroupIdTargetEntityIdToProvisioningMembershipWrapper;
+    Set<ProvisioningMembershipWrapper> provisioningMembershipWrappers = this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningMembershipWrappers();
+    int expectedSize = Math.max(provisioningMembershipWrappers.size(), this.groupUuidMemberUuidToProvisioningMembershipWrapper.size());
+    Map<MultiKey, ProvisioningMembershipWrapper> result = new HashMap<MultiKey, ProvisioningMembershipWrapper>(hashMapInitialCapacity(expectedSize));
+    for (ProvisioningMembershipWrapper provisioningMembershipWrapper : provisioningMembershipWrappers) {
+      ProvisioningMembership targetProvisioningMembership = provisioningMembershipWrapper.getTargetProvisioningMembership();
+      if (targetProvisioningMembership != null
+          && StringUtils.isNotBlank(targetProvisioningMembership.getProvisioningGroupId())
+          && StringUtils.isNotBlank(targetProvisioningMembership.getProvisioningEntityId())) {
+        result.put(new MultiKey(targetProvisioningMembership.getProvisioningGroupId(), targetProvisioningMembership.getProvisioningEntityId()), provisioningMembershipWrapper);
+      }
+    }
+    for (ProvisioningMembershipWrapper provisioningMembershipWrapper : this.groupUuidMemberUuidToProvisioningMembershipWrapper.values()) {
+      ProvisioningMembership targetProvisioningMembership = provisioningMembershipWrapper.getTargetProvisioningMembership();
+      if (targetProvisioningMembership != null
+          && StringUtils.isNotBlank(targetProvisioningMembership.getProvisioningGroupId())
+          && StringUtils.isNotBlank(targetProvisioningMembership.getProvisioningEntityId())) {
+        result.put(new MultiKey(targetProvisioningMembership.getProvisioningGroupId(), targetProvisioningMembership.getProvisioningEntityId()), provisioningMembershipWrapper);
+      }
+    }
+    return result;
+  }
+
+  private static int hashMapInitialCapacity(int expectedSize) {
+    return (int) Math.min(Integer.MAX_VALUE, Math.max(16L, (long) Math.ceil(expectedSize / 0.75d)));
   }
 
   public boolean isHasIncrementalDataToProcess() {
@@ -93,8 +118,26 @@ public class GrouperProvisioningDataIndex {
 
 
   
+  /**
+   * build a new map of sync group id and sync member id to membership wrapper from the membership wrappers
+   * and the group uuid member uuid index.  this is not kept up to date, call this when you need it.
+   * @return the new map
+   */
   public Map<MultiKey, ProvisioningMembershipWrapper> getGrouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper() {
-    return grouperSyncGroupIdGrouperSyncMemberIdToProvisioningMembershipWrapper;
+    Set<ProvisioningMembershipWrapper> provisioningMembershipWrappers = this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningMembershipWrappers();
+    int expectedSize = Math.max(provisioningMembershipWrappers.size(), this.groupUuidMemberUuidToProvisioningMembershipWrapper.size());
+    Map<MultiKey, ProvisioningMembershipWrapper> result = new HashMap<MultiKey, ProvisioningMembershipWrapper>(hashMapInitialCapacity(expectedSize));
+    for (ProvisioningMembershipWrapper provisioningMembershipWrapper : provisioningMembershipWrappers) {
+      if (provisioningMembershipWrapper.getGcGrouperSyncMembership() != null && provisioningMembershipWrapper.getSyncGroupIdSyncMemberId() != null) {
+        result.put(provisioningMembershipWrapper.getSyncGroupIdSyncMemberId(), provisioningMembershipWrapper);
+      }
+    }
+    for (ProvisioningMembershipWrapper provisioningMembershipWrapper : this.groupUuidMemberUuidToProvisioningMembershipWrapper.values()) {
+      if (provisioningMembershipWrapper.getGcGrouperSyncMembership() != null && provisioningMembershipWrapper.getSyncGroupIdSyncMemberId() != null) {
+        result.put(provisioningMembershipWrapper.getSyncGroupIdSyncMemberId(), provisioningMembershipWrapper);
+      }
+    }
+    return result;
   }
 
 

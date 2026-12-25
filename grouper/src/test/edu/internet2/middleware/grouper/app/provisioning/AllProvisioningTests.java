@@ -35,6 +35,7 @@ public class AllProvisioningTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.loader.db");
     //$JUnit-BEGIN$
     suite.addTestSuite(ConnectorGroupCacheConfigIdTest.class);
+    suite.addTestSuite(GrouperProvisioningDataIndexTest.class);
     suite.addTestSuite(GrouperProvisioningDiagnosticsReportEscapeTest.class);
     suite.addTestSuite(GrouperProvisioningLogicTest.class);
     suite.addTestSuite(GrouperProvisioningObjectMetadataTest.class);

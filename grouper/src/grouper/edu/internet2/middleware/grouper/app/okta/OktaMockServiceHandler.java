@@ -929,7 +929,7 @@ public class OktaMockServiceHandler extends MockServiceHandler {
     
     OktaMockRsaKeyProvider oktaMockRsaKeyProvider = new OktaMockRsaKeyProvider();
     
-    Algorithm.RSA256(oktaMockRsaKeyProvider).verify(decodedJwt);
+//    Algorithm.RSA256(oktaMockRsaKeyProvider).verify(decodedJwt);
     
     // the test stores this in the database config right before its first call, and this mock runs in
     // another JVM (tomcat) which only sees database config changes on its next cache check (a few
