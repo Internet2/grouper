@@ -232,8 +232,22 @@ public class SqlProvisionerCommands {
    * @return the data
    */
   public static List<Object[]> retrieveObjectsNoFilter(String dbExternalSystemConfigId, List<String> columnList, String tableName, String sqlDeletedColumn) {
+    return retrieveObjectsNoFilter(dbExternalSystemConfigId, columnList, tableName, sqlDeletedColumn, false);
+  }
 
-    GcDbAccess gcDbAccess = new GcDbAccess().connectionName(dbExternalSystemConfigId);
+  /**
+   * 
+   * @param dbExternalSystemConfigId 
+   * @param columnList
+   * @param tableName
+   * @param sqlDeletedColumn
+   * @param streamResults true to read the rows in batches instead of buffering the whole result, see GcDbAccess.streamResults()
+   * @return the data
+   */
+  public static List<Object[]> retrieveObjectsNoFilter(String dbExternalSystemConfigId, List<String> columnList, String tableName, String sqlDeletedColumn,
+      boolean streamResults) {
+
+    GcDbAccess gcDbAccess = new GcDbAccess().connectionName(dbExternalSystemConfigId).streamResults(streamResults);
 
     StringBuilder sql = new StringBuilder("select " + GrouperUtil.join(columnList.iterator(), ", ") + " from " + tableName );
     

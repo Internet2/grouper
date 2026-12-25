@@ -32,6 +32,7 @@ public class AllJdbcTests {
     suite.addTestSuite(GcDbAccessBinaryTest.class);
     suite.addTestSuite(GcDbAccessLifecycleTest.class);
     suite.addTestSuite(GcDbAccessOptimisticLockTest.class);
+    suite.addTestSuite(GcDbAccessStreamResultsTest.class);
     //$JUnit-END$
     return suite;
   }

@@ -380,6 +380,27 @@ public class GcDbAccess {
   }
 
   /**
+   * if a select should read rows from the database in batches of the fetch size instead of buffering the whole result
+   */
+  private boolean streamResults = false;
+
+  /**
+   * GRP-7701: read the rows of a large select in batches of the fetch size instead of buffering the whole result in memory.
+   * Only does something on Postgres, where the driver ignores the fetch size when autocommit is on.  The select runs
+   * with autocommit off and the connection is put back to autocommit afterwards.  Only used if this call opens the
+   * connection: if the thread already has a connection for this connection name, the result is buffered as usual
+   * (in a transaction autocommit is already off so it is streamed anyways).  Do not run other SQL on this connection
+   * name while reading the rows, e.g. in a callback.  MySQL is not handled: it streams only with a fetch size of
+   * Integer.MIN_VALUE, and then no other statement can run on the connection until the result is read.
+   * @param theStreamResults true to stream
+   * @return this for chaining
+   */
+  public GcDbAccess streamResults(boolean theStreamResults) {
+    this.streamResults = theStreamResults;
+    return this;
+  }
+
+  /**
    * page number (1-based) for paging results.
    * use with pageSize via the paging() method.
    */
@@ -3410,6 +3431,8 @@ public class GcDbAccess {
     
     T t = null;
     boolean previousReadOnly = false;
+    boolean autoCommitTurnedOff = false;
+    boolean callbackSuccess = false;
     try{
 
       connectionBean = connection(false, true, this.connectionName, this.connectionProvided, this.connection);
@@ -3421,6 +3444,13 @@ public class GcDbAccess {
       if (this.readOnly) {
         previousReadOnly = this.connection.isReadOnly();
         this.connection.setReadOnly(true);
+      }
+
+      if (this.streamResults && resultSetCallback != null && !this.connectionProvided && connectionBean.isConnectionStarted()
+          && this.connection.getAutoCommit()
+          && StringUtils.containsIgnoreCase(this.connection.getMetaData().getDatabaseProductName(), "postgres")) {
+        this.connection.setAutoCommit(false);
+        autoCommitTurnedOff = true;
       }
 
       // apply paging to the SQL if requested
@@ -3482,11 +3512,25 @@ public class GcDbAccess {
       ResultSet rs = preparedStatement.executeQuery();
       this.resultSetMetaData = rs.getMetaData();
       t = resultSetCallback.callback(rs);
+      callbackSuccess = true;
       return t;
 
     } catch (Exception e){
       throw new RuntimeException("sql: " + this.sql + ", " + (GrouperClientUtils.length(this.bindVars) > 1 ? ("args: " + GrouperClientUtils.toStringForLog(this.bindVars)) : ""), e);
     } finally {
+      // end the streamed select before restoring read-only, postgres cannot change read-only in a transaction
+      if (autoCommitTurnedOff) {
+        try {
+          if (callbackSuccess) {
+            this.connection.commit();
+          } else {
+            this.connection.rollback();
+          }
+          this.connection.setAutoCommit(true);
+        } catch (Exception e) {
+          LOG.error("Error ending streamed select, sql: " + this.sql, e);
+        }
+      }
       // restore read-only state if we changed it
       if (this.readOnly && this.connection != null) {
         try { this.connection.setReadOnly(previousReadOnly); } catch (Exception e) { /* ignore */ }

@@ -199,7 +199,7 @@ public class SqlProvisioningDao extends GrouperProvisionerTargetDaoBase {
     
     List<Object[]> membershipPrimaryAttributeValues = null;
 
-    membershipPrimaryAttributeValues = SqlProvisionerCommands.retrieveObjectsNoFilter(dbExternalSystemConfigId, membershipTablePrimaryColNamesList, membershipTableName, sqlDeletedColumnName);
+    membershipPrimaryAttributeValues = SqlProvisionerCommands.retrieveObjectsNoFilter(dbExternalSystemConfigId, membershipTablePrimaryColNamesList, membershipTableName, sqlDeletedColumnName, true);
 
     retrieveMembershipsAddRecord(result, membershipPrimaryAttributeValues, membershipTablePrimaryColNamesList);
             

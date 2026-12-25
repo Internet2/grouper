@@ -646,6 +646,7 @@ public class GcGrouperSyncMembershipDao {
     
     new GcDbAccess().connectionName(this.getGcGrouperSync().getConnectionName())
         .sql("select * from grouper_sync_membership where grouper_sync_id = ?").addBindVar(this.getGcGrouperSync().getId())
+        .streamResults(true)
         .callbackEntity(GcGrouperSyncMembership.class, new GcEntityCallback<GcGrouperSyncMembership>() {
 
           @Override
