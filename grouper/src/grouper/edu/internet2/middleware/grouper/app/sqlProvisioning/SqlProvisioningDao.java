@@ -327,7 +327,13 @@ public class SqlProvisioningDao extends GrouperProvisionerTargetDaoBase {
       List<Object[]> membershipPrimaryAttributeValues, 
       List<String> membershipTablePrimaryColNamesList) {
     
+    int count=0;
     for (Object[] membershipAttributeValue: GrouperUtil.nonNull(membershipPrimaryAttributeValues)) {
+
+      // conserve memory
+      membershipPrimaryAttributeValues.set(count, null);
+      count++;
+
       ProvisioningMembership provisioningMembership = new ProvisioningMembership(false);
  
       for (int i=0; i<membershipTablePrimaryColNamesList.size(); i++) {
