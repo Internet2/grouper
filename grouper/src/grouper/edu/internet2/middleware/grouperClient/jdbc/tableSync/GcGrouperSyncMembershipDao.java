@@ -11,6 +11,7 @@ import java.util.Set;
 
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
 import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
+import edu.internet2.middleware.grouperClient.jdbc.GcEntityCallback;
 import edu.internet2.middleware.grouperClient.jdbc.GcPersist;
 import edu.internet2.middleware.grouperClient.jdbc.GcPersistableField;
 import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
@@ -641,15 +642,40 @@ public class GcGrouperSyncMembershipDao {
     this.internalCacheSyncMemberships.clear();
     this.internalCacheSyncMembershipsById = null;
     
-    List<GcGrouperSyncMembership> gcGrouperSyncMembershipList = new GcDbAccess().connectionName(this.getGcGrouperSync().getConnectionName())
-        .sql("select * from grouper_sync_membership where grouper_sync_id = ?").addBindVar(this.getGcGrouperSync().getId()).selectList(GcGrouperSyncMembership.class);
+    final List<GcGrouperSyncMembership> gcGrouperSyncMembershipList = new ArrayList<GcGrouperSyncMembership>();
     
-    for (GcGrouperSyncMembership gcGrouperSyncMembership : gcGrouperSyncMembershipList) {
-      gcGrouperSyncMembership.setGrouperSync(this.getGcGrouperSync());
-      this.internal_membershipCacheAdd(gcGrouperSyncMembership);
-      gcGrouperSyncMembership.assignSyncReferences();
-    }
+    new GcDbAccess().connectionName(this.getGcGrouperSync().getConnectionName())
+        .sql("select * from grouper_sync_membership where grouper_sync_id = ?").addBindVar(this.getGcGrouperSync().getId())
+        .callbackEntity(GcGrouperSyncMembership.class, new GcEntityCallback<GcGrouperSyncMembership>() {
+
+          @Override
+          public boolean callback(GcGrouperSyncMembership gcGrouperSyncMembership) throws Exception {
+            gcGrouperSyncMembership.setGrouperSync(GcGrouperSyncMembershipDao.this.getGcGrouperSync());
+            gcGrouperSyncMembership.setInTargetDb(sharedTrueFalse(gcGrouperSyncMembership.getInTargetDb()));
+            gcGrouperSyncMembership.setInTargetInsertOrExistsDb(sharedTrueFalse(gcGrouperSyncMembership.getInTargetInsertOrExistsDb()));
+            gcGrouperSyncMembership.assignSyncReferences();
+            gcGrouperSyncMembership.dbVersionReset();
+            GcGrouperSyncMembershipDao.this.internal_membershipCacheAdd(gcGrouperSyncMembership);
+            gcGrouperSyncMembershipList.add(gcGrouperSyncMembership);
+            return true;
+          }
+        });
+    
     return gcGrouperSyncMembershipList;
+  }
+
+  /**
+   * @param trueFalse T or F from the database
+   * @return the T or F constant if equal, else the input
+   */
+  private static String sharedTrueFalse(String trueFalse) {
+    if ("T".equals(trueFalse)) {
+      return "T";
+    }
+    if ("F".equals(trueFalse)) {
+      return "F";
+    }
+    return trueFalse;
   }
 
   /**

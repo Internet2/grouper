@@ -33,6 +33,7 @@ public class AllTableSyncTests {
         "Test for edu.internet2.middleware.grouper.app.loader");
     //$JUnit-BEGIN$
     suite.addTestSuite(GcGrouperSyncMembershipDaoCacheTest.class);
+    suite.addTestSuite(GcGrouperSyncMembershipDaoSharedStringsTest.class);
     suite.addTestSuite(ProvisioningToSyncTest.class);
     suite.addTestSuite(TableSyncGroupMetadataTest.class);
     suite.addTestSuite(TableSyncTest.class);

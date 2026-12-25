@@ -1238,11 +1238,11 @@ public class GrouperProvisioningGrouperDao {
       
       { 
         grouperProvisioningMembership.setProvisioningEntity(targetEntity);
-        grouperProvisioningMembership.setProvisioningEntityId(memberId);
+        grouperProvisioningMembership.setProvisioningEntityId(GrouperUtil.equals(memberId, targetEntity.getId()) ? targetEntity.getId() : memberId);
       }
       {
         grouperProvisioningMembership.setProvisioningGroup(targetGroup);
-        grouperProvisioningMembership.setProvisioningGroupId(groupId);
+        grouperProvisioningMembership.setProvisioningGroupId(GrouperUtil.equals(groupId, targetGroup.getId()) ? targetGroup.getId() : groupId);
       }
       
       results.add(grouperProvisioningMembership);
