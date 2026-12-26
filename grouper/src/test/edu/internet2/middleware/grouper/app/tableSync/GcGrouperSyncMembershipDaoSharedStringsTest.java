@@ -16,8 +16,8 @@ import junit.textui.TestRunner;
 
 /**
  * GRP-7699: sync memberships read from the database use the id strings of the cached sync groups and sync members
- * and the T and F constants, in the membership, its dbVersion copy and the cache key, so the strings read from each
- * row are not kept
+ * and the T and F constants, in the membership and the cache key, so the strings read from each row are not kept
+ * (GRP-7702 replaced the dbVersion copy with a hash)
  */
 public class GcGrouperSyncMembershipDaoSharedStringsTest extends GrouperTest {
 
@@ -110,12 +110,6 @@ public class GcGrouperSyncMembershipDaoSharedStringsTest extends GrouperTest {
           assertSame("T", gcGrouperSyncMembership.getInTargetInsertOrExistsDb());
         }
 
-        GcGrouperSyncMembership dbVersion = (GcGrouperSyncMembership) GrouperUtil.fieldValue(gcGrouperSyncMembership, "dbVersion");
-        assertNotNull(dbVersion);
-        assertSame(gcGrouperSyncGroup.getId(), dbVersion.getGrouperSyncGroupId());
-        assertSame(gcGrouperSyncMember.getId(), dbVersion.getGrouperSyncMemberId());
-        assertSame(gcGrouperSyncMembership.getInTargetDb(), dbVersion.getInTargetDb());
-        assertSame(gcGrouperSyncMembership.getInTargetInsertOrExistsDb(), dbVersion.getInTargetInsertOrExistsDb());
         assertFalse(gcGrouperSyncMembership.dbVersionDifferent());
       }
 

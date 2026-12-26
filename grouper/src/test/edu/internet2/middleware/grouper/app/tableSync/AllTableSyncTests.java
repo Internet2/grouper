@@ -34,6 +34,7 @@ public class AllTableSyncTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(GcGrouperSyncMembershipDaoCacheTest.class);
     suite.addTestSuite(GcGrouperSyncMembershipDaoSharedStringsTest.class);
+    suite.addTestSuite(GcGrouperSyncMembershipDbVersionTest.class);
     suite.addTestSuite(ProvisioningToSyncTest.class);
     suite.addTestSuite(TableSyncGroupMetadataTest.class);
     suite.addTestSuite(TableSyncTest.class);
