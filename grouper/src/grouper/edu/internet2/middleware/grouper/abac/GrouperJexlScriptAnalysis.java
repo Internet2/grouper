@@ -3,6 +3,7 @@ package edu.internet2.middleware.grouper.abac;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.apache.commons.jexl3.parser.JexlNode;
 import org.apache.commons.lang3.StringUtils;
 
 import edu.internet2.middleware.grouper.dataField.GrouperDataEngine;
+import edu.internet2.middleware.grouperClient.collections.MultiKey;
 
 public class GrouperJexlScriptAnalysis {
 
@@ -96,6 +98,34 @@ public class GrouperJexlScriptAnalysis {
 
   public void setWarningMessage(String warningMessage) {
     this.warningMessage = warningMessage;
+  }
+
+  /**
+   * data fields used in entity.hasRow which exist but are not in that data row, as row alias and
+   * field alias.  a row never has a value for these, so the script is a mistake
+   */
+  private Set<MultiKey> dataFieldsNotInRow = new LinkedHashSet<MultiKey>();
+
+  /**
+   * data fields used in entity.hasRow which exist but are not in that data row
+   * @return row alias and field alias
+   */
+  public Set<MultiKey> getDataFieldsNotInRow() {
+    return this.dataFieldsNotInRow;
+  }
+
+  /**
+   * the ones of dataFieldsNotInRow which are compared to null or negated.  since the row never has
+   * a value for the field, these can select everybody who has the row, or everybody who does not
+   */
+  private Set<MultiKey> dataFieldsNotInRowNullOrNegated = new LinkedHashSet<MultiKey>();
+
+  /**
+   * the ones of dataFieldsNotInRow which are compared to null or negated, which can select too many
+   * @return row alias and field alias
+   */
+  public Set<MultiKey> getDataFieldsNotInRowNullOrNegated() {
+    return this.dataFieldsNotInRowNullOrNegated;
   }
 
   private GrouperDataEngine grouperDataEngine;

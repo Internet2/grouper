@@ -738,6 +738,9 @@ public class GrouperLoaderJexlScriptIncremental extends EsbListenerBase{
     String script = attributeAssign.getAttributeValueDelegate().retrieveValueString(GrouperAbac.jexlScriptStemName() + ":" + GrouperAbac.GROUPER_JEXL_SCRIPT_JEXL_SCRIPT);
     GrouperJexlScriptAnalysis analyzeJexlScript = GrouperLoaderJexlScriptFullSync.analyzeJexlScript(grouperDataEngine, script);
 
+    if (GrouperLoaderJexlScriptFullSync.errorIfDataFieldNotInRow(debugMap, analyzeJexlScript, theGroup == null ? attributeAssign.getOwnerGroupId() : theGroup.getName())) {
+      return;
+    }
     
     String perGroupSourceIds = attributeAssign.getAttributeValueDelegate().retrieveValueString(GrouperAbac.jexlScriptStemName() + ":" + GrouperAbac.GROUPER_JEXL_SCRIPT_SUBJECT_SOURCE_IDS);
     Set<String> effectiveSourceIds = GrouperAbac.effectiveSubjectSourceIds(perGroupSourceIds);

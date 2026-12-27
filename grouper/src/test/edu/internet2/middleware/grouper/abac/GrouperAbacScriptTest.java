@@ -13,6 +13,7 @@ import edu.internet2.middleware.grouper.Member;
 import edu.internet2.middleware.grouper.MemberFinder;
 import edu.internet2.middleware.grouper.SubjectFinder;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
+import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
 import edu.internet2.middleware.grouper.attr.AttributeDefName;
 import edu.internet2.middleware.grouper.attr.assign.AttributeAssign;
 import edu.internet2.middleware.grouper.attr.assign.AttributeAssignSave;
@@ -21,8 +22,10 @@ import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperDbConfig;
 import edu.internet2.middleware.grouper.cfg.text.GrouperTextContainer;
 import edu.internet2.middleware.grouper.dataField.GrouperDataEngine;
+import edu.internet2.middleware.grouper.dataField.GrouperDataFieldDao;
 import edu.internet2.middleware.grouper.dataField.GrouperDataProviderFullSyncJob;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
+import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
@@ -896,6 +899,131 @@ public class GrouperAbacScriptTest extends GrouperTest {
   }
 
   /**
+   * GRP-7682: a data field which exists but is not in the data row.  "field == null" would select
+   * everybody with the row, so the analysis and the save refuse the script, and the full and
+   * incremental syncs leave the members of a group which already has one alone, and still sync the
+   * other groups
+   */
+  public void testRowAttributeNotInRow() {
+    GrouperAbacTestHelper.setupDataFields();
+
+    // a row column field which is not in the affiliation row
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.otherRowOrg.fieldAliases").value("otherRowOrg").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.otherRowOrg.fieldDataType").value("string").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.otherRowOrg.fieldDataStructure").value("rowColumn").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.otherRowOrg.fieldPrivacyRealm").value("public").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.otherRowOrg.descriptionHtml").value("<b>other org</b>").store();
+    GrouperDataFieldDao.findOrAdd("otherRowOrg");
+
+    GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProvider1");
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
+    grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
+
+    // script -> if the sync should leave the members alone
+    Map<String, Boolean> scriptToStopsSync = new LinkedHashMap<String, Boolean>();
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"otherRowOrg == null\")", true);
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"otherRowOrg != null\")", true);
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"otherRowOrg != 'math'\")", true);
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"otherRowOrg !~ ['math', 'engl']\")", true);
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"!(otherRowOrg == 'math')\")", true);
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"affiliationCode == 'staff' && otherRowOrg == null\")", true);
+    scriptToStopsSync.put("!entity.hasRow('affiliation', \"otherRowOrg == 'math'\")", true);
+    // these select nobody, as before
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"otherRowOrg == 'math'\")", false);
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"otherRowOrg =~ ['math', 'engl']\")", false);
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"hasAttributeLike(otherRowOrg, 'ma%')\")", false);
+    scriptToStopsSync.put("entity.hasRow('affiliation', 'attributeCompare(affiliationOrg != otherRowOrg)')", false);
+    // the not is on a field which is in the row
+    scriptToStopsSync.put("entity.hasRow('affiliation', \"otherRowOrg == 'math' || affiliationOrg == null\")", false);
+
+    String expectedMessage = "Data field 'otherRowOrg' is not in data row 'affiliation'";
+
+    for (String script : scriptToStopsSync.keySet()) {
+      for (boolean readOnly : new boolean[] {true, false}) {
+        GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(grouperDataEngine,
+            script, null, grouperSession.getSubject(), readOnly);
+        assertEquals(script + ", readOnly: " + readOnly, expectedMessage, GrouperAbacScriptedGroup.plainText(analysis.getErrorMessage()));
+      }
+      GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScript(grouperDataEngine, script);
+      assertEquals(script, 1, analysis.getDataFieldsNotInRow().size());
+      assertEquals(script, scriptToStopsSync.get(script).booleanValue(), analysis.getDataFieldsNotInRowNullOrNegated().size() == 1);
+    }
+
+    // aliases are not case sensitive, and fields in the row are ok
+    String okScript = "entity.hasRow('AFFILIATION', \"AffiliationOrg == null || affiliationcode != 'math'\")";
+    assertNull(GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(grouperDataEngine, okScript, null,
+        grouperSession.getSubject(), false).getErrorMessage());
+
+    // groups which already have a script.  the members of the first should not change
+    Subject testSubject9 = SubjectFinder.findByIdAndSource("test.subject.9", "jdbc", true);
+    AttributeAssign stoppedAssign = scriptedGroup(grouperSession, "test:notInRowStopped", "entity.hasRow('affiliation', \"otherRowOrg == null\")");
+    AttributeAssign emptyAssign = scriptedGroup(grouperSession, "test:notInRowEmpty", "entity.hasRow('affiliation', \"otherRowOrg == 'math'\")");
+    AttributeAssign goodAssign = scriptedGroup(grouperSession, "test:notInRowGood", "entity.hasRow('affiliation', \"affiliationOrg == null\")");
+    Group stoppedGroup = stoppedAssign.getOwnerGroup();
+    stoppedGroup.addMember(testSubject9);
+    emptyAssign.getOwnerGroup().addMember(testSubject9);
+    goodAssign.getOwnerGroup().addMember(testSubject9);
+
+    GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
+
+    try {
+      GrouperLoader.runOnceByJobName(GrouperSession.staticGrouperSession(), "OTHER_JOB_grouperLoaderJexlScriptFullSync");
+    } catch (RuntimeException runtimeException) {
+      // the job has an error, which is checked in its log
+    }
+    Hib3GrouperLoaderLog hib3GrouperLoaderLog = Hib3GrouperLoaderLog.retrieveMostRecentLog("OTHER_JOB_grouperLoaderJexlScriptFullSync");
+    assertEquals("ERROR", hib3GrouperLoaderLog.getStatus());
+    assertTrue(hib3GrouperLoaderLog.getJobMessage(), hib3GrouperLoaderLog.getJobMessage().contains("test:notInRowStopped"));
+    assertFalse(hib3GrouperLoaderLog.getJobMessage(), hib3GrouperLoaderLog.getJobMessage().contains("scripted group 'test:notInRowEmpty'"));
+
+    assertEquals("test.subject.9", memberSubjectIds(stoppedGroup));
+    assertEquals("", memberSubjectIds(emptyAssign.getOwnerGroup()));
+    assertEquals("test.subject.3", memberSubjectIds(goodAssign.getOwnerGroup()));
+
+    // the incremental sync of everybody who has a row, and the member who does not
+    Set<Long> memberInternalIds = new TreeSet<Long>();
+    for (String subjectId : new String[] {"test.subject.0", "test.subject.1", "test.subject.2", "test.subject.3", "test.subject.9"}) {
+      memberInternalIds.add(MemberFinder.findBySubject(grouperSession, SubjectFinder.findByIdAndSource(subjectId, "jdbc", true), true).getInternalId());
+    }
+    Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
+    GrouperLoaderJexlScriptIncremental.syncIncrementalGroup(debugMap, null, grouperDataEngine, stoppedAssign, stoppedGroup, memberInternalIds, false);
+    assertEquals(1, GrouperUtil.intValue(debugMap.get("errors"), 0));
+    assertEquals("test.subject.9", memberSubjectIds(stoppedGroup));
+  }
+
+  /**
+   * a group with a script which is not checked, like one saved before a check was added
+   * @param grouperSession
+   * @param groupName
+   * @param script
+   * @return the marker assignment, whose owner is the group
+   */
+  private static AttributeAssign scriptedGroup(GrouperSession grouperSession, String groupName, String script) {
+    Group group = new GroupSave().assignName(groupName).assignCreateParentStemsIfNotExist(true).save();
+    AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
+    AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
+    AttributeAssign attributeAssign = new AttributeAssignSave(grouperSession).assignOwnerGroup(group)
+        .assignAttributeDefName(attributeDefNameMarker).save();
+    attributeAssign.getAttributeValueDelegate().assignValueString(attributeDefNameScript.getName(), script);
+    return attributeAssign;
+  }
+
+  /**
+   * @param group
+   * @return sorted subject ids of the members, comma separated
+   */
+  private static String memberSubjectIds(Group group) {
+    Set<String> subjectIds = new TreeSet<String>();
+    for (Member member : group.getMembers()) {
+      subjectIds.add(member.getSubjectId());
+    }
+    return GrouperUtil.join(subjectIds.iterator(), ",");
+  }
+
+  /**
    * ABAC JEXL hasRow queries against a multi-valued data row field populated via
    * providerDataFieldMultiValuedDelimiter: verifies single-value match, multi-value match on the
    * same row, row correlation across rows of the same subject, negation (!=), and null/empty checks.
@@ -1209,7 +1337,7 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
-        grouperDataEngine, script, null, null, true);
+        grouperDataEngine, script, null, grouperSession.getSubject(), true);
     assertNull(analysis.getErrorMessage());
     String comparedAsText = GrouperTextContainer.textOrNull("jexlAnalysisComparedAsText");
     boolean foundComparedAsText = false;
@@ -1389,7 +1517,7 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
-        grouperDataEngine, script, null, null, true);
+        grouperDataEngine, script, null, grouperSession.getSubject(), true);
     assertNull(analysis.getErrorMessage());
 
     Subject testSubject0 = SubjectFinder.findByIdAndSource("test.subject.0", "jdbc", true);
@@ -1433,7 +1561,7 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
-        grouperDataEngine, script, null, null, true);
+        grouperDataEngine, script, null, grouperSession.getSubject(), true);
     assertNull(analysis.getErrorMessage());
 
     Subject testSubject0 = SubjectFinder.findByIdAndSource("test.subject.0", "jdbc", true);
@@ -1480,7 +1608,7 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
-        grouperDataEngine, script, null, null, true);
+        grouperDataEngine, script, null, grouperSession.getSubject(), true);
     assertNull(analysis.getErrorMessage());
 
     Subject testSubject0 = SubjectFinder.findByIdAndSource("test.subject.0", "jdbc", true);
@@ -1524,7 +1652,7 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
-        grouperDataEngine, script, null, null, true);
+        grouperDataEngine, script, null, grouperSession.getSubject(), true);
     assertNull(analysis.getErrorMessage());
 
     Subject testSubject2 = SubjectFinder.findByIdAndSource("test.subject.2", "jdbc", true);
@@ -1562,7 +1690,7 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
-        grouperDataEngine, script, null, null, true);
+        grouperDataEngine, script, null, grouperSession.getSubject(), true);
     assertNull(analysis.getErrorMessage());
 
     Subject testSubject0 = SubjectFinder.findByIdAndSource("test.subject.0", "jdbc", true);
@@ -1637,7 +1765,7 @@ public class GrouperAbacScriptTest extends GrouperTest {
     GrouperDataEngine grouperDataEngine = new GrouperDataEngine();
     grouperDataEngine.loadFieldsAndRows(GrouperConfig.retrieveConfig());
     GrouperJexlScriptAnalysis analysis = GrouperLoaderJexlScriptFullSync.analyzeJexlScriptHtml(
-        grouperDataEngine, script, null, null, true);
+        grouperDataEngine, script, null, grouperSession.getSubject(), true);
     assertNull(analysis.getErrorMessage());
 
     Subject testSubject0 = SubjectFinder.findByIdAndSource("test.subject.0", "jdbc", true);

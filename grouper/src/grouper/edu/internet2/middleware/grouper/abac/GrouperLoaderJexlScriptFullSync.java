@@ -79,6 +79,7 @@ import edu.internet2.middleware.grouper.dataField.GrouperDataFieldConfig;
 import edu.internet2.middleware.grouper.dataField.GrouperDataFieldType;
 import edu.internet2.middleware.grouper.dataField.GrouperDataFieldWrapper;
 import edu.internet2.middleware.grouper.dataField.GrouperDataRow;
+import edu.internet2.middleware.grouper.dataField.GrouperDataRowConfig;
 import edu.internet2.middleware.grouper.dataField.GrouperDataRowWrapper;
 import edu.internet2.middleware.grouper.dataField.GrouperDataPrivacyRealmAccess;
 import edu.internet2.middleware.grouper.dataField.GrouperPrivacyRealmConfig;
@@ -588,6 +589,25 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
         }
         argumentIndex++;
       }
+
+      // a data field which is not in the data row is a mistake in the script.  the first part is the
+      // whole script, so the user passed the privacy realm checks above for every row and field named
+      // here.  the visualization still draws a script which was saved before this check
+      if (partIndex == 0 && !buildVisualization && GrouperUtil.length(grouperJexlScriptAnalysis.getDataFieldsNotInRow()) > 0) {
+        StringBuilder errorMessage = new StringBuilder();
+        for (MultiKey rowAliasFieldAlias : grouperJexlScriptAnalysis.getDataFieldsNotInRow()) {
+          if (errorMessage.length() > 0) {
+            errorMessage.append("<br />");
+          }
+          String fieldNotInRow = GrouperTextContainer.textOrNull("grouperLoaderEditJexlScriptAnalysisFieldNotInRow");
+          fieldNotInRow = Strings.CS.replace(fieldNotInRow, "##row##", GrouperUtil.xmlEscape((String)rowAliasFieldAlias.getKey(0)));
+          fieldNotInRow = Strings.CS.replace(fieldNotInRow, "##field##", GrouperUtil.xmlEscape((String)rowAliasFieldAlias.getKey(1)));
+          errorMessage.append(fieldNotInRow);
+        }
+        grouperJexlScriptAnalysis.setErrorMessage(errorMessage.toString());
+        return grouperJexlScriptAnalysis;
+      }
+
       MultiKey sourceInClause = GrouperAbac.subjectSourceInClause(effectiveSourceIds);
       String sourceInSql = (String)sourceInClause.getKey(0);
       List<String> sourceBindVars = (List<String>)sourceInClause.getKey(1);
@@ -1810,12 +1830,151 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
       if (outerHasRowLeaf == null) {
         outerHasRowLeaf = grouperJexlScriptPart;
       }
+      int firstRowArgumentIndex = grouperJexlScriptPart.getArguments().size();
       analyzeJexlRowToSqlHelper(grouperJexlScriptAnalysis, grouperJexlScriptPart, rowJexlScriptPart, scriptLiteral.getLiteral(), clonePart, outerHasRowLeaf);
+
+      noteDataFieldsNotInRow(grouperJexlScriptAnalysis, rowAlias, astReference, scriptLiteral.getLiteral(),
+          grouperJexlScriptPart.getArguments().subList(firstRowArgumentIndex, grouperJexlScriptPart.getArguments().size()));
 
       grouperJexlScriptPart.getWhereClause().append(" ) ) ");
     } else {
       throw new RuntimeException("Not expecting method name: '" + astIdentifierAccess.getName() + "'");
     }
+  }
+
+  /**
+   * note in the analysis the data fields used inside an entity.hasRow which are not in that data row.
+   * nobody ever has a value for one of those in the row, so "field == null" would select everybody
+   * who has the row
+   * @param grouperJexlScriptAnalysis where these are noted
+   * @param rowAlias alias of the data row
+   * @param hasRowNode the entity.hasRow(...) in the script
+   * @param rowScript the script inside the hasRow
+   * @param rowArguments the arguments the script inside the hasRow added
+   */
+  private static void noteDataFieldsNotInRow(GrouperJexlScriptAnalysis grouperJexlScriptAnalysis, String rowAlias,
+      JexlNode hasRowNode, String rowScript, List<MultiKey> rowArguments) {
+
+    GrouperDataEngine grouperDataEngine = grouperJexlScriptAnalysis.getGrouperDataEngine();
+    if (grouperDataEngine == null) {
+      return;
+    }
+    GrouperDataRowConfig grouperDataRowConfig = grouperDataEngine.getRowConfigByAlias().get(rowAlias.toLowerCase());
+    if (grouperDataRowConfig == null) {
+      // a row which does not exist is handled where the arguments are bound
+      return;
+    }
+
+    JexlNode rowScriptNode = null;
+
+    for (MultiKey argument : rowArguments) {
+      String argumentType = (String)argument.getKey(0);
+      if (!StringUtils.equals(argumentType, "attribute") && !StringUtils.equals(argumentType, "attributeCompareLeft")
+          && !StringUtils.equals(argumentType, "attributeCompareRight")) {
+        continue;
+      }
+      String fieldAlias = (String)argument.getKey(1);
+      GrouperDataFieldConfig grouperDataFieldConfig = grouperDataEngine.getFieldConfigByAlias().get(fieldAlias.toLowerCase());
+      // so is a field which does not exist
+      if (grouperDataFieldConfig == null || grouperDataRowConfig.getDataFieldConfigIds().contains(grouperDataFieldConfig.getConfigId())) {
+        continue;
+      }
+
+      MultiKey rowAliasFieldAlias = new MultiKey(rowAlias, fieldAlias);
+      grouperJexlScriptAnalysis.getDataFieldsNotInRow().add(rowAliasFieldAlias);
+
+      if (rowScriptNode == null) {
+        JexlExpression rowExpression = (JexlExpression)new Engine().createExpression(rowScript.trim());
+        rowScriptNode = (ASTJexlScript)GrouperUtil.fieldValue(rowExpression, "script");
+      }
+      if (hasNotAncestor(hasRowNode) || isNullOrNegated(rowScriptNode, fieldAlias)) {
+        grouperJexlScriptAnalysis.getDataFieldsNotInRowNullOrNegated().add(rowAliasFieldAlias);
+      }
+    }
+  }
+
+  /**
+   * if a node is inside a not.  two nots count too, which is on the safe side
+   * @param jexlNode node
+   * @return true if inside a not
+   */
+  private static boolean hasNotAncestor(JexlNode jexlNode) {
+    JexlNode ancestor = jexlNode.jjtGetParent();
+    while (ancestor != null) {
+      if (ancestor instanceof ASTNotNode) {
+        return true;
+      }
+      ancestor = ancestor.jjtGetParent();
+    }
+    return false;
+  }
+
+  /**
+   * if a data field in the script inside a hasRow is compared to null, or is negated with !, != or !~
+   * @param jexlNode node to look in
+   * @param fieldAlias alias of the data field, as it is in the script
+   * @return true if it is anywhere in or under the node
+   */
+  private static boolean isNullOrNegated(JexlNode jexlNode, String fieldAlias) {
+
+    if (jexlNode instanceof ASTIdentifier && StringUtils.equals(fieldAlias, ((ASTIdentifier)jexlNode).getName())) {
+      if (hasNotAncestor(jexlNode)) {
+        return true;
+      }
+      JexlNode parent = jexlNode.jjtGetParent();
+      if (parent != null && parent.jjtGetNumChildren() == 2 && parent.jjtGetChild(0) == jexlNode) {
+        // field == null
+        if (parent instanceof ASTEQNode && parent.jjtGetChild(1) instanceof ASTNullLiteral) {
+          return true;
+        }
+        // field != null, field != 'value', field !~ ['value'].  not attributeCompare(field != otherField),
+        // which needs both fields to have a value
+        if ((parent instanceof ASTNENode || parent instanceof ASTNRNode) && !(parent.jjtGetParent() instanceof ASTArguments)) {
+          return true;
+        }
+      }
+    }
+
+    for (int i = 0; i < jexlNode.jjtGetNumChildren(); i++) {
+      if (isNullOrNegated(jexlNode.jjtGetChild(i), fieldAlias)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * for the sync of one group: if the script compares to null, or negates, a data field which is not
+   * in the data row, it can select too many people, so do not change the members of the group.  this
+   * is counted and logged as an error and not thrown, so that the other groups are still synced
+   * @param debugMap the error is added here
+   * @param grouperJexlScriptAnalysis the analyzed script
+   * @param groupDescription name of the group, or its id if it is not found
+   * @return true if the members of the group should not be changed
+   */
+  static boolean errorIfDataFieldNotInRow(Map<String, Object> debugMap, GrouperJexlScriptAnalysis grouperJexlScriptAnalysis,
+      String groupDescription) {
+
+    if (GrouperUtil.length(grouperJexlScriptAnalysis.getDataFieldsNotInRowNullOrNegated()) == 0) {
+      return false;
+    }
+
+    StringBuilder errorMessage = new StringBuilder("Members not changed for scripted group '").append(groupDescription).append("'");
+    for (MultiKey rowAliasFieldAlias : grouperJexlScriptAnalysis.getDataFieldsNotInRowNullOrNegated()) {
+      errorMessage.append(", data field '").append(rowAliasFieldAlias.getKey(1)).append("' is not in data row '")
+        .append(rowAliasFieldAlias.getKey(0)).append("' and is compared to null or negated");
+    }
+
+    // groups are synced in threads which share the map
+    synchronized (debugMap) {
+      GrouperUtil.mapAddValue(debugMap, "errors", 1);
+      int errorIndex = GrouperUtil.intValue(debugMap.get("errors"), 0);
+      if (errorIndex <= 20) {
+        debugMap.put("errorDataFieldNotInRow_" + errorIndex, errorMessage.toString());
+      }
+    }
+    LOG.error(errorMessage.toString());
+    return true;
   }
 
   private static void analyzeJexlMemberOf(GrouperJexlScriptPart grouperJexlScriptPart,
@@ -3257,6 +3416,11 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
       addMembershipHistoryAbacDependencies(sqlCacheDependencyTypeMshipHistoryAbac, sqlCacheGroupsToCheck, allMshipHistoryAbacSqlCacheDependenciesMap);                
     }
     
+    // after the dependencies are synced, so the membership history of a recentMemberOf group is kept
+    if (errorIfDataFieldNotInRow(debugMap, analyzeJexlScript, theGroup == null ? attributeAssign.getOwnerGroupId() : theGroup.getName())) {
+      return;
+    }
+
     MultiKey sourceInClause = GrouperAbac.subjectSourceInClause(effectiveSourceIds);
     String sourceInSql = (String)sourceInClause.getKey(0);
     List<String> sourceBindVars = (List<String>)sourceInClause.getKey(1);
