@@ -35,6 +35,8 @@ public class GrouperStatusServletTest extends GrouperTest {
   @Override
   protected void tearDown() {
     GrouperConfig.retrieveConfig().propertiesOverrideMap().remove("ws.diagnostic.sendHttpCodeOnly");
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().remove(GrouperStatusServletDetails.CONFIG_SOURCE_IP_ADDRESSES);
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().remove(GrouperStatusServletDetails.CONFIG_SEND_DETAILS_OUTSIDE_SOURCE_IP_ADDRESSES);
     super.tearDown();
   }
 
@@ -58,9 +60,24 @@ public class GrouperStatusServletTest extends GrouperTest {
   }
 
   /**
-   * by default (no setting) the details are still sent
+   * by default (no source ip addresses) the caller gets the heading and not the details
    */
-  public void testDefaultSendsDetails() throws Exception {
+  public void testDefaultDoesNotSendDetails() throws Exception {
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(GrouperStatusServletDetails.CONFIG_SOURCE_IP_ADDRESSES, "");
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(GrouperStatusServletDetails.CONFIG_SEND_DETAILS_OUTSIDE_SOURCE_IP_ADDRESSES, "false");
+    StringWriter output = new StringWriter();
+    assertEquals(200, callStatus("trivial", output));
+    assertTrue(output.toString(), output.toString().contains("Grouper status SUCCESS"));
+    assertTrue(output.toString(), output.toString().contains("See logs"));
+    assertFalse(output.toString(), output.toString().contains("grouperVersion"));
+    assertFalse(output.toString(), output.toString().contains(GrouperUtil.hostname()));
+  }
+
+  /**
+   * a caller on the source ip addresses gets the details
+   */
+  public void testSourceIpAddressSendsDetails() throws Exception {
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(GrouperStatusServletDetails.CONFIG_SOURCE_IP_ADDRESSES, "127.0.0.1/32");
     StringWriter output = new StringWriter();
     assertEquals(200, callStatus("trivial", output));
     assertTrue(output.toString(), output.toString().contains("grouperVersion"));
