@@ -2,6 +2,7 @@ package edu.internet2.middleware.grouper.app.provisioning;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -2089,9 +2090,7 @@ public class GrouperProvisioningTranslator {
           GrouperProvisioningConfigurationAttributeType.membership);
       provisioningUpdatableAttributeAndValue.setCurrentValue(true);
 
-      List<ProvisioningUpdatableAttributeAndValue> provisioningUpdatableAttributeAndValues = new ArrayList<>(1);
-      provisioningUpdatableAttributeAndValues.add(provisioningUpdatableAttributeAndValue);
-      targetMembership.setMatchingIdAttributeNameToValues(provisioningUpdatableAttributeAndValues);
+      targetMembership.setMatchingIdAttributeNameToValues(Collections.singletonList(provisioningUpdatableAttributeAndValue));
 
     }
 
