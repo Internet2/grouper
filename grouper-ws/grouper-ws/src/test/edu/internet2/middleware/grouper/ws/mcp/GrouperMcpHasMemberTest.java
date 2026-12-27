@@ -407,9 +407,9 @@ public class GrouperMcpHasMemberTest extends GrouperTest {
   }
 
   /**
-   * test that a subject with neither subjectId nor subjectIdentifier returns an error
+   * test that a subject without a subjectIdOrIdentifier returns an error
    */
-  public void testHasMemberSubjectMissingIdAndIdentifier() {
+  public void testHasMemberSubjectMissingIdOrIdentifier() {
 
     GrouperSession session = GrouperSession.start(SubjectTestHelper.SUBJ0);
     try {
@@ -425,16 +425,16 @@ public class GrouperMcpHasMemberTest extends GrouperTest {
 
       assertTrue("Expected error", result.get("isError").asBoolean());
       String text = result.get("content").get(0).get("text").asText();
-      assertTrue(text.contains("must have subjectIdOrIdentifier"));
+      assertTrue(text.contains("must have a subjectIdOrIdentifier"));
     } finally {
       GrouperSession.stopQuietly(session);
     }
   }
 
   /**
-   * test that a subject with both subjectId and subjectIdentifier returns an error
+   * test that a subject with an invalid subjectIdType returns an error
    */
-  public void testHasMemberSubjectBothIdAndIdentifier() {
+  public void testHasMemberSubjectInvalidSubjectIdType() {
 
     GrouperSession session = GrouperSession.start(SubjectTestHelper.SUBJ0);
     try {
@@ -445,12 +445,14 @@ public class GrouperMcpHasMemberTest extends GrouperTest {
       ArrayNode subjects = arguments.putArray("subjects");
       ObjectNode subjectNode = subjects.addObject();
       subjectNode.put("subjectIdOrIdentifier", SubjectTestHelper.SUBJ0.getId());
+      subjectNode.put("subjectIdType", "notAType");
 
       ObjectNode result = GrouperMcpHasMember.execute(arguments, authUser);
 
       assertTrue("Expected error", result.get("isError").asBoolean());
       String text = result.get("content").get(0).get("text").asText();
-      assertTrue(text.contains("not both"));
+      assertTrue(text, text.contains("subjectIdType"));
+      assertTrue(text, text.contains("subject at index 0"));
     } finally {
       GrouperSession.stopQuietly(session);
     }
