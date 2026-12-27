@@ -16,15 +16,18 @@
 
 package edu.internet2.middleware.grouper.app.loader;
 
+import java.lang.reflect.Field;
 import java.sql.Timestamp;
+import java.util.Properties;
 
 import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
-import org.quartz.JobKey;
 import org.quartz.Scheduler;
+import org.quartz.SchedulerFactory;
 import org.quartz.SimpleScheduleBuilder;
 import org.quartz.Trigger;
 import org.quartz.TriggerBuilder;
+import org.quartz.impl.StdSchedulerFactory;
 
 import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
 import edu.internet2.middleware.grouper.cache.GrouperCacheDatabase;
@@ -222,9 +225,24 @@ public class GrouperDaemonStopJobTest extends GrouperTest {
 
     GrouperDaemonUtils.registerStopJobListener();
 
-    Scheduler scheduler = GrouperLoader.schedulerFactory().getScheduler();
-    JobKey jobKey = new JobKey(JOB_NAME);
+    Field schedulerFactoryField = GrouperLoader.class.getDeclaredField("schedulerFactory");
+    schedulerFactoryField.setAccessible(true);
+    Object originalSchedulerFactory = schedulerFactoryField.get(null);
+
+    Scheduler scheduler = null;
     try {
+      // private in-memory scheduler, so this does not run the jobs which are in the shared Quartz tables,
+      // and does not wait for them in the shutdown
+      Properties quartzProperties = new Properties();
+      quartzProperties.setProperty("org.quartz.scheduler.instanceName", "junitStopJobScheduler");
+      quartzProperties.setProperty("org.quartz.scheduler.instanceId", "junitStopJob");
+      quartzProperties.setProperty("org.quartz.threadPool.class", "org.quartz.simpl.SimpleThreadPool");
+      quartzProperties.setProperty("org.quartz.threadPool.threadCount", "1");
+      quartzProperties.setProperty("org.quartz.jobStore.class", "org.quartz.simpl.RAMJobStore");
+      SchedulerFactory testSchedulerFactory = new StdSchedulerFactory(quartzProperties);
+      scheduler = testSchedulerFactory.getScheduler();
+      schedulerFactoryField.set(null, testSchedulerFactory);
+
       JobDetail jobDetail = JobBuilder.newJob(GrouperDaemonJob.class)
           .withIdentity(JOB_NAME)
           .build();
@@ -265,13 +283,21 @@ public class GrouperDaemonStopJobTest extends GrouperTest {
       // stopping does not disable the job
       assertNotSame("stopping should not pause the trigger", Trigger.TriggerState.PAUSED, scheduler.getTriggerState(trigger.getKey()));
 
+      // the final status is stored after the run method of the job returns
+      waitUntil = System.currentTimeMillis() + 30000;
+      while (GrouperDaemonUtils.isRunInProgress(JOB_NAME, loaderLogId) && System.currentTimeMillis() < waitUntil) {
+        Thread.sleep(100);
+      }
+
       String status = new GcDbAccess().sql("select status from grouper_loader_log where id = ?")
           .addBindVar(loaderLogId).select(String.class);
       assertEquals(GrouperLoaderStatus.ERROR.name(), status);
       assertFalse(GrouperDaemonUtils.isRunInProgress(JOB_NAME, loaderLogId));
     } finally {
-      scheduler.deleteJob(jobKey);
-      scheduler.shutdown(true);
+      if (scheduler != null) {
+        scheduler.shutdown(true);
+      }
+      schedulerFactoryField.set(null, originalSchedulerFactory);
       GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().remove("otherJob." + OTHER_JOB_CONFIG_ID + ".class");
     }
   }
