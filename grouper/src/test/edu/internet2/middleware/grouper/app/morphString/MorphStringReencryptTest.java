@@ -15,14 +15,23 @@
  */
 package edu.internet2.middleware.grouper.app.morphString;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
 import edu.internet2.middleware.grouper.authentication.GrouperPassword;
 import edu.internet2.middleware.grouper.authentication.GrouperPasswordSave;
+import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.FileValueUse;
+import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperConfigHibernate;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.util.rijndael.MorphTestKeys;
+import edu.internet2.middleware.grouperClient.config.ConfigPropertiesCascadeBase;
+import edu.internet2.middleware.grouperClient.config.ConfigPropertiesCascadeBase.ConfigFile;
 import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 import edu.internet2.middleware.morphString.Morph;
 import edu.internet2.middleware.morphString.MorphKeys;
@@ -84,9 +93,10 @@ public class MorphStringReencryptTest extends GrouperTest {
   }
 
   /**
-   * take out the test config rows
+   * take out the test config rows and the key check rows
    */
   private static void deleteRows() {
+    MorphTestKeys.deleteKeyCheckRows();
     new GcDbAccess().sql("delete from grouper_config where config_key like ?").addBindVar(KEY_PREFIX + "%").executeSql();
   }
 
@@ -204,6 +214,78 @@ public class MorphStringReencryptTest extends GrouperTest {
   }
 
   /**
+   * a server whose key 2 is a different secret than the other servers' writes nothing, until it has the right one
+   */
+  public void testDifferentKey2WritesNothing() {
+    String original = Morph.encrypt("secretOne");
+    insertEncryptedRow("one", original);
+    String secret = MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    // another server wrote the key check rows
+    MorphStringKeyCheckRows.ensureAndVerify();
+
+    String wrongSecret = MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    for (boolean dryRun : new boolean[] {true, false}) {
+      MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt().assignDryRun(dryRun);
+      String report = morphStringReencrypt.reencrypt();
+      assertEquals(original, storedValue("one"));
+      assertTrue(morphStringReencrypt.hasProblems());
+      assertEquals(1, morphStringReencrypt.count("keyCheckFailed"));
+      assertTrue(report, report.contains("encrypt.key.2 "));
+      assertFalse(report, report.contains(secret));
+      assertFalse(report, report.contains(wrongSecret));
+    }
+
+    MorphTestKeys.assignKey(2, secret, MorphTestKeys.daysAgo(1));
+    MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt();
+    morphStringReencrypt.reencrypt();
+    assertEquals(0, morphStringReencrypt.count("keyCheckFailed"));
+    assertTrue(storedValue("one"), storedValue("one").startsWith("m2:2:"));
+  }
+
+  /**
+   * a different key 1 also writes nothing: it could decrypt original format values to the wrong text
+   */
+  public void testDifferentKey1WritesNothing() {
+    String original = Morph.encrypt("secretOne");
+    insertEncryptedRow("one", original);
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    MorphStringKeyCheckRows.ensureAndVerify();
+
+    MorphTestKeys.assignKey1("aDifferentKey1Secret");
+    MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt();
+    morphStringReencrypt.reencrypt();
+    assertEquals(original, storedValue("one"));
+    assertEquals(1, morphStringReencrypt.count("keyCheckFailed"));
+  }
+
+  /**
+   * the key check row is written before the first value, but not in a dry run
+   */
+  public void testKeyCheckRowWrittenFirst() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    new MorphStringReencrypt().assignDryRun(true).reencrypt();
+    assertFalse(MorphStringKeyCheckRows.readRows().containsKey(2));
+    new MorphStringReencrypt().reencrypt();
+    assertTrue(MorphStringKeyCheckRows.readRows().containsKey(2));
+  }
+
+  /**
+   * a value of a key which is retired but still configured is left and reported
+   */
+  public void testRetiredKeyLeft() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(100));
+    String fromKey2 = Morph.encrypt("secretOne");
+    insertEncryptedRow("one", fromKey2);
+    MorphTestKeys.assignNewKey(3, MorphTestKeys.daysAgo(MorphKeys.RETIRE_AFTER_DAYS + 1));
+
+    MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt();
+    String report = morphStringReencrypt.reencrypt();
+    assertEquals(fromKey2, storedValue("one"));
+    assertTrue(morphStringReencrypt.hasProblems());
+    assertTrue(report, report.contains(KEY_PREFIX + "one"));
+  }
+
+  /**
    * a value which decrypts to control characters is left as suspicious
    */
   public void testSuspiciousLeft() {
@@ -235,6 +317,130 @@ public class MorphStringReencryptTest extends GrouperTest {
         .findByUsernameApplication("GrouperSystem", GrouperPassword.Application.WS.name());
     assertTrue(after.getThePassword(), after.getThePassword().startsWith("m2:2:"));
     assertEquals(hash, Morph.decrypt(after.getThePassword()));
+  }
+
+  /**
+   * @param originalConfig e.g. classpath:grouper.properties
+   * @param namesAndValues
+   * @return a layer of a config hierarchy
+   */
+  private static ConfigFile layer(String originalConfig, String... namesAndValues) {
+    ConfigFile configFile = new ConfigFile(originalConfig);
+    Properties properties = new Properties();
+    for (int i = 0; i < namesAndValues.length; i += 2) {
+      properties.setProperty(namesAndValues[i], namesAndValues[i + 1]);
+    }
+    configFile.setProperties(properties);
+    return configFile;
+  }
+
+  /**
+   * the last layer which has a setting wins
+   */
+  public void testFindFileValueUse() {
+    ConfigFile low = layer("classpath:grouper.properties", "a.pass", "low", "b.pass", "low", "c.pass", "low", "d.pass", "low",
+        "e.pass", "low", "e.pass.elConfig", "${1}");
+    ConfigFile high = layer("file:/opt/grouper/override.properties", "b.pass", "high", "c.pass", "", "d.pass.elConfig", "${1}");
+    ConfigFile database = layer("database:grouper", "f.pass", "database");
+    List<ConfigFile> configFiles = new ArrayList<ConfigFile>();
+    configFiles.add(low);
+    configFiles.add(high);
+    configFiles.add(database);
+
+    assertEquals(FileValueUse.USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "a.pass", false));
+    assertEquals("overridden", FileValueUse.NOT_USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "b.pass", false));
+    assertEquals(FileValueUse.USED, MorphStringValueScanner.findFileValueUse(configFiles, 1, "b.pass", false));
+    assertEquals("overridden by blank", FileValueUse.NOT_USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "c.pass", false));
+    assertEquals("overridden by elConfig", FileValueUse.NOT_USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "d.pass", false));
+    assertEquals("elConfig in the same file", FileValueUse.NOT_USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "e.pass", false));
+    assertEquals("in a loaded database layer", FileValueUse.NOT_USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "f.pass", false));
+    assertEquals("in the database, not loaded yet", FileValueUse.NOT_USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "a.pass", true));
+
+    // a file after the database
+    configFiles.remove(database);
+    configFiles.add(1, database);
+    assertEquals(FileValueUse.USED_AFTER_DATABASE, MorphStringValueScanner.findFileValueUse(configFiles, 2, "b.pass", true));
+    assertEquals(FileValueUse.USED, MorphStringValueScanner.findFileValueUse(configFiles, 0, "a.pass", false));
+  }
+
+  /**
+   * settings whose value comes from an .elConfig, unless a later layer has a plain one
+   */
+  public void testFindExpressionSettings() {
+    List<ConfigFile> configFiles = new ArrayList<ConfigFile>();
+    configFiles.add(layer("classpath:grouper.base.properties", "base.pass.elConfig", "${1}"));
+    configFiles.add(layer("classpath:grouper.properties", "a.pass.elConfig", "${1}", "b.pass.elConfig", "${1}", "c.pass", "x"));
+    configFiles.add(layer("database:grouper", "b.pass", "x", "c.pass.elConfig", "${1}"));
+
+    Map<String, String> settings = MorphStringValueScanner.findExpressionSettings(configFiles);
+    assertEquals(settings.toString(), 2, settings.size());
+    assertEquals("classpath:grouper.properties", settings.get("a.pass"));
+    assertEquals("database", settings.get("c.pass"));
+  }
+
+  /**
+   * a value from an expression (e.g. an environment variable) on an old key is reported, and not saved to database config
+   */
+  public void testExpressionValueReported() {
+    String encrypted = Morph.encrypt("fromExpression");
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(MorphKeys.RETIRE_AFTER_DAYS - 10));
+    // anything else in the test database first, since converting it clears the config cache
+    new MorphStringReencrypt().reencrypt();
+    String configKey = KEY_PREFIX + "expression.pass";
+    try {
+      List<ConfigFile> configFiles = GrouperConfig.retrieveConfig().internalRetrieveConfigFiles();
+      configFiles.add(configFiles.size() - 1, layer("file:/junit/expression.properties", configKey + ".elConfig", "${'x'}"));
+      // the value the expression gives
+      GrouperConfig.retrieveConfig().propertiesOverrideMap().put(configKey + ".elConfig", "${'" + encrypted + "'}");
+
+      MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt();
+      String report = morphStringReencrypt.reencrypt();
+      assertTrue(report, report.contains("fileValuesToReplaceByHand"));
+      assertTrue(report, report.contains(configKey));
+      assertFalse(report, report.contains(encrypted));
+      assertNull(report, storedValue("expression.pass"));
+    } finally {
+      GrouperConfig.retrieveConfig().propertiesOverrideMap().remove(configKey + ".elConfig");
+      ConfigPropertiesCascadeBase.clearCache();
+    }
+  }
+
+  /**
+   * shortly before key 1 retires, the file value Grouper uses is saved to database config, never one which another
+   * file overrides
+   */
+  public void testOnlyUsedFileValueMoved() {
+    String lowEncrypted = Morph.encrypt("lowValue");
+    String highEncrypted = Morph.encrypt("highValue");
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(MorphKeys.RETIRE_AFTER_DAYS - 10));
+    // anything else in the test database first, since converting it clears the config cache
+    new MorphStringReencrypt().reencrypt();
+    try {
+      // layers in memory: both files have "both", only the higher one is used.  "overridden" is plain in the higher one
+      List<ConfigFile> configFiles = GrouperConfig.retrieveConfig().internalRetrieveConfigFiles();
+      int databaseIndex = -1;
+      for (int i = 0; i < configFiles.size(); i++) {
+        if (configFiles.get(i).getOriginalConfig().startsWith("database:")) {
+          databaseIndex = i;
+        }
+      }
+      assertTrue(databaseIndex >= 0);
+      configFiles.add(databaseIndex, layer("file:/junit/high.properties", KEY_PREFIX + "both.pass", highEncrypted,
+          KEY_PREFIX + "overridden.pass", "plainValue"));
+      configFiles.add(databaseIndex, layer("file:/junit/low.properties", KEY_PREFIX + "both.pass", lowEncrypted,
+          KEY_PREFIX + "overridden.pass", lowEncrypted, KEY_PREFIX + "single.pass", lowEncrypted));
+
+      MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt();
+      String report = morphStringReencrypt.reencrypt();
+      assertEquals(report, "highValue", Morph.decrypt(storedValue("both.pass")));
+      assertEquals(report, "lowValue", Morph.decrypt(storedValue("single.pass")));
+      assertNull(report, storedValue("overridden.pass"));
+      assertTrue(report, morphStringReencrypt.count("fileValuesNotUsed") >= 2);
+      assertTrue(report, morphStringReencrypt.count("fileValuesMoved") >= 2);
+      assertFalse(report, report.contains("highValue"));
+    } finally {
+      ConfigPropertiesCascadeBase.clearCache();
+    }
   }
 
   /**

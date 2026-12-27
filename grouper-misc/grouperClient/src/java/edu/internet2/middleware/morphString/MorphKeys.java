@@ -644,8 +644,9 @@ public class MorphKeys {
         message.append(errors.get(i));
       }
       if (generatedKeyFailed) {
-        message.append(".  A key must be exactly the output of: openssl rand -base64 32.  For example this freshly "
-            + "generated key, used nowhere else yet: " + generateKey());
+        // never put a generated key in here, this message goes to the logs
+        message.append(".  A key must be exactly the output of: openssl rand -base64 32 (or in GSH on a server which "
+            + "starts: MorphStringGsh.generateKey())");
       }
       throw new RuntimeException(message.toString());
     }

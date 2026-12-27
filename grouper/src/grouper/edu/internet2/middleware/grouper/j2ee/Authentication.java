@@ -18,6 +18,7 @@ import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.logging.Log;
 
+import edu.internet2.middleware.grouper.app.morphString.MorphStringPasswordOverride;
 import edu.internet2.middleware.grouper.authentication.GrouperPassword;
 import edu.internet2.middleware.grouper.authentication.GrouperPassword.EncryptionType;
 import edu.internet2.middleware.grouper.authentication.GrouperPasswordCredentialPolicy;
@@ -361,18 +362,14 @@ public class Authentication {
             } else {
               String configKey = "grouperPasswordConfigOverride_" + application.name() + "_" + user+ "_pass";
               String configPassword = GrouperHibernateConfig.retrieveConfig().propertyValueString(configKey);
-              configPassword = Morph.decryptIfFile(configPassword, "grouper.hibernate.properties " + configKey);
+              // decrypts it if encrypted.  Null if there is none, or it is refused since it has no m2: or plain: prefix
+              // and morphString key 1 is not in use
+              configPassword = MorphStringPasswordOverride.retrievePassword(configKey, configPassword);
 
               if (StringUtils.isBlank(configPassword)) {
                 return false;
               }
               
-              // if its encrypted, decrypt it
-              try {
-                configPassword = Morph.decrypt(configPassword);
-              } catch (Exception e) {
-                // ignore
-              }
               correctPassword = StringUtils.equals(password, configPassword);
             }
             if (correctPassword && authenticationCache != null) {

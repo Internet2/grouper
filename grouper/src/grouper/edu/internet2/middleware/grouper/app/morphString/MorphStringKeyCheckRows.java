@@ -219,6 +219,41 @@ public class MorphStringKeyCheckRows {
   }
 
   /**
+   * @param row
+   * @param keyNumber a key configured here
+   * @return the check text of the row, or null if this server's secret is not the one it was written with
+   */
+  private static String decryptRow(GrouperConfigHibernate row, int keyNumber) {
+    String decrypted = null;
+    try {
+      decrypted = Morph.decryptWithKey(row.retrieveValue(), keyNumber);
+    } catch (RuntimeException re) {
+      // a different secret
+    }
+    return decrypted != null && decrypted.startsWith(CHECK_TEXT) ? decrypted : null;
+  }
+
+  /**
+   * keys whose secret on this server is not the one the key check row was written with, read only.  Nothing shared
+   * may be re-encrypted on such a server
+   * @param morphKeys
+   * @param rows from {@link #readRows()}
+   * @param now
+   * @return the key numbers, empty if none.  Retired keys and keys without a row are left out
+   */
+  public static List<Integer> findKeysWithDifferentSecret(MorphKeys morphKeys, Map<Integer, GrouperConfigHibernate> rows,
+      Instant now) {
+    List<Integer> keyNumbers = new ArrayList<Integer>();
+    for (MorphKey morphKey : morphKeys.keys()) {
+      GrouperConfigHibernate row = rows.get(morphKey.getNumber());
+      if (row != null && !morphKey.isRetired(now) && decryptRow(row, morphKey.getNumber()) == null) {
+        keyNumbers.add(morphKey.getNumber());
+      }
+    }
+    return keyNumbers;
+  }
+
+  /**
    * verify the rows against this server's keys, read only
    * @param morphKeys
    * @param rows from {@link #readRows()}
@@ -248,13 +283,8 @@ public class MorphStringKeyCheckRows {
         continue;
       }
 
-      String decrypted = null;
-      try {
-        decrypted = Morph.decryptWithKey(entry.getValue().retrieveValue(), keyNumber);
-      } catch (RuntimeException re) {
-        // a different secret
-      }
-      if (decrypted == null || !decrypted.startsWith(CHECK_TEXT)) {
+      String decrypted = decryptRow(entry.getValue(), keyNumber);
+      if (decrypted == null) {
         findings.add(new MorphStringFinding(ConfigurationCheckSeverity.ERROR, setting,
             "morphString key " + keyNumber + " (" + morphKey.getSource() + ") on this server is a different secret than "
                 + "the one database config " + configKey + " was written with.  Values encrypted on other servers fail "

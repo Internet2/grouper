@@ -29,13 +29,16 @@ import javax.crypto.spec.SecretKeySpec;
 import org.apache.commons.lang3.StringUtils;
 
 import com.amazonaws.auth.AWSCredentialsProvider;
+import com.amazonaws.regions.RegionUtils;
 import com.amazonaws.services.s3.AmazonS3;
 import com.amazonaws.services.s3.AmazonS3EncryptionClientV2Builder;
+import com.amazonaws.services.s3.AmazonS3URI;
 import com.amazonaws.services.s3.model.CryptoConfigurationV2;
 import com.amazonaws.services.s3.model.CryptoMode;
 import com.amazonaws.services.s3.model.EncryptionMaterials;
 import com.amazonaws.services.s3.model.StaticEncryptionMaterialsProvider;
 
+import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.morphString.Morph;
 
 /**
@@ -43,12 +46,15 @@ import edu.internet2.middleware.morphString.Morph;
  *
  * <ul>
  *   <li>Grouper database (grouper_file): plain text, with {@link #DATABASE_PLAIN_PREFIX} in front so it is
- *   told apart from a row in the original format (base64, which never has a colon).  The morphString re-encrypt
- *   daemon converts rows in the original format.</li>
+ *   told apart from a row in the original format (base64, which never has a colon).  If grouper.properties
+ *   {@link #DATABASE_ENCRYPT_CONFIG} is true (default false): {@link #DATABASE_ENCRYPTED_PREFIX} and then, in base64, the
+ *   same bytes as a file on the file system.  A row says which it is, so both are read whatever the setting.  The
+ *   morphString re-encrypt daemon converts rows in the original format to whichever is configured, and leaves the others
+ *   as they are.</li>
  *   <li>File system: AES-256-GCM (or AES-128-GCM with an instance key from before v7.11.0) with a random 12 byte
  *   nonce per file and a 128 bit tag.  The file is {@link #HEADER} + nonce + ciphertext and tag, and the header
  *   is the additional authenticated data.  A file without the header is in the original format and still
- *   opens.</li>
+ *   opens, with an instance key from before v7.11.0.</li>
  *   <li>S3: the AWS SDK S3 encryption client V2 in authenticated encryption mode, which also reads objects the
  *   earlier client wrote.</li>
  * </ul>
@@ -61,6 +67,12 @@ public class GrouperFileEncryption {
   /** in front of a plain text report or workflow file in grouper_file */
   public static final String DATABASE_PLAIN_PREFIX = "plain:";
 
+  /** in front of an encrypted report or workflow file in grouper_file */
+  public static final String DATABASE_ENCRYPTED_PREFIX = "grouperFile2:";
+
+  /** grouper.properties setting: true to encrypt report and workflow files saved in grouper_file */
+  public static final String DATABASE_ENCRYPT_CONFIG = "grouperFile.database.encrypt";
+
   /** first bytes of an encrypted file: "grouperFile2:" */
   private static final byte[] HEADER = "grouperFile2:".getBytes(StandardCharsets.US_ASCII);
 
@@ -69,6 +81,9 @@ public class GrouperFileEncryption {
 
   /** GCM tag bits */
   private static final int TAG_BITS = 128;
+
+  /** bytes of an instance key since v7.11.0, one from before is 16 */
+  private static final int NEW_KEY_BYTES = 32;
 
   /** for nonces */
   private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -99,7 +114,7 @@ public class GrouperFileEncryption {
     if (instanceKey.length() == 44) {
       try {
         byte[] keyBytes = Base64.getDecoder().decode(instanceKey);
-        if (keyBytes.length == 32) {
+        if (keyBytes.length == NEW_KEY_BYTES) {
           return new SecretKeySpec(keyBytes, "AES");
         }
       } catch (IllegalArgumentException iae) {
@@ -135,7 +150,8 @@ public class GrouperFileEncryption {
 
   /**
    * decrypt file contents from the file system, or from a grouper_file row in the original format (base64
-   * decoded first)
+   * decoded first).  A file with the header is only ever opened with GCM.  The original format is only read with an
+   * instance key from before v7.11.0, since files written with a new key always have the header
    * @param encryptedBytes
    * @param instanceKey the decrypted instance key
    * @return the clear bytes
@@ -143,29 +159,30 @@ public class GrouperFileEncryption {
   public static byte[] decrypt(byte[] encryptedBytes, String instanceKey) {
     SecretKey secretKey = secretKey(instanceKey);
     if (hasHeader(encryptedBytes)) {
+      if (encryptedBytes.length < HEADER.length + NONCE_BYTES + TAG_BITS / 8) {
+        throw new RuntimeException("Cannot decrypt file (it is cut off)");
+      }
       try {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(TAG_BITS, encryptedBytes, HEADER.length, NONCE_BYTES));
         cipher.updateAAD(HEADER);
         return cipher.doFinal(encryptedBytes, HEADER.length + NONCE_BYTES, encryptedBytes.length - HEADER.length - NONCE_BYTES);
       } catch (GeneralSecurityException gse) {
-        // an original format file which starts with the same bytes by chance: try that, else this error
-        try {
-          return decryptOriginal(encryptedBytes, secretKey);
-        } catch (RuntimeException re) {
-          throw new RuntimeException("Cannot decrypt file (wrong key or the file was changed)", gse);
-        }
+        throw new RuntimeException("Cannot decrypt file (wrong key or the file was changed)", gse);
       }
+    }
+    if (secretKey.getEncoded().length == NEW_KEY_BYTES) {
+      throw new RuntimeException("Cannot decrypt file (the file was changed: it does not start with the header)");
     }
     return decryptOriginal(encryptedBytes, secretKey);
   }
 
   /**
    * @param encryptedBytes
-   * @return true if the bytes start with the header and are long enough for a nonce and tag
+   * @return true if the bytes start with the header
    */
   private static boolean hasHeader(byte[] encryptedBytes) {
-    if (encryptedBytes == null || encryptedBytes.length < HEADER.length + NONCE_BYTES + TAG_BITS / 8) {
+    if (encryptedBytes == null || encryptedBytes.length < HEADER.length) {
       return false;
     }
     return Arrays.equals(Arrays.copyOfRange(encryptedBytes, 0, HEADER.length), HEADER);
@@ -189,26 +206,46 @@ public class GrouperFileEncryption {
   }
 
   /**
-   * @param contents file contents
-   * @return the value to save in grouper_file
+   * @return true if report and workflow files saved in grouper_file are encrypted, default false
    */
-  public static String databaseValue(String contents) {
-    return DATABASE_PLAIN_PREFIX + StringUtils.defaultString(contents);
+  public static boolean isDatabaseEncrypt() {
+    return GrouperConfig.retrieveConfig().propertyValueBoolean(DATABASE_ENCRYPT_CONFIG, false);
+  }
+
+  /**
+   * @param contents file contents
+   * @param instanceKey the decrypted instance key, only needed if {@link #isDatabaseEncrypt()}
+   * @return the value to save in grouper_file: plain text, or encrypted if configured
+   */
+  public static String databaseValue(String contents, String instanceKey) {
+    if (!isDatabaseEncrypt()) {
+      return DATABASE_PLAIN_PREFIX + StringUtils.defaultString(contents);
+    }
+    return DATABASE_ENCRYPTED_PREFIX + Base64.getEncoder().encodeToString(
+        encrypt(StringUtils.defaultString(contents).getBytes(StandardCharsets.UTF_8), instanceKey));
   }
 
   /**
    * @param value from grouper_file
-   * @return true if plain text (else the original format)
+   * @return true if plain text
    */
   public static boolean isDatabaseValuePlain(String value) {
     return value != null && value.startsWith(DATABASE_PLAIN_PREFIX);
   }
 
   /**
-   * file contents from a grouper_file value, plain or in the original format
    * @param value from grouper_file
-   * @param encryptedInstanceKey the instance key as saved (encrypted with morphString), only needed for the
-   * original format
+   * @return true if in the original format, i.e. neither plain text nor encrypted by v7.11.0+
+   */
+  public static boolean isDatabaseValueOriginal(String value) {
+    return value != null && !isDatabaseValuePlain(value) && !value.startsWith(DATABASE_ENCRYPTED_PREFIX);
+  }
+
+  /**
+   * file contents from a grouper_file value: plain, encrypted, or in the original format
+   * @param value from grouper_file
+   * @param encryptedInstanceKey the instance key as saved (encrypted with morphString), not needed for
+   * plain text
    * @return the file contents
    */
   public static String databaseValueToContents(String value, String encryptedInstanceKey) {
@@ -222,8 +259,38 @@ public class GrouperFileEncryption {
       throw new RuntimeException("File is encrypted but the instance has no key");
     }
     String instanceKey = Morph.decrypt(encryptedInstanceKey);
+    if (value.startsWith(DATABASE_ENCRYPTED_PREFIX)) {
+      byte[] encryptedBytes = Base64.getDecoder().decode(value.substring(DATABASE_ENCRYPTED_PREFIX.length()));
+      if (!hasHeader(encryptedBytes)) {
+        // never the original format
+        throw new RuntimeException("Cannot decrypt file (the file was changed: it does not start with the header)");
+      }
+      return new String(decrypt(encryptedBytes, instanceKey), StandardCharsets.UTF_8);
+    }
     // the original format was written with the platform charset, so read it the same way
     return new String(decrypt(Base64.getMimeDecoder().decode(value), instanceKey));
+  }
+
+  /**
+   * @param amazonS3Uri of a saved file
+   * @return the region of the bucket.  The AWS SDK leaves the region out of the URL only for us-east-1
+   */
+  public static String s3Region(AmazonS3URI amazonS3Uri) {
+    return StringUtils.defaultIfBlank(amazonS3Uri.getRegion(), "us-east-1");
+  }
+
+  /**
+   * The V2 client always creates a KMS client, though KMS is not used here.  Without its region that client looks for one
+   * in the environment, and if there is none the S3 client is not created
+   * @param region of the bucket, may be blank
+   * @return the settings of the S3 encryption client
+   */
+  static CryptoConfigurationV2 cryptoConfiguration(String region) {
+    CryptoConfigurationV2 cryptoConfiguration = new CryptoConfigurationV2().withCryptoMode(CryptoMode.AuthenticatedEncryption);
+    if (!StringUtils.isBlank(region)) {
+      cryptoConfiguration.withAwsKmsRegion(RegionUtils.getRegion(region));
+    }
+    return cryptoConfiguration;
   }
 
   /**
@@ -231,7 +298,7 @@ public class GrouperFileEncryption {
    * before v7.11.0 too
    * @param instanceKey the decrypted instance key
    * @param credentialsProvider
-   * @param region
+   * @param region of the bucket.  If blank, the AWS SDK looks for one, e.g. in the AWS_REGION environment variable
    * @return the client
    */
   public static AmazonS3 s3EncryptionClient(String instanceKey, AWSCredentialsProvider credentialsProvider, String region) {
@@ -239,7 +306,7 @@ public class GrouperFileEncryption {
     return AmazonS3EncryptionClientV2Builder.standard()
         .withRegion(region)
         .withCredentials(credentialsProvider)
-        .withCryptoConfiguration(new CryptoConfigurationV2().withCryptoMode(CryptoMode.AuthenticatedEncryption))
+        .withCryptoConfiguration(cryptoConfiguration(region))
         .withEncryptionMaterialsProvider(new StaticEncryptionMaterialsProvider(encryptionMaterials))
         .build();
   }

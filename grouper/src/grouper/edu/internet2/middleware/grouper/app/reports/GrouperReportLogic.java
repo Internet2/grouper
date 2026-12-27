@@ -125,10 +125,11 @@ public class GrouperReportLogic {
       
       String reportDestination = GrouperConfig.retrieveConfig().propertyValueString("reporting.storage.option", "database");
 
-      // GRP-7676: files on the file system or S3 are encrypted with a new random key for this instance, files in the
-      // Grouper database are plain text (like the rest of the data there) and the instance has no key
+      // GRP-7676: files on the file system or S3 are encrypted with a new random key for this instance.  Files in the
+      // Grouper database are plain text (like the rest of the data there) and the instance has no key, unless
+      // grouperFile.database.encrypt is true
       String randomEncryptionKey = null;
-      if (!reportDestination.equals("database")) {
+      if (!reportDestination.equals("database") || GrouperFileEncryption.isDatabaseEncrypt()) {
         randomEncryptionKey = GrouperFileEncryption.generateInstanceKey();
         reportInstance.setReportInstanceEncryptionKey(Morph.encrypt(randomEncryptionKey));
       }
@@ -144,7 +145,7 @@ public class GrouperReportLogic {
         String filePath = saveFileToFileSystem(reportInstance.getReportFileUnencrypted(), randomEncryptionKey, reportOutputDirectory);
         reportInstance.setReportInstanceFilePointer(filePath);
       } else if (reportDestination.equals("database")) {
-        // database: plain text
+        // database: plain text, or encrypted if configured
         // the report file was written with the platform charset (FileWriter)
         String contents = null;
         try {
@@ -155,7 +156,7 @@ public class GrouperReportLogic {
         String id = GrouperUuid.getUuid();
         GrouperFile grouperFile = new GrouperFile();
         grouperFile.setId(id);
-        grouperFile.setValueToSave(GrouperFileEncryption.databaseValue(contents));
+        grouperFile.setValueToSave(GrouperFileEncryption.databaseValue(contents, randomEncryptionKey));
         grouperFile.setFileName(reportInstance.getReportFileUnencrypted().getName());
         grouperFile.setFilePath(GROUPER_REPORT_FILE_PATH_PREFIX + "/" + reportInstance.getReportFileUnencrypted().getName());
         grouperFile.setSystemName(GROUPER_REPORT_SYSTEM_NAME);
@@ -458,7 +459,7 @@ public class GrouperReportLogic {
       AWSCredentialsProvider credentialsProvider = new AWSStaticCredentialsProvider(credentials);
       
       AmazonS3URI s3Uri = new AmazonS3URI(reportInstance.getReportInstanceFilePointer());
-      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, s3Uri.getRegion());
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, GrouperFileEncryption.s3Region(s3Uri));
       
       // Download and decrypt the object.
       S3Object downloadedObject = s3Client.getObject(s3Uri.getBucket(), s3Uri.getKey());     
@@ -502,7 +503,7 @@ public class GrouperReportLogic {
         throw new RuntimeException("Could not find entry in grouper_file table for id "+reportInstance.getReportInstanceFilePointer());
       }
       
-      // plain text, or the original format until the morphString re-encrypt daemon converts it
+      // plain text or encrypted, or the original format until the morphString re-encrypt daemon converts it
       return GrouperFileEncryption.databaseValueToContents(grouperFile.retrieveValue(), reportInstance.getReportInstanceEncryptionKey());
       
     } catch (Exception e) {
@@ -600,7 +601,7 @@ public class GrouperReportLogic {
       AWSCredentialsProvider credentialsProvider = new AWSStaticCredentialsProvider(credentials);
       
       AmazonS3URI s3Uri = new AmazonS3URI(reportInstance.getReportInstanceFilePointer());
-      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, s3Uri.getRegion());
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, GrouperFileEncryption.s3Region(s3Uri));
       
       s3Client.deleteObject(s3Uri.getBucket(), s3Uri.getKey());
       

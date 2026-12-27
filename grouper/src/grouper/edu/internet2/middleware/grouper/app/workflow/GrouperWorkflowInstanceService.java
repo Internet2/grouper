@@ -373,7 +373,8 @@ public class GrouperWorkflowInstanceService {
     
     Date now = new Date();
     // GRP-7676: used for files on the file system or S3 (an instance can have files in more than one place if the
-    // storage option changes), files in the Grouper database are plain text
+    // storage option changes), files in the Grouper database are plain text unless
+    // grouperFile.database.encrypt is true
     String randomEncryptionKey = GrouperFileEncryption.generateInstanceKey();
     
     GrouperWorkflowInstance instance = new GrouperWorkflowInstance();
@@ -452,11 +453,11 @@ public class GrouperWorkflowInstanceService {
       saveFileToFileSystem(workflowFileOutputDirectory, randomEncryptionKey, 
           instance, fileContents, fileInfo, workflowConfig);
     } else if (workflowFileDestinationType.equals("database")) {
-      // database: plain text
+      // database: plain text, or encrypted if configured
       String id = GrouperUuid.getUuid();
       GrouperFile grouperFile = new GrouperFile();
       grouperFile.setId(id);
-      grouperFile.setValueToSave(GrouperFileEncryption.databaseValue(fileContents));
+      grouperFile.setValueToSave(GrouperFileEncryption.databaseValue(fileContents, randomEncryptionKey));
       
       // 113: name holds the instance uuid so two instances saved in the same second do not collide
       String fileName = GrouperWorkflowFileNames.fileName(workflowConfig, instance);
@@ -859,7 +860,7 @@ public class GrouperWorkflowInstanceService {
       .getFileNamesAndPointers().get(lastIndex);
       
       AmazonS3URI s3Uri = new AmazonS3URI(fileInfo.getFilePointer());
-      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, s3Uri.getRegion());
+      AmazonS3 s3Client = GrouperFileEncryption.s3EncryptionClient(encryptionKey, credentialsProvider, GrouperFileEncryption.s3Region(s3Uri));
       
       // Download and decrypt the object.
       S3Object downloadedObject = s3Client.getObject(s3Uri.getBucket(), s3Uri.getKey());     

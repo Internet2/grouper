@@ -99,7 +99,7 @@ public class GrouperReportClearJobTest extends GrouperTest {
   private static String storeReportFile(String fileName) {
     GrouperFile grouperFile = new GrouperFile();
     grouperFile.setId(GrouperUuid.getUuid());
-    grouperFile.setValueToSave(GrouperFileEncryption.databaseValue("a,b\n1,2\n"));
+    grouperFile.setValueToSave(GrouperFileEncryption.databaseValue("a,b\n1,2\n", null));
     grouperFile.setFileName(fileName);
     grouperFile.setFilePath("/grouperReports/" + fileName);
     grouperFile.setSystemName(GrouperReportLogic.GROUPER_REPORT_SYSTEM_NAME);

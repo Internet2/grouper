@@ -14,6 +14,7 @@ import edu.internet2.middleware.grouper.app.config.check.GrouperConfigurationChe
 import edu.internet2.middleware.grouper.app.morphString.MorphStringFinding;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringKeyCheckRows;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringKeyStatus;
+import edu.internet2.middleware.grouper.app.morphString.MorphStringPasswordOverride;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.EncryptedSetting;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.ScanResult;
@@ -35,6 +36,8 @@ import edu.internet2.middleware.morphString.MorphKeys;
  *   timestamp moved later than first recorded.</li>
  *   <li>WARNING, ERROR in the last 14 days: settings still encrypted with a key which retires, by setting and
  *   location.  ERROR: settings encrypted with a retired or unknown key.</li>
+ *   <li>WARNING, ERROR in the last 14 days and once refused: grouperPasswordConfigOverride_*_pass settings which
+ *   start with neither m2: nor plain:, which are refused once key 1 is not in use.</li>
  *   <li>WARNING: a password setting set in both a config file and database config (the database value is
  *   used).</li>
  * </ul>
@@ -82,6 +85,12 @@ public class MorphStringEncryptionConfigurationCheck extends GrouperConfiguratio
       findings.addAll(valueFindings(morphKeys, MorphStringValueScanner.scan(), now));
     } catch (RuntimeException re) {
       LOG.error("Could not scan the encrypted settings", re);
+    }
+
+    try {
+      findings.addAll(MorphStringPasswordOverride.evaluate(morphKeys, MorphStringPasswordOverride.findSettingsWithoutPrefix(), now));
+    } catch (RuntimeException re) {
+      LOG.error("Could not check the password settings in " + MorphStringValueScanner.HIBERNATE_CONFIG_FILE, re);
     }
 
     return this.toResults(findings);
@@ -151,7 +160,10 @@ public class MorphStringEncryptionConfigurationCheck extends GrouperConfiguratio
           "Database values are re-encrypted by the morphString conversion daemon (run it now from the daemon screen).  Values "
               + "in config files: encrypt the value again (morphString Encrypt) and replace it in the file, or the daemon saves "
               + "them to database config " + MorphStringKeyStatus.FILE_VALUES_MOVED_DAYS_BEFORE_RETIRE + " days before the "
-              + "key retires.  " + MorphStringValueScanner.HIBERNATE_CONFIG_FILE + " values must be encrypted again by hand."));
+              + "key retires (only values Grouper uses, from the config files on the daemon server).  " + MorphStringValueScanner.HIBERNATE_CONFIG_FILE + " values, and values "
+              + "from an expression (.elConfig, e.g. an environment variable), must be encrypted again by hand on every server.  "
+              + "If hibernate.connection.password is not, a server which starts after the key retires cannot connect to the "
+              + "database."));
     }
 
     if (scanResult.getFileAndDatabase().size() > 0) {

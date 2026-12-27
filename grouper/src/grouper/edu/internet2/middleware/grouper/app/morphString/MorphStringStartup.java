@@ -55,6 +55,15 @@ public class MorphStringStartup {
     for (MorphStringFinding finding : MorphStringKeyStatus.evaluate(morphKeys, Instant.now(), true)) {
       finding.log(LOG);
     }
+    try {
+      for (MorphStringFinding finding : MorphStringPasswordOverride.evaluate(morphKeys,
+          MorphStringPasswordOverride.findSettingsWithoutPrefix(), Instant.now())) {
+        finding.log(LOG);
+      }
+    } catch (RuntimeException re) {
+      // only a report, startup continues
+      LOG.error("Could not check the password settings in " + MorphStringValueScanner.HIBERNATE_CONFIG_FILE, re);
+    }
   }
 
   /**

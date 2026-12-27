@@ -29,6 +29,7 @@ public class AllMorphStringTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.app.morphString");
     //$JUnit-BEGIN$
+    suite.addTestSuite(MorphStringPasswordOverrideTest.class);
     suite.addTestSuite(MorphStringReencryptTest.class);
     //$JUnit-END$
     return suite;

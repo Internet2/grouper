@@ -24,6 +24,7 @@ import junit.textui.TestRunner;
 import java.io.File;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -436,6 +437,30 @@ public class MorphTest extends GrouperTest {
   }
 
   /**
+   * decrypting with a named key also refuses a retired key: key 2 (m2) and key 1 (the original format)
+   */
+  public void testDecryptWithKeyRetired() {
+    String fromKey1 = Morph.encryptWithKey("from key 1", 1);
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(59));
+    String fromKey2 = Morph.encryptWithKey("from key 2", 2);
+    assertEquals("from key 1", Morph.decryptWithKey(fromKey1, 1));
+    assertEquals("from key 2", Morph.decryptWithKey(fromKey2, 2));
+
+    // key 3 started 61 days ago, so keys 1 and 2 are retired but still configured
+    MorphTestKeys.assignNewKey(3, MorphTestKeys.daysAgo(61));
+    String[] values = new String[] {fromKey1, fromKey2};
+    for (int i = 0; i < values.length; i++) {
+      try {
+        Morph.decryptWithKey(values[i], i + 1);
+        fail("key " + (i + 1) + " is retired");
+      } catch (RuntimeException re) {
+        assertTrue(re.getMessage(), re.getMessage().contains("retired"));
+      }
+    }
+    assertEquals("from key 3", Morph.decryptWithKey(Morph.encrypt("from key 3"), 3));
+  }
+
+  /**
    * an early retire timestamp retires a key before its 60 days
    */
   public void testEarlyRetire() {
@@ -574,6 +599,9 @@ public class MorphTest extends GrouperTest {
     } catch (RuntimeException re) {
       assertTrue(re.getMessage(), re.getMessage().contains("not a generated key"));
       assertFalse(re.getMessage(), re.getMessage().contains("notAGeneratedKey"));
+      // how to generate one, never a usable key since this goes to the logs
+      assertTrue(re.getMessage(), re.getMessage().contains("openssl rand -base64 32"));
+      assertFalse(re.getMessage(), Pattern.compile("[A-Za-z0-9+/]{43}=").matcher(re.getMessage()).find());
     }
   }
 

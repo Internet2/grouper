@@ -209,6 +209,7 @@ private GrouperSession grouperSession;
     GrouperWorkflowInstanceLogEntry logEntry = new GrouperWorkflowInstanceLogEntry();
     logEntry.setAction("initiate");
     logEntry.setSubjectId(SubjectTestHelper.SUBJ0_ID);
+    logEntry.setSubjectSourceId(SubjectTestHelper.SUBJ0.getSourceId());
     logEntry.setState("initiate");
     
     GrouperWorkflowInstanceLogEntries logEntries = new GrouperWorkflowInstanceLogEntries();
@@ -245,6 +246,7 @@ private GrouperSession grouperSession;
     GrouperWorkflowInstanceLogEntry logEntry = new GrouperWorkflowInstanceLogEntry();
     logEntry.setAction("initiate");
     logEntry.setSubjectId(SubjectTestHelper.SUBJ0_ID);
+    logEntry.setSubjectSourceId(SubjectTestHelper.SUBJ0.getSourceId());
     logEntry.setState("initiate");
     
     GrouperWorkflowInstanceLogEntries logEntries = new GrouperWorkflowInstanceLogEntries();

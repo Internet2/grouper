@@ -107,13 +107,16 @@ public class Morph {
    * @param cipherText
    * @param keyNumber
    * @return the clear text
-   * @throws RuntimeException if the key is not configured, the value is not in the key's format, or it does not
+   * @throws RuntimeException if the key is not configured or is retired, the value is not in the key's format, or it does not
    * decrypt (e.g. a different secret)
    */
   public static String decryptWithKey(String cipherText, int keyNumber) {
     MorphKey morphKey = MorphKeys.retrieve().key(keyNumber);
     if (morphKey == null) {
       throw new RuntimeException("morphString key " + keyNumber + " is not configured");
+    }
+    if (morphKey.isRetired(Instant.now())) {
+      throw new RuntimeException("morphString key " + keyNumber + " is retired");
     }
     String trimmed = GrouperClientUtils.trimToEmpty(cipherText);
     MorphFormat morphFormat = morphKey.getFormat();

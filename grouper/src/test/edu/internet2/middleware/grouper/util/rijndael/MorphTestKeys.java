@@ -21,6 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import edu.internet2.middleware.grouper.app.morphString.MorphStringKeyCheckRows;
+import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 import edu.internet2.middleware.morphString.MorphKeys;
 import edu.internet2.middleware.morphString.MorphStringConfig;
 
@@ -77,6 +79,15 @@ public class MorphTestKeys {
    */
   public static Instant daysAgo(int days) {
     return Instant.now().minus(days, ChronoUnit.DAYS);
+  }
+
+  /**
+   * take out the key check rows in the database, since each test has its own secrets.  They are written again at the next
+   * startup or re-encryption
+   */
+  public static void deleteKeyCheckRows() {
+    new GcDbAccess().sql("delete from grouper_config where config_key like ?")
+        .addBindVar(MorphStringKeyCheckRows.CONFIG_KEY_PREFIX + "%").executeSql();
   }
 
   /**

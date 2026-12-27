@@ -260,10 +260,13 @@ public class GrouperOAuthStore {
    * the client object, so that nothing downstream can persist it. See
    * {@link #retrieveClient(String)}.</p>
    *
-   * <p>A stored secret is decrypted only when it looks like something {@link Morph#encrypt(String)}
-   * produced, so that a row holding a plaintext secret still authenticates. Such rows were
-   * written by the version of Grouper described in {@link #retrieveClient(String)} and are left
-   * as they are, since nothing on this path writes to the database. They can be found
+   * <p>A stored secret is decrypted when it is something {@link Morph#encrypt(String)} produced. A
+   * plaintext secret still authenticates, but only if it is a UUID, the only kind of secret Grouper
+   * generates ({@link #isGeneratedSecret(String)}). Anything else is refused, e.g. a value in the
+   * original morphString format after key 1 retired: the stored text is never itself the secret.
+   * Plaintext rows were written by the version of Grouper described in
+   * {@link #retrieveClient(String)}. Nothing on this path writes to the database; the morphString
+   * re-encrypt daemon encrypts them once a key 2 encrypts, and lists the clients. Until then they can be found
    * with {@code select client_id, client_name from grouper_oauth_client where client_secret like
    * '%-%'}: a secret is a UUID and a UUID has hyphens, while ciphertext is Base64 and cannot.
    * The remedy is to re-register the client, since a secret which has been readable in the
@@ -299,9 +302,14 @@ public class GrouperOAuthStore {
             + ", so this client cannot authenticate.  Re-register it to issue a new secret.", e);
         return false;
       }
-    } else {
+    } else if (isGeneratedSecret(storedSecret)) {
       // stored as plaintext, so it is compared as it stands
       expectedSecret = storedSecret;
+    } else {
+      LOG.error("The stored client secret for clientId: " + client.getClientId()
+          + " cannot be decrypted with the current morphString keys, so this client cannot authenticate.  "
+          + "Re-register it to issue a new secret.");
+      return false;
     }
 
     if (StringUtils.isBlank(expectedSecret)) {
@@ -310,6 +318,19 @@ public class GrouperOAuthStore {
 
     return MessageDigest.isEqual(expectedSecret.getBytes(StandardCharsets.UTF_8),
         presentedSecret.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** the shape of {@link #generateId()} */
+  private static final Pattern GENERATED_ID_PATTERN = Pattern.compile(
+      "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+
+  /**
+   * @param secret
+   * @return true if it is a clear client secret as Grouper generates them (a UUID).  An encrypted value never is,
+   * since it has no hyphens
+   */
+  public static boolean isGeneratedSecret(String secret) {
+    return secret != null && GENERATED_ID_PATTERN.matcher(secret).matches();
   }
 
   // ==================== Redirect URI validation ====================

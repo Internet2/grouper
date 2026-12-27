@@ -18,11 +18,14 @@ package edu.internet2.middleware.grouper.app.morphString;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.logging.Log;
 
 import edu.internet2.middleware.grouper.cfg.GrouperHibernateConfig;
 import edu.internet2.middleware.grouper.cfg.dbConfig.ConfigFileName;
@@ -48,11 +51,15 @@ import edu.internet2.middleware.morphString.MorphFormat.OriginalKeyVariant;
  *   <li>database config: every row marked encrypted.</li>
  *   <li>grouper.hibernate.properties (no database layer): hibernate.connection.password and
  *   grouperPasswordConfigOverride_*_pass.</li>
+ *   <li>the same settings from an expression (.elConfig), e.g. an environment variable: the value Grouper uses.</li>
  * </ul>
  * Never returns or logs a clear text value: only where it is, which key encrypted it, and (for the conversion
  * daemon) the encrypted value.
  */
 public class MorphStringValueScanner {
+
+  /** logger */
+  private static final Log LOG = GrouperUtil.getLog(MorphStringValueScanner.class);
 
   /** grouper.hibernate.properties settings which may be encrypted */
   private static final Pattern HIBERNATE_PASSWORD_PATTERN = Pattern.compile(
@@ -61,8 +68,30 @@ public class MorphStringValueScanner {
   /** setting names which are probably passwords or secrets, for settings without metadata */
   private static final Pattern PASSWORD_NAME_PATTERN = Pattern.compile("(?i)(pass|secret|credential|privatekey)");
 
+  /** suffix of a setting whose value is an expression */
+  private static final String EL_CONFIG_SUFFIX = ".elConfig";
+
   /** name of the hibernate config file for messages */
   public static final String HIBERNATE_CONFIG_FILE = "grouper.hibernate.properties";
+
+  /**
+   * whether a value in a config file is the one Grouper uses.  The last file in the config hierarchy which has the
+   * setting wins, even if its value is blank
+   */
+  public static enum FileValueUse {
+
+    /** Grouper uses this value, and a database config entry would replace it */
+    USED,
+
+    /** another file later in the hierarchy, database config, or an .elConfig of the setting is used instead */
+    NOT_USED,
+
+    /** Grouper uses this value, which comes from an expression (.elConfig), e.g. an environment variable */
+    USED_FROM_EXPRESSION,
+
+    /** Grouper uses this value, but its file is after database config, so a database entry would have no effect */
+    USED_AFTER_DATABASE;
+  }
 
   /**
    * one encrypted setting
@@ -89,6 +118,9 @@ public class MorphStringValueScanner {
 
     /** true if an original format value uses the grouperClient variant of key 1 */
     private boolean clientVariant;
+
+    /** for a config file value: whether Grouper uses it, and database config could replace it */
+    private FileValueUse fileValueUse = FileValueUse.USED;
 
     /**
      * @param configFileName1
@@ -122,6 +154,22 @@ public class MorphStringValueScanner {
       this.encryptedValue = encryptedValue1;
       this.clientVariant = clientVariant1;
       return this;
+    }
+
+    /**
+     * @param fileValueUse1
+     * @return this for chaining
+     */
+    public EncryptedSetting assignFileValueUse(FileValueUse fileValueUse1) {
+      this.fileValueUse = fileValueUse1;
+      return this;
+    }
+
+    /**
+     * @return for a config file value: whether Grouper uses it, and database config could replace it
+     */
+    public FileValueUse getFileValueUse() {
+      return this.fileValueUse;
     }
 
     /**
@@ -237,7 +285,9 @@ public class MorphStringValueScanner {
       }
       ConfigPropertiesCascadeBase config = configFileName.getConfig();
       boolean client = configFileName == ConfigFileName.GROUPER_CLIENT_PROPERTIES;
-      for (ConfigFile configFile : GrouperUtil.nonNull(config.internalRetrieveConfigFiles())) {
+      List<ConfigFile> configFiles = GrouperUtil.nonNull(config.internalRetrieveConfigFiles());
+      for (int i = 0; i < configFiles.size(); i++) {
+        ConfigFile configFile = configFiles.get(i);
         if (isDatabaseOrBase(configFile)) {
           continue;
         }
@@ -246,7 +296,7 @@ public class MorphStringValueScanner {
           continue;
         }
         for (String configKey : properties.stringPropertyNames()) {
-          if (configKey.endsWith(".elConfig")) {
+          if (configKey.endsWith(EL_CONFIG_SUFFIX)) {
             continue;
           }
           String value = properties.getProperty(configKey);
@@ -260,21 +310,36 @@ public class MorphStringValueScanner {
             scanResult.fileAndDatabase.add(configFileName.getConfigFileName() + " " + configKey + " (file "
                 + configFile.getOriginalConfig() + ")");
           }
+          boolean inDatabase = databaseFileAndKeys.contains(configFileName.getConfigFileName() + "|" + configKey)
+              || databaseFileAndKeys.contains(configFileName.getConfigFileName() + "|" + configKey + EL_CONFIG_SUFFIX);
           addFileValue(scanResult, configFileName.getConfigFileName(), configKey, value, configFile.getOriginalConfig(),
-              client);
+              client, findFileValueUse(configFiles, i, configKey, inDatabase));
+        }
+      }
+      for (Map.Entry<String, String> entry : findExpressionSettings(configFiles).entrySet()) {
+        // no value yet, so by metadata or name only
+        if (isPasswordSetting(configFileName, entry.getKey(), "")) {
+          addExpressionValue(scanResult, configFileName.getConfigFileName(), config, entry.getKey(), entry.getValue(), client);
         }
       }
     }
 
     // grouper.hibernate.properties, no database layer
-    for (ConfigFile configFile : GrouperUtil.nonNull(GrouperHibernateConfig.retrieveConfig().internalRetrieveConfigFiles())) {
+    ConfigPropertiesCascadeBase hibernateConfig = GrouperHibernateConfig.retrieveConfig();
+    for (Map.Entry<String, String> entry : findExpressionSettings(
+        GrouperUtil.nonNull(hibernateConfig.internalRetrieveConfigFiles())).entrySet()) {
+      if (HIBERNATE_PASSWORD_PATTERN.matcher(entry.getKey()).matches()) {
+        addExpressionValue(scanResult, HIBERNATE_CONFIG_FILE, hibernateConfig, entry.getKey(), entry.getValue(), false);
+      }
+    }
+    for (ConfigFile configFile : GrouperUtil.nonNull(hibernateConfig.internalRetrieveConfigFiles())) {
       if (isDatabaseOrBase(configFile) || configFile.getProperties() == null) {
         continue;
       }
       for (String configKey : configFile.getProperties().stringPropertyNames()) {
         if (HIBERNATE_PASSWORD_PATTERN.matcher(configKey).matches()) {
           addFileValue(scanResult, HIBERNATE_CONFIG_FILE, configKey, configFile.getProperties().getProperty(configKey),
-              configFile.getOriginalConfig(), false);
+              configFile.getOriginalConfig(), false, FileValueUse.USED);
         }
       }
     }
@@ -301,13 +366,112 @@ public class MorphStringValueScanner {
   }
 
   /**
+   * whether the value of a setting in one file of a config hierarchy is the one Grouper uses
+   * @param configFiles the hierarchy, a later one overrides an earlier one
+   * @param index of the file which has the setting
+   * @param configKey without .elConfig
+   * @param inDatabase true if database config has the setting (or its .elConfig), whether or not it is loaded yet
+   * @return the use
+   */
+  static FileValueUse findFileValueUse(List<ConfigFile> configFiles, int index, String configKey, boolean inDatabase) {
+    if (hasProperty(configFiles.get(index), configKey + EL_CONFIG_SUFFIX)) {
+      // both in one file, the .elConfig is used if it is read last, so do not count on this value
+      return FileValueUse.NOT_USED;
+    }
+    boolean databaseIsLater = false;
+    for (int i = index + 1; i < configFiles.size(); i++) {
+      ConfigFile configFile = configFiles.get(i);
+      if (hasProperty(configFile, configKey) || hasProperty(configFile, configKey + EL_CONFIG_SUFFIX)) {
+        return FileValueUse.NOT_USED;
+      }
+      if (isDatabase(configFile)) {
+        databaseIsLater = true;
+      }
+    }
+    if (!databaseIsLater) {
+      return FileValueUse.USED_AFTER_DATABASE;
+    }
+    return inDatabase ? FileValueUse.NOT_USED : FileValueUse.USED;
+  }
+
+  /**
+   * settings whose value comes from an expression: the last layer which has the setting has its .elConfig
+   * @param configFiles the hierarchy, a later one overrides an earlier one
+   * @return where the expression is, by setting name without .elConfig.  Base properties are left out
+   */
+  static Map<String, String> findExpressionSettings(List<ConfigFile> configFiles) {
+    Map<String, String> locationByConfigKey = new TreeMap<String, String>();
+    for (ConfigFile configFile : configFiles) {
+      if (configFile.getProperties() == null) {
+        continue;
+      }
+      for (String propertyName : configFile.getProperties().stringPropertyNames()) {
+        if (!propertyName.endsWith(EL_CONFIG_SUFFIX)) {
+          if (!hasProperty(configFile, propertyName + EL_CONFIG_SUFFIX)) {
+            locationByConfigKey.remove(propertyName);
+          }
+          continue;
+        }
+        String configKey = StringUtils.removeEnd(propertyName, EL_CONFIG_SUFFIX);
+        if (isDatabase(configFile)) {
+          locationByConfigKey.put(configKey, "database");
+        } else if (isDatabaseOrBase(configFile)) {
+          locationByConfigKey.remove(configKey);
+        } else {
+          locationByConfigKey.put(configKey, configFile.getOriginalConfig());
+        }
+      }
+    }
+    return locationByConfigKey;
+  }
+
+  /**
+   * add the value Grouper uses for a setting with an expression, if it is encrypted
+   * @param scanResult
+   * @param configFileName
+   * @param config
+   * @param configKey without .elConfig
+   * @param originalConfig where the expression is
+   * @param client true for grouper.client.properties
+   */
+  private static void addExpressionValue(ScanResult scanResult, String configFileName, ConfigPropertiesCascadeBase config,
+      String configKey, String originalConfig, boolean client) {
+    String value = null;
+    try {
+      value = config.propertyValueString(configKey);
+    } catch (RuntimeException re) {
+      // e.g. the environment variable is not set here.  The message could have the value, so leave it out
+      LOG.warn("Cannot evaluate " + configFileName + " " + configKey + EL_CONFIG_SUFFIX + ": " + re.getClass().getName());
+      return;
+    }
+    addFileValue(scanResult, configFileName, configKey, value, originalConfig + ", from the expression in " + configKey
+        + EL_CONFIG_SUFFIX, client, FileValueUse.USED_FROM_EXPRESSION);
+  }
+
+  /**
+   * @param configFile
+   * @param propertyName
+   * @return true if the file has the property, blank or not
+   */
+  private static boolean hasProperty(ConfigFile configFile, String propertyName) {
+    return configFile.getProperties() != null && configFile.getProperties().containsKey(propertyName);
+  }
+
+  /**
+   * @param configFile
+   * @return true for the database layer, e.g. database:grouper in the config hierarchy
+   */
+  private static boolean isDatabase(ConfigFile configFile) {
+    return StringUtils.defaultString(configFile.getOriginalConfig()).trim().toLowerCase().startsWith("database:");
+  }
+
+  /**
    * @param configFile
    * @return true for the database layer or a base properties file (which has no real secrets)
    */
   private static boolean isDatabaseOrBase(ConfigFile configFile) {
     String originalConfig = StringUtils.defaultString(configFile.getOriginalConfig()).trim();
-    // e.g. database:grouper in the config hierarchy
-    if (originalConfig.toLowerCase().startsWith("database:")) {
+    if (isDatabase(configFile)) {
       return true;
     }
     return originalConfig.endsWith(".base.properties") || originalConfig.endsWith("-ng.base.properties");
@@ -321,9 +485,10 @@ public class MorphStringValueScanner {
    * @param value the value, or the name of a file holding it
    * @param originalConfig where the config file is
    * @param client true for grouper.client.properties, whose values grouperClient may have encrypted
+   * @param fileValueUse whether Grouper uses the value
    */
   private static void addFileValue(ScanResult scanResult, String configFileName, String configKey, String value,
-      String originalConfig, boolean client) {
+      String originalConfig, boolean client, FileValueUse fileValueUse) {
     if (StringUtils.isBlank(value)) {
       return;
     }
@@ -349,7 +514,7 @@ public class MorphStringValueScanner {
     }
     if (keyNumber != null) {
       scanResult.encryptedSettings.add(new EncryptedSetting(configFileName, configKey, false, location, keyNumber)
-          .assignEncryptedValue(resolved.trim(), clientVariant));
+          .assignEncryptedValue(resolved.trim(), clientVariant).assignFileValueUse(fileValueUse));
     }
   }
 }

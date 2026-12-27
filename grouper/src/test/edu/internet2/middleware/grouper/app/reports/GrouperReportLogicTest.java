@@ -139,6 +139,63 @@ public class GrouperReportLogicTest extends GrouperTest {
    * @throws Exception
    */
   public void testConvertOriginalDatabaseFile() throws Exception {
+    convertOriginalDatabaseFile(false);
+  }
+
+  /**
+   * GRP-7676: with grouperFile.database.encrypt the daemon saves a file in the original format encrypted instead
+   * @throws Exception
+   */
+  public void testConvertOriginalDatabaseFileEncrypt() throws Exception {
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(GrouperFileEncryption.DATABASE_ENCRYPT_CONFIG, "true");
+    try {
+      convertOriginalDatabaseFile(true);
+    } finally {
+      GrouperConfig.retrieveConfig().propertiesOverrideMap().remove(GrouperFileEncryption.DATABASE_ENCRYPT_CONFIG);
+    }
+  }
+
+  /**
+   * GRP-7676: with grouperFile.database.encrypt a report in the database is encrypted and has a key.  It still opens, and
+   * the daemon leaves it, after the setting is turned off
+   */
+  public void testSaveReportInDatabaseEncrypted() {
+    GrouperSession grouperSession = GrouperSession.startRootSessionIfNotStarted().getGrouperSession();
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("grouperReporting.enable", "true");
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("reporting.storage.option", "database");
+    Stem stem0 = new StemSave(grouperSession).assignCreateParentStemsIfNotExist(true).assignName("test").save();
+    AttributeAssign configAttributeAssign = saveReportConfigAttributeMetadata(stem0, "test config");
+    GrouperReportConfigurationBean reportConfigBean = GrouperReportConfigService.getGrouperReportConfigBean(configAttributeAssign.getId());
+    GrouperReportInstance reportInstance = new GrouperReportInstance();
+    reportInstance.setGrouperReportConfigurationBean(reportConfigBean);
+    reportInstance.setReportInstanceConfigMarkerAssignmentId(reportConfigBean.getAttributeAssignmentMarkerId());
+    reportInstance.setReportInstanceMillisSince1970(System.currentTimeMillis());
+    reportInstance.setReportInstanceDownloadCount(0L);
+
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(GrouperFileEncryption.DATABASE_ENCRYPT_CONFIG, "true");
+    try {
+      GrouperReportLogic.runReport(reportConfigBean, reportInstance, stem0);
+    } finally {
+      GrouperConfig.retrieveConfig().propertiesOverrideMap().remove(GrouperFileEncryption.DATABASE_ENCRYPT_CONFIG);
+    }
+    assertEquals(GrouperReportInstance.STATUS_SUCCESS, reportInstance.getReportInstanceStatus());
+    assertNotNull(reportInstance.getReportInstanceEncryptionKey());
+    String stored = GrouperFileDao.findById(reportInstance.getReportInstanceFilePointer(), true).retrieveValue();
+    assertTrue(stored, stored.startsWith(GrouperFileEncryption.DATABASE_ENCRYPTED_PREFIX));
+    String contents = GrouperReportLogic.getReportContent(reportInstance);
+    assertTrue(contents, GrouperUtil.length(contents) > 0);
+
+    MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt();
+    morphStringReencrypt.reencrypt();
+    assertEquals(0, morphStringReencrypt.count("databaseFilesConverted"));
+    assertEquals(stored, GrouperFileDao.findById(reportInstance.getReportInstanceFilePointer(), true).retrieveValue());
+  }
+
+  /**
+   * @param encrypt true if grouperFile.database.encrypt is set
+   * @throws Exception
+   */
+  private void convertOriginalDatabaseFile(boolean encrypt) throws Exception {
     GrouperSession grouperSession = GrouperSession.startRootSessionIfNotStarted().getGrouperSession();
 
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("grouperReporting.enable", "true");
@@ -176,7 +233,11 @@ public class GrouperReportLogicTest extends GrouperTest {
     assertTrue(morphStringReencrypt.count("databaseFilesConverted") >= 1);
     assertFalse(report, report.contains(contents));
     String stored = GrouperFileDao.findById(reportInstance.getReportInstanceFilePointer(), true).retrieveValue();
-    assertEquals(GrouperFileEncryption.DATABASE_PLAIN_PREFIX + contents, stored);
+    if (encrypt) {
+      assertTrue(stored, stored.startsWith(GrouperFileEncryption.DATABASE_ENCRYPTED_PREFIX));
+    } else {
+      assertEquals(GrouperFileEncryption.DATABASE_PLAIN_PREFIX + contents, stored);
+    }
     assertEquals(contents, GrouperReportLogic.getReportContent(reportInstance));
 
     // nothing left to convert

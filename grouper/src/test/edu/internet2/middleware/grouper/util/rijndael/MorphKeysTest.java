@@ -317,7 +317,7 @@ public class MorphKeysTest extends TestCase {
     config.put("encrypt.key.2", "mySecretPassword123");
     config.put("encrypt.key.2.encryptStartTimestamp", daysAgo(1));
     assertBuildFails(config, "is not a generated key");
-    assertBuildFails(config, "freshly generated key");
+    assertBuildFails(config, "MorphStringGsh.generateKey()");
   }
 
   /**
