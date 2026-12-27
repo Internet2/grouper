@@ -2023,6 +2023,9 @@ public class LogicGateRecordsProvisionerDao extends GrouperProvisionerTargetDaoB
           if (logicGateRecord == kept) {
             continue;
           }
+          if (!refreshLinks(logicGateRecord, kept)) {
+            continue;
+          }
           removeRecord(logicGateRecord, kept);
         }
 
@@ -2033,6 +2036,39 @@ public class LogicGateRecordsProvisionerDao extends GrouperProvisionerTargetDaoB
         LOG.error("Error fixing LogicGate records for " + key, re);
       }
       return liveKept;
+    }
+
+    /**
+     * Right before a record is deleted, look up its links again: the ones in the work table can be linkMaxAgeHours old
+     * (e.g. from a read only run), and a link added since then would be deleted with the record instead of moved.
+     * If it has links, look up the links of the kept record again too, so a link it no longer has is not skipped.
+     * Does nothing if the record will not be deleted (readOnly, or over maxDeletesPerRun)
+     * @param logicGateRecord record about to be removed
+     * @param kept record that is kept for the person, or null if the person left
+     * @return false if the links could not be looked up: do not delete the record, the next run tries again
+     */
+    private boolean refreshLinks(LogicGateRecord logicGateRecord, LogicGateRecord kept) {
+      if (this.readOnly || (this.maxDeletesPerRun >= 0 && this.deletesThisRun.get() >= this.maxDeletesPerRun)) {
+        return true;
+      }
+      try {
+        logicGateRecord.links = directLinks(logicGateRecord.id);
+        writeLinks(logicGateRecord.id, logicGateRecord.links);
+        if (kept != null && logicGateRecord.links.size() > 0) {
+          kept.links = directLinks(kept.id);
+          writeLinks(kept.id, kept.links);
+        }
+        debugAdd("recordsLinksRefreshed", 1);
+        return true;
+      } catch (RuntimeException re) {
+        String keptId = kept == null ? null : kept.id;
+        debugAdd("recordsLinksRefreshErrors", 1);
+        audit("delete", "error", logicGateRecord, keptId, null, "could not look up links before delete", GrouperUtil.getFullStackTrace(re));
+        workUpdate(logicGateRecord.id, "delete", keptId, "error", "could not look up links before delete: " + re.getMessage());
+        this.reportLines.add("ERROR looking up links of " + recordLabel(logicGateRecord) + ", it was not deleted: " + re.getMessage());
+        LOG.error("Error looking up links of LogicGate record " + logicGateRecord.id + " before delete", re);
+        return false;
+      }
     }
 
     /**

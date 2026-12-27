@@ -31,6 +31,7 @@ import edu.internet2.middleware.grouper.app.morphString.AllMorphStringTests;
 import edu.internet2.middleware.grouper.app.messaging.AllAppMessagingTests;
 import edu.internet2.middleware.grouper.app.messaging.MessageConsumerDaemonTest;
 import edu.internet2.middleware.grouper.app.provisioning.AllProvisioningTests;
+import edu.internet2.middleware.grouper.app.provisioningExamples.AllProvisioningExamplesTests;
 import edu.internet2.middleware.grouper.app.reports.AllReportsTests;
 import edu.internet2.middleware.grouper.app.serviceLifecycle.AllServiceLifecycleTests;
 import edu.internet2.middleware.grouper.app.sqlProvisioning.AllSqlProvisioningTests;
@@ -87,6 +88,7 @@ public class AllAppTests {
     suite.addTest(AllMembershipRequireTests.suite());
     suite.addTest(AllMorphStringTests.suite());
     suite.addTest(AllLdapToSqlTests.suite());
+    suite.addTest(AllProvisioningExamplesTests.suite());
     suite.addTest(AllProvisioningTests.suite());
     suite.addTest(AllReportsTests.suite());
     suite.addTest(AllServiceLifecycleTests.suite());
