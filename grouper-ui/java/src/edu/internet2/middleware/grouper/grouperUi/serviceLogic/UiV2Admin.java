@@ -65,6 +65,7 @@ import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperConfigHibernate;
 import edu.internet2.middleware.grouper.SubjectFinder;
 import edu.internet2.middleware.grouper.app.daemon.GrouperDaemonConfiguration;
+import edu.internet2.middleware.grouper.app.loader.GrouperDaemonUtils;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoader;
 import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
 import edu.internet2.middleware.grouper.audit.AuditEntry;
@@ -373,6 +374,23 @@ public class UiV2Admin extends UiServiceLogicBase {
             auditEntry.setDescription("Enabled daemon job " + jobName);
             daemonJobSaveAudit(auditEntry);
             guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.success, TextContainer.retrieveFromRequest().getText().get("daemonJobEnabledSuccess")));
+          } else if ("stop".equals(action)) {
+            // stop the run the user picked, by its grouper_loader_log id, so a later run of the job is never stopped
+            String loaderLogId = request.getParameter("loaderLogId");
+            if (!GrouperDaemonUtils.isLoaderLogIdValid(loaderLogId)) {
+              throw new RuntimeException("Invalid loaderLogId");
+            }
+            // not GrouperLoader.isJobRunning(), which also needs a recent last_updated in grouper_loader_log, and jobs
+            // without a heartbeat do not update that while they run
+            if (!GrouperDaemonUtils.isRunInProgress(jobName, loaderLogId)) {
+              guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.error, TextContainer.retrieveFromRequest().getText().get("daemonJobStopButNotRunning")));
+            } else {
+              GrouperDaemonUtils.requestStopJob(loaderLogId);
+              AuditEntry auditEntry = new AuditEntry(AuditTypeBuiltin.DAEMON_JOB_STOP, "jobName", jobName);
+              auditEntry.setDescription("Stopped running daemon job " + jobName + ", grouper_loader_log id " + loaderLogId);
+              daemonJobSaveAudit(auditEntry);
+              guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.success, TextContainer.retrieveFromRequest().getText().get("daemonJobStopRequestedSuccess")));
+            }
           } else if ("failsafeApprove".equals(action)) {
             GrouperFailsafe.assignApproveNextRun(jobName);
             guiResponseJs.addAction(GuiScreenAction.newMessage(GuiMessageType.success, TextContainer.retrieveFromRequest().getText().get("failsafeApproved")));
