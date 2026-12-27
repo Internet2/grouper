@@ -107,9 +107,12 @@
             <artifactId>javax.servlet.jsp.jstl-api</artifactId>
         </dependency>
         <dependency>
-            <groupId>taglibs</groupId>
-            <artifactId>standard</artifactId>
-            <!--<version>1.1.2</version>-->
+            <groupId>org.apache.taglibs</groupId>
+            <artifactId>taglibs-standard-impl</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.taglibs</groupId>
+            <artifactId>taglibs-standard-jstlel</artifactId>
         </dependency>
         <dependency>
             <groupId>commons-fileupload</groupId>
