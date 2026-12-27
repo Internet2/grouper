@@ -19,11 +19,11 @@
   </repositories>
   <properties>
     <!-- keep in sync with netty.version in grouper-parent/pom.xml (GRP-7504) -->
-    <netty.version>4.2.19.Final</netty.version>
+    <netty.version>4.2.22.Final</netty.version>
     <!-- keep in sync with proton-j.version in grouper-parent/pom.xml (GRP-7620) -->
     <proton-j.version>0.35.0</proton-j.version>
     <!-- keep in sync with jackson.version in grouper-parent/pom.xml (GRP-7621) -->
-    <jackson.version>2.22.4</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <!-- keep in sync with json.version in grouper-parent/pom.xml (GRP-7626) -->
     <json.version>20260719</json.version>
     <!-- keep in sync with guava.version in grouper-parent/pom.xml (GRP-7628) -->
