@@ -180,8 +180,8 @@
         <asm.version>9.11.1</asm.version>
         <amqp-client.version>5.37.0</amqp-client.version>
         
-        <jackson.version>2.22.4</jackson.version>
-        <netty.version>4.2.19.Final</netty.version>
+        <jackson.version>2.23.1</jackson.version>
+        <netty.version>4.2.22.Final</netty.version>
         <jsoup.version>1.23.2</jsoup.version>
         <java-ipv6.version>0.17</java-ipv6.version>
         
