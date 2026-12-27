@@ -131,6 +131,9 @@ public class MorphKeys {
   private static final Set<String> EXAMPLE_SECRETS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
       "abcd1234", "je49jwna2jDNcb3", "fh43IRJ4Nf5jn4Qp9k2", "fh43IRJ4Nf5", "not_a_random_key", "sdf97s9gf87d9fg87")));
 
+  /** config file on the classpath with the keys */
+  private static final String MORPH_STRING_PROPERTIES = "morphString.properties";
+
   /** how often {@link #retrieve()} re-reads the config when nothing changed in the test override maps */
   private static final long RECHECK_MILLIS = 60 * 1000L;
 
@@ -217,6 +220,10 @@ public class MorphKeys {
      */
     private MorphKeys result() {
       if (this.problem != null) {
+        // keep the type: callers fall back to grouper.client.properties encrypt.key when no key is configured
+        if (this.problem instanceof MorphKeysNotConfiguredException) {
+          throw new MorphKeysNotConfiguredException(this.problem.getMessage(), this.problem);
+        }
         throw new RuntimeException(this.problem.getMessage(), this.problem);
       }
       return this.morphKeys;
@@ -237,6 +244,14 @@ public class MorphKeys {
      */
     public MorphKeysNotConfiguredException(String message) {
       super(message);
+    }
+
+    /**
+     * @param message
+     * @param cause
+     */
+    public MorphKeysNotConfiguredException(String message, Throwable cause) {
+      super(message, cause);
     }
   }
 
@@ -303,10 +318,15 @@ public class MorphKeys {
 
   /**
    * @return the morphString.properties settings this class reads (encrypt.key, encrypt.key.N...,
-   * encrypt.rotateAfterDays, obsolete settings), values with expression language evaluated
+   * encrypt.rotateAfterDays, obsolete settings), values with expression language evaluated.  Empty if there is no
+   * morphString.properties: a standalone grouperClient can have its key only in grouper.client.properties
    */
   private static Map<String, String> readConfigValues() {
     Map<String, String> result = new TreeMap<String, String>();
+    if (GrouperClientUtils.computeUrl(MORPH_STRING_PROPERTIES, true) == null) {
+      // the config does not load without this file
+      return result;
+    }
     MorphStringConfig morphStringConfig = MorphStringConfig.retrieveConfig();
     for (String propertyName : morphStringConfig.propertyNames()) {
       String baseName = propertyName.endsWith(".elConfig")

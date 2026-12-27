@@ -38,6 +38,7 @@ public class AllRijndaelTests {
     //$JUnit-BEGIN$
     suite.addTestSuite(MorphCallersTest.class);
     suite.addTestSuite(MorphKeysTest.class);
+    suite.addTestSuite(MorphStandaloneClientTest.class);
     suite.addTestSuite(MorphTest.class);
     //$JUnit-END$
     return suite;
