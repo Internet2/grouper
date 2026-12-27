@@ -189,7 +189,7 @@
         <csrfguard.version>4.1.4</csrfguard.version><!-- 4.5.0+ gives more CSRF errors -->
         <commons.fileupload.version>1.6.0</commons.fileupload.version>
         <jstl.version>1.2.2</jstl.version>
-        <taglibs.standard.version>1.1.2</taglibs.standard.version>
+        <taglibs.standard.version>1.2.5</taglibs.standard.version>
         <jsp.version>2.3.3</jsp.version>
         <xercesimpl.version>2.12.2</xercesimpl.version>
         <nimbus.oauth2.oidc.sdk>11.30.1</nimbus.oauth2.oidc.sdk>
@@ -469,10 +469,23 @@
                 <artifactId>javax.servlet.jsp.jstl-api</artifactId>
                 <version>${jstl.version}</version>
             </dependency>
+            <!-- GRP-7714: replaces taglibs:standard.  jstlel has the org.apache.taglibs.standard.tag.el classes, which the
+                 grouper message and param tags use.  The spec classes come from javax.servlet.jsp.jstl-api -->
             <dependency>
-                <groupId>taglibs</groupId>
-                <artifactId>standard</artifactId>
+                <groupId>org.apache.taglibs</groupId>
+                <artifactId>taglibs-standard-impl</artifactId>
                 <version>${taglibs.standard.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.taglibs</groupId>
+                <artifactId>taglibs-standard-jstlel</artifactId>
+                <version>${taglibs.standard.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.apache.taglibs</groupId>
+                        <artifactId>taglibs-standard-spec</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
               <groupId>com.auth0</groupId>
