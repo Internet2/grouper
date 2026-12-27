@@ -44,7 +44,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
@@ -64,10 +63,6 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import javax.servlet.jsp.jstl.fmt.LocalizationContext;
 
-import org.apache.commons.fileupload.FileItem;
-import org.apache.commons.fileupload.FileItemFactory;
-import org.apache.commons.fileupload.disk.DiskFileItemFactory;
-import org.apache.commons.fileupload.servlet.ServletFileUpload;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.logging.Log;
@@ -139,12 +134,6 @@ public class GrouperUiFilter implements Filter {
   static {
     GrouperStatusServlet.registerStartup();
   }
-
-  /** keep 100k in memory, why not */
-  private static FileItemFactory fileItemFactory = new DiskFileItemFactory(100000, null);
-
-  /** Create a new file upload handler */
-  private static ServletFileUpload upload = new ServletFileUpload(fileItemFactory);
 
   /**
    * get the request locale or null if there is no request is scope...
@@ -223,25 +212,6 @@ public class GrouperUiFilter implements Filter {
     return propertiesSettings;
   }
   
-  /**
-   * get the list of file items, cache these in request
-   * @return the list of file items
-   */
-  @SuppressWarnings("unchecked")
-  public static List<FileItem> fileItems() {
-    HttpServletRequest httpServletRequest = retrieveHttpServletRequest();
-    List<FileItem> fileItems = (List<FileItem>)httpServletRequest.getAttribute("fileItems");
-    if (fileItems == null) {
-      try {
-        fileItems = upload.parseRequest(httpServletRequest);
-        httpServletRequest.setAttribute("fileItems", fileItems);
-      } catch (Exception e) {
-       throw new RuntimeException(e);
-      }
-    }
-    return fileItems;
-  }
-
   /**
    * find the request parameter names by prefix
    * @param prefix

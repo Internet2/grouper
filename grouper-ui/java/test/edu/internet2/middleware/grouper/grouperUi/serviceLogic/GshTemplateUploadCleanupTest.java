@@ -9,15 +9,13 @@ import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.apache.commons.fileupload.FileItem;
-import org.apache.commons.fileupload.disk.DiskFileItem;
-import org.apache.commons.fileupload.disk.DiskFileItemFactory;
-
 import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateInputConfig;
 import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateInputConfigAndValue;
 import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateInputType;
 import edu.internet2.middleware.grouper.cfg.dbConfig.ConfigItemFormElement;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFile;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFileFakePart;
 import junit.framework.TestCase;
 import junit.textui.TestRunner;
 
@@ -67,14 +65,10 @@ public class GshTemplateUploadCleanupTest extends TestCase {
   /**
    * @param fileName client file name
    * @return an upload holding a little text
-   * @throws Exception
    */
-  private static FileItem upload(String fileName) throws Exception {
-    FileItem fileItem = new DiskFileItemFactory().createItem("config_gsh_input_upload", "text/plain", false, fileName);
-    OutputStream outputStream = fileItem.getOutputStream();
-    outputStream.write("harmless secPatch145".getBytes(StandardCharsets.UTF_8));
-    outputStream.close();
-    return fileItem;
+  private static GrouperUploadedFile upload(String fileName) {
+    return new GrouperUploadedFile(GrouperUploadedFileFakePart.file("config_gsh_input_upload", fileName,
+        "harmless secPatch145".getBytes(StandardCharsets.UTF_8)));
   }
 
   /**
@@ -131,15 +125,13 @@ public class GshTemplateUploadCleanupTest extends TestCase {
     String name = "secPatch145failed" + GrouperUuid.getUuid() + ".txt";
     int dirsBefore = countUploadDirs();
 
-    DiskFileItem failingItem = new DiskFileItem("config_gsh_input_upload", "text/plain", false, name, 10000, null) {
-
-      /** */
-      private static final long serialVersionUID = 1L;
+    GrouperUploadedFileFakePart failingPart = new GrouperUploadedFileFakePart("config_gsh_input_upload", name,
+        "form-data; name=\"config_gsh_input_upload\"; filename=\"" + name + "\"", "text/plain", new byte[10000]) {
 
       @Override
-      public void write(File file) throws Exception {
+      public void write(String fileName) throws IOException {
         // a partial file, then the failure (disk full, client went away)
-        OutputStream outputStream = new FileOutputStream(file);
+        OutputStream outputStream = new FileOutputStream(fileName);
         outputStream.write(1);
         outputStream.close();
         throw new IOException("secPatch145 write fails");
@@ -147,7 +139,7 @@ public class GshTemplateUploadCleanupTest extends TestCase {
     };
 
     try {
-      GshTemplateFileUpload.writeUpload(failingItem);
+      GshTemplateFileUpload.writeUpload(new GrouperUploadedFile(failingPart));
       fail("write should fail");
     } catch (RuntimeException re) {
       // good

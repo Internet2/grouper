@@ -1,10 +1,12 @@
 package edu.internet2.middleware.grouper.j2ee;
 
+import java.io.File;
 import java.util.Collection;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.servlet.FilterRegistration.Dynamic;
+import javax.servlet.MultipartConfigElement;
 import javax.servlet.ServletContainerInitializer;
 import javax.servlet.ServletContext;
 import javax.servlet.ServletException;
@@ -149,6 +151,8 @@ public class CommonServletContainerInitializer implements ServletContainerInitia
           for (String urlPattern : urlPatterns) {
             uiServlet.addMapping(urlPattern);
           }
+          // GRP-7705: file uploads are parsed by the container (GrouperRequestWrapper calls getParts()), which needs this
+          uiServlet.setMultipartConfig(uiServletMultipartConfigElement());
           
           String owaspJavascriptServletName = "OwaspJavaScriptServlet";
           Class owaspJavascriptServletClass = Class.forName("org.owasp.csrfguard.servlet.JavaScriptServlet");
@@ -324,6 +328,40 @@ public class CommonServletContainerInitializer implements ServletContainerInitia
         thread.start();
       }
 
+  }
+
+  /** uploads up to this many bytes stay in memory, bigger ones go to a temp file in the multipart location */
+  static final int UI_UPLOAD_FILE_SIZE_THRESHOLD = 100000;
+
+  /**
+   * <pre>
+   * multipart config of the UI servlet, from grouper-ui.properties:
+   *   file.upload.max.bytes: most bytes a multipart request may have (default 10000000), like the
+   *     commons-fileupload sizeMax used before GRP-7705.  No limit per file (maxFileSize -1), there was none before.
+   *   file.upload.temp.dir: where uploads bigger than 100000 bytes are stored while the request runs.  Blank is
+   *     java.io.tmpdir (not the Tomcat work dir), a relative path is relative to the working directory, like before.
+   *     Created if it does not exist (Tomcat will not create it).
+   * Read once at startup, so a change needs a restart (it was cached in a static before too).
+   * </pre>
+   * @return the multipart config
+   */
+  static MultipartConfigElement uiServletMultipartConfigElement() {
+    String tempDir = GrouperUiConfigInApi.retrieveConfig().propertyValueString("file.upload.temp.dir");
+    File location = null;
+    if (StringUtils.isBlank(tempDir)) {
+      location = new File(System.getProperty("java.io.tmpdir"));
+    } else {
+      location = new File(tempDir).getAbsoluteFile();
+      if (!location.exists()) {
+        if (location.mkdirs() || location.isDirectory()) {
+          LOG.warn("Created upload temp dir: " + GrouperUtil.fileCanonicalPath(location));
+        } else {
+          LOG.error("Cannot create upload temp dir, uploads will fail: " + GrouperUtil.fileCanonicalPath(location));
+        }
+      }
+    }
+    int maxBytes = GrouperUiConfigInApi.retrieveConfig().propertyValueInt("file.upload.max.bytes", 10000000);
+    return new MultipartConfigElement(location.getAbsolutePath(), -1L, maxBytes, UI_UPLOAD_FILE_SIZE_THRESHOLD);
   }
 
   /**

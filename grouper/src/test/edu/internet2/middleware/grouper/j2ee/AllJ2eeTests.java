@@ -31,6 +31,7 @@ public class AllJ2eeTests {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.j2ee");
     //$JUnit-BEGIN$
     suite.addTestSuite(AuthenticationCredentialPolicyTest.class);
+    suite.addTestSuite(CommonServletContainerInitializerMultipartTest.class);
     suite.addTestSuite(GrouperUiUrlOperationGuardJsTest.class);
     //$JUnit-END$
     suite.addTest(AllStatusTests.suite());

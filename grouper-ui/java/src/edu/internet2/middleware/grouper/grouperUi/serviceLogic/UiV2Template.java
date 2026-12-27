@@ -24,7 +24,6 @@ import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
-import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -73,6 +72,7 @@ import edu.internet2.middleware.grouper.grouperUi.beans.ui.ServiceAction;
 import edu.internet2.middleware.grouper.grouperUi.beans.ui.TextContainer;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
 import edu.internet2.middleware.grouper.j2ee.GrouperRequestWrapper;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFile;
 import edu.internet2.middleware.grouper.privs.AccessPrivilege;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
 import edu.internet2.middleware.grouper.subj.SubjectHelper;
@@ -223,9 +223,9 @@ public class UiV2Template {
         if (grouperRequestWrapper == null) {
           continue;
         }
-        FileItem gshTemplateFile = grouperRequestWrapper.isMultipart() ? grouperRequestWrapper.getParameterFileItem("config_"+gshTemplateInputConfig.getName()): null;
+        GrouperUploadedFile gshTemplateFile = grouperRequestWrapper.isMultipart() ? grouperRequestWrapper.getParameterUploadedFile("config_"+gshTemplateInputConfig.getName()): null;
         if (gshTemplateFile != null) {
-          String fileName = StringUtils.defaultString(gshTemplateFile == null ? "" : gshTemplateFile.getName());
+          String fileName = StringUtils.defaultString(gshTemplateFile.getFileName());
           try {
             // check the user may run this template on this owner, then write under a new temp dir using only a
             // sanitized basename of the client file name (it could contain ../)

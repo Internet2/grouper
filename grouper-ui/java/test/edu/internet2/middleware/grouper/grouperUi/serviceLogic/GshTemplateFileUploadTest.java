@@ -1,11 +1,7 @@
 package edu.internet2.middleware.grouper.grouperUi.serviceLogic;
 
 import java.io.File;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-
-import org.apache.commons.fileupload.FileItem;
-import org.apache.commons.fileupload.disk.DiskFileItemFactory;
 
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
@@ -18,6 +14,8 @@ import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.helper.SubjectTestHelper;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFile;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFileFakePart;
 import edu.internet2.middleware.grouper.privs.PrivilegeHelper;
 import junit.textui.TestRunner;
 
@@ -104,14 +102,10 @@ public class GshTemplateFileUploadTest extends GrouperTest {
   /**
    * @param fileName client file name
    * @return an upload holding a little text
-   * @throws Exception
    */
-  private static FileItem upload(String fileName) throws Exception {
-    FileItem fileItem = new DiskFileItemFactory().createItem("config_gsh_input_upload", "text/plain", false, fileName);
-    OutputStream outputStream = fileItem.getOutputStream();
-    outputStream.write("harmless".getBytes(StandardCharsets.UTF_8));
-    outputStream.close();
-    return fileItem;
+  private static GrouperUploadedFile upload(String fileName) {
+    return new GrouperUploadedFile(GrouperUploadedFileFakePart.file("config_gsh_input_upload", fileName,
+        "harmless".getBytes(StandardCharsets.UTF_8)));
   }
 
   /**

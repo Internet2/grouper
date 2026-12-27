@@ -20,7 +20,6 @@ import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
-import org.apache.commons.fileupload.FileItem;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -66,6 +65,7 @@ import edu.internet2.middleware.grouper.internal.dao.QueryOptions;
 import edu.internet2.middleware.grouper.internal.dao.hib3.Hib3DAOFactory;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
 import edu.internet2.middleware.grouper.j2ee.GrouperRequestWrapper;
+import edu.internet2.middleware.grouper.j2ee.GrouperUploadedFile;
 import edu.internet2.middleware.grouper.misc.GrouperCheckConfig;
 import edu.internet2.middleware.grouper.misc.GrouperDAOFactory;
 import edu.internet2.middleware.grouper.misc.GrouperVersion;
@@ -1977,7 +1977,7 @@ public class UiV2Configure {
           return;
         }
         
-        FileItem importConfigFile = grouperRequestWrapper.getParameterFileItem("importConfigFile");
+        GrouperUploadedFile importConfigFile = grouperRequestWrapper.getParameterUploadedFile("importConfigFile");
 
         if (importConfigFile == null) {
           
@@ -1987,7 +1987,7 @@ public class UiV2Configure {
           return;
         }
 
-        String fileName = StringUtils.defaultString(importConfigFile == null ? "" : importConfigFile.getName());
+        String fileName = StringUtils.defaultString(importConfigFile.getFileName());
 
         // GRP-2836: Configuration file upload fails on browsers that include full file path
         if (fileName.contains("/")) {
