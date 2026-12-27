@@ -6,6 +6,7 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import edu.internet2.middleware.grouper.misc.GrouperCloneable;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.collections.MultiKey;
 
 /**
  * 
@@ -37,6 +38,34 @@ public class ProvisioningUpdatableAttributeAndValue implements GrouperCloneable 
     this.compareValue = compareValue;
   }
 
+  /**
+   * for a membership matching id that is a MultiKey: the keys as strings, compared instead of a compareValue string of
+   * the whole MultiKey to save memory.  This is the MultiKey itself if its keys are all strings
+   */
+  private MultiKey compareMultiKey;
+
+  /**
+   * @param multiKey
+   * @return the multiKey if its keys are all strings, else a MultiKey of each key as a string, like MultiKey.toString()
+   */
+  private static MultiKey compareMultiKey(MultiKey multiKey) {
+    boolean allStrings = true;
+    for (int i = 0; i < multiKey.size(); i++) {
+      if (!(multiKey.getKey(i) instanceof String)) {
+        allStrings = false;
+        break;
+      }
+    }
+    if (allStrings) {
+      return multiKey;
+    }
+    Object[] keys = new Object[multiKey.size()];
+    for (int i = 0; i < multiKey.size(); i++) {
+      keys[i] = String.valueOf(multiKey.getKey(i));
+    }
+    return new MultiKey(keys);
+  }
+
   /** 
    * clone an object (deep clone, on fields that make sense)
    * @see Object#clone()
@@ -48,6 +77,7 @@ public class ProvisioningUpdatableAttributeAndValue implements GrouperCloneable 
     clone.attributeName = this.attributeName;
     clone.attributeValue = this.attributeValue;
     clone.compareValue = this.compareValue;
+    clone.compareMultiKey = this.compareMultiKey;
     clone.currentValue = this.currentValue;
     return clone;
   }
@@ -55,7 +85,7 @@ public class ProvisioningUpdatableAttributeAndValue implements GrouperCloneable 
   
   @Override
   public String toString() {
-    return "[" + this.attributeName + ", val: " + this.attributeValue + ", compareVal: " + this.compareValue + (this.currentValue == null ? "" : (", currentValue: " + this.currentValue) ) + "]";
+    return "[" + this.attributeName + ", val: " + this.attributeValue + ", compareVal: " + (this.compareMultiKey != null ? this.compareMultiKey : this.compareValue) + (this.currentValue == null ? "" : (", currentValue: " + this.currentValue) ) + "]";
   }
 
   /**
@@ -85,7 +115,11 @@ public class ProvisioningUpdatableAttributeAndValue implements GrouperCloneable 
           .retrieveGrouperProvisioningCompare().attributeValueForCompareEntity(
           attributeName, attributeValue);
     } else if (grouperProvisioningConfigurationAttributeType == GrouperProvisioningConfigurationAttributeType.membership) {
-      this.compareValue = GrouperUtil.stringValue(attributeValue);
+      if (attributeValue instanceof MultiKey) {
+        this.compareMultiKey = compareMultiKey((MultiKey)attributeValue);
+      } else {
+        this.compareValue = GrouperUtil.stringValue(attributeValue);
+      }
     } else {
       throw new RuntimeException("Not expecting type: " + grouperProvisioningConfigurationAttributeType);
     }
@@ -152,6 +186,7 @@ public class ProvisioningUpdatableAttributeAndValue implements GrouperCloneable 
       this.hashCode = new HashCodeBuilder()
           .append( this.attributeName)
           .append( this.compareValue)
+          .append( this.compareMultiKey)
           .toHashCode();
     }
     return this.hashCode;
@@ -170,6 +205,7 @@ public class ProvisioningUpdatableAttributeAndValue implements GrouperCloneable 
     return new EqualsBuilder()
       .append(this.attributeName, other.attributeName)
       .append(this.compareValue, other.compareValue)
+      .append(this.compareMultiKey, other.compareMultiKey)
       .isEquals();
   }
   
