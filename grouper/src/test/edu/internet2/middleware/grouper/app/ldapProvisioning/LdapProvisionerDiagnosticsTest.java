@@ -227,6 +227,9 @@ public class LdapProvisionerDiagnosticsTest extends GrouperProvisioningBaseTest 
       GrouperProvisioningOutput grouperProvisioningOutput = provisioner.provision(GrouperProvisioningType.diagnostics);
       assertEquals(0, grouperProvisioningOutput.getRecordsWithErrors());
       validateNoErrors(grouperProvisioningDiagnosticsContainer);
+      // a skipped insert is only a note or warning in the report, so show the report if the member was not added
+      assertTrue(grouperProvisioningDiagnosticsContainer.getReportFinal(),
+          grouperProvisioningDiagnosticsContainer.getReportFinal().contains("Found membership in target after inserting"));
     }
     
     ldapEntries = LdapSessionUtils.ldapSession().list("personLdap", "ou=Groups,dc=example,dc=edu", LdapSearchScope.SUBTREE_SCOPE, "(objectClass=groupOfNames)", new String[] {"objectClass", "cn", "member", "businessCategory", "description"}, null);
