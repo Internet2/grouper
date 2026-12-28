@@ -1,6 +1,7 @@
 package edu.internet2.middleware.grouper.app.emma;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.logging.Log;
 
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioner;
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningEntity;
@@ -62,6 +64,60 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
    * 500 matches the max page size
    */
   private static final int MEMBERSHIPS_BATCH_SIZE = 500;
+
+  /**
+   * logger
+   */
+  private static final Log LOG = GrouperUtil.getLog(EmmaTargetDao.class);
+
+  /**
+   * max number of member ids in a log message
+   */
+  private static final int MAX_MEMBER_IDS_TO_LOG = 20;
+
+  /**
+   * ids of the members which are opted out in Emma, from what was retrieved in this run (this object is for one run).
+   * The memberStatusId attribute cannot be used for this, since attributes which are not configured are taken out of the target entity
+   */
+  private final Set<Long> optedOutMemberIds = Collections.synchronizedSet(new HashSet<Long>());
+
+  /**
+   * keep track of whether a member from Emma is opted out
+   * @param emmaUser
+   */
+  private void trackOptedOut(EmmaUser emmaUser) {
+    if (emmaUser == null || emmaUser.getId() == null) {
+      return;
+    }
+    if (StringUtils.equals("o", emmaUser.getMemberStatusId())) {
+      this.optedOutMemberIds.add(emmaUser.getId());
+    } else {
+      this.optedOutMemberIds.remove(emmaUser.getId());
+    }
+  }
+
+  /**
+   * Grouper does not undo an opt out, since it could be the person who unsubscribed.  So if an opted out member is added to a group, 
+   * log a warning that the member will not get mailings
+   * @param groupId
+   * @param memberIds
+   */
+  private void warnIfOptedOut(String groupId, List<Long> memberIds) {
+    List<Long> optedOut = new ArrayList<Long>();
+    for (Long memberId : memberIds) {
+      if (this.optedOutMemberIds.contains(memberId)) {
+        optedOut.add(memberId);
+      }
+    }
+    if (optedOut.size() == 0) {
+      return;
+    }
+    GrouperUtil.mapAddValue(this.getGrouperProvisioner().getDebugMap(), "emmaOptedOutMembersAddedToGroups", optedOut.size());
+    LOG.warn("Emma provisioner '" + this.getGrouperProvisioner().getConfigId() + "' added " + optedOut.size() + " opted out member(s) to Emma group " 
+        + groupId + ".  They will not get mailings until they are opted in again in Emma, Grouper does not do that.  Member ids: "
+        + StringUtils.join(optedOut.subList(0, Math.min(MAX_MEMBER_IDS_TO_LOG, optedOut.size())), ", ") 
+        + (optedOut.size() > MAX_MEMBER_IDS_TO_LOG ? ", ..." : ""));
+  }
 
   @Override
   public boolean loggingStart() {
@@ -225,6 +281,7 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
 
     try {
       for (EmmaUser emmaUser : EmmaApiCommands.retrieveEmmaUsers(this.configId())) {
+        this.trackOptedOut(emmaUser);
         results.add(emmaUser.toProvisioningEntity());
       }
       return new TargetDaoRetrieveAllEntitiesResponse(results);
@@ -241,6 +298,7 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
       EmmaUser emmaUser = EmmaApiCommands.retrieveEmmaUserByAttribute(this.configId(),
           targetDaoRetrieveEntityRequest.getSearchAttribute(),
           targetDaoRetrieveEntityRequest.getSearchAttributeValue());
+      this.trackOptedOut(emmaUser);
 
       TargetDaoRetrieveEntityResponse targetDaoRetrieveEntityResponse = new TargetDaoRetrieveEntityResponse(
           emmaUser == null ? null : emmaUser.toProvisioningEntity());
@@ -264,7 +322,12 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
       // Emma members/add is keyed on email: it creates the member, or updates the member with that email
       EmmaUser createdUser = EmmaApiCommands.createEmmaUser(this.configId(), emmaUser);
 
+      this.trackOptedOut(createdUser);
+
       targetEntity.setId(String.valueOf(createdUser.getId()));
+
+      // the member was already in Emma (e.g. not found since matching on a custom field), so Grouper did not create it
+      targetEntity.setInsertFoundExisting(createdUser.getAdded() != null && !createdUser.getAdded());
       markProvisioned(targetEntity, true);
 
       return new TargetDaoInsertEntityResponse();
@@ -320,8 +383,11 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
       switch (this.emmaConfiguration().getEmmaDeleteEntityStrategy()) {
         case optOut:
           // opted out members are still listed in Emma, so dont opt out again if already opted out
-          if (!StringUtils.equals("o", targetEntity.retrieveAttributeValueString("memberStatusId"))) {
+          if (this.optedOutMemberIds.contains(emmaUser.getId())) {
+            GrouperUtil.mapAddValue(this.getGrouperProvisioner().getDebugMap(), "emmaOptOutSkippedAlreadyOptedOut", 1);
+          } else {
             EmmaApiCommands.optOutEmmaUser(configId, emmaUser.getId());
+            this.optedOutMemberIds.add(emmaUser.getId());
           }
           break;
         case purge:
@@ -395,7 +461,9 @@ public class EmmaTargetDao extends GrouperProvisionerTargetDaoBase {
         List<ProvisioningMembership> memberships = groupIdToMemberships.get(groupId);
         RuntimeException runtimeException = null;
         try {
-          EmmaApiCommands.addEmmaGroupMemberships(configId, GrouperUtil.longValue(groupId), memberIds(memberships));
+          List<Long> memberIds = memberIds(memberships);
+          EmmaApiCommands.addEmmaGroupMemberships(configId, GrouperUtil.longValue(groupId), memberIds);
+          this.warnIfOptedOut(groupId, memberIds);
         } catch (RuntimeException e) {
           runtimeException = e;
         }

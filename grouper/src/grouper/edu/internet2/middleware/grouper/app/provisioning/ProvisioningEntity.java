@@ -35,6 +35,30 @@ public class ProvisioningEntity extends ProvisioningUpdatable {
   }
 
   /**
+   * true if an insert was sent to the target, but the target already had this entity (e.g. the target adds or updates by email).
+   * Then the entity is not recorded as created by Grouper, unless Grouper created it before
+   */
+  private boolean insertFoundExisting = false;
+
+  /**
+   * true if an insert was sent to the target, but the target already had this entity (e.g. the target adds or updates by email).
+   * Then the entity is not recorded as created by Grouper, unless Grouper created it before
+   * @return true if already there
+   */
+  public boolean isInsertFoundExisting() {
+    return insertFoundExisting;
+  }
+
+  /**
+   * true if an insert was sent to the target, but the target already had this entity (e.g. the target adds or updates by email).
+   * Then the entity is not recorded as created by Grouper, unless Grouper created it before
+   * @param insertFoundExisting
+   */
+  public void setInsertFoundExisting(boolean insertFoundExisting) {
+    this.insertFoundExisting = insertFoundExisting;
+  }
+
+  /**
    * do a deep clone of the data, but add as many objects as there are objects and membership attribute values, one per wrapper
    * @param provisioningUpdatables
    * @return the cloned list

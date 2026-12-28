@@ -17,7 +17,9 @@ public enum EmmaDeleteEntityStrategy {
   /**
    * opt out the member (PUT /members/{id} with status_to o).  The member stays in Emma and in its
    * groups but gets no more mailings.  Note: opted out members are still listed, so if Grouper keeps
-   * deleting them (e.g. deleteEntitiesIfNotExistInGrouper) the opt out is skipped if already opted out
+   * deleting them (e.g. deleteEntitiesIfNotExistInGrouper) the opt out is skipped if already opted out.
+   * Note: Grouper never opts a member back in, since it could be the person who unsubscribed.  If the person comes
+   * back in Grouper they are added to the Emma groups and a warning is logged, but someone needs to opt them in in Emma
    */
   optOut,
 

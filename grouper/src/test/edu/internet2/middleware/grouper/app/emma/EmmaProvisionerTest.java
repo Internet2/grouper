@@ -12,6 +12,7 @@ import edu.internet2.middleware.grouper.GroupSave;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.StemSave;
+import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioner;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningAttributeValue;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningBaseTest;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningOutput;
@@ -1025,9 +1026,20 @@ public class EmmaProvisionerTest extends GrouperProvisioningBaseTest {
         assertEquals("o", new GcDbAccess().connectionName("grouper").sql("select member_status_id from mock_emma_user where id = ?")
             .addBindVar(memberId1).select(String.class));
 
-        // another run should not fail or re-opt-out
+        // another run should not fail or re-opt-out.  The full sync tries to delete again since deleteEntitiesIfNotExistInGrouper
         provision(isFull);
         assertEquals(2, countActiveUsers());
+        if (isFull) {
+          assertEquals(1, GrouperUtil.intValue(GrouperProvisioner.retrieveInternalLastProvisioner().getDebugMap().get("emmaOptOutSkippedAlreadyOptedOut"), 0));
+        }
+
+        // if the person comes back then they are in the group, but Grouper does not opt them in.  There is a warning
+        testGroup.addMember(SubjectTestHelper.SUBJ1);
+        provision(isFull);
+        assertEquals(2, countMemberships());
+        assertEquals("o", new GcDbAccess().connectionName("grouper").sql("select member_status_id from mock_emma_user where id = ?")
+            .addBindVar(memberId1).select(String.class));
+        assertEquals(1, GrouperUtil.intValue(GrouperProvisioner.retrieveInternalLastProvisioner().getDebugMap().get("emmaOptedOutMembersAddedToGroups"), 0));
         break;
       case purge:
         assertEquals(1, countAllUsers());
@@ -1183,6 +1195,64 @@ public class EmmaProvisionerTest extends GrouperProvisioningBaseTest {
     provision(isFull);
 
     assertEquals(0, countMemberships());
+  }
+
+  /**
+   * GRP-7674: matching on a custom field, and someone already added the member to Emma by hand without the custom field.  Grouper does 
+   * not find the member and adds it, and Emma says the email was already there.  Grouper did not create the member so should not 
+   * archive it later.  A member which Grouper did create is archived, also after leaving and coming back
+   */
+  public void testFullSyncInsertFindsExistingMember() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    EmmaProvisionerTestConfigInput configInput = new EmmaProvisionerTestConfigInput()
+        .assignConfigId("emmaProvisioner")
+        .addExtraConfig("deleteEntitiesIfNotExistInGrouper", "false")
+        .addExtraConfig("deleteEntitiesIfGrouperCreated", "true")
+        .addExtraConfig("numberOfEntityAttributes", "3")
+        .addExtraConfig("targetEntityAttribute.2.name", EmmaUser.CUSTOM_FIELD_ATTRIBUTE_PREFIX + "penn_id")
+        .addExtraConfig("targetEntityAttribute.2.translateExpressionType", "grouperProvisioningEntityField")
+        .addExtraConfig("targetEntityAttribute.2.translateFromGrouperProvisioningEntityField", "subjectId")
+        .addExtraConfig("entityMatchingAttributeCount", "2")
+        .addExtraConfig("entityMatchingAttribute0name", "id")
+        .addExtraConfig("entityMatchingAttribute1name", EmmaUser.CUSTOM_FIELD_ATTRIBUTE_PREFIX + "penn_id")
+        .addExtraConfig("entityAttributeValueCache2has", "true")
+        .addExtraConfig("entityAttributeValueCache2source", "target")
+        .addExtraConfig("entityAttributeValueCache2type", "entityAttribute")
+        .addExtraConfig("entityAttributeValueCache2entityAttribute", EmmaUser.CUSTOM_FIELD_ATTRIBUTE_PREFIX + "penn_id");
+
+    Group testGroup = setupProvisioning(configInput, true, true, SubjectTestHelper.SUBJ0, SubjectTestHelper.SUBJ1);
+
+    // same email as SUBJ0 but no penn_id
+    EmmaUser seeded = createUser(SubjectTestHelper.SUBJ0.getAttributeValue("email"), "Preexisting", "Member");
+
+    // the second time SUBJ1 comes back after being archived
+    for (int i = 0; i < 2; i++) {
+      
+      if (i == 1) {
+        testGroup.addMember(SubjectTestHelper.SUBJ0);
+        testGroup.addMember(SubjectTestHelper.SUBJ1);
+      }
+
+      provision(true);
+  
+      assertEquals("run " + i, 2, countActiveUsers());
+      assertEquals("run " + i, 2, countAllUsers());
+      assertEquals("run " + i, 2, countMemberships());
+      
+      testGroup.deleteMember(SubjectTestHelper.SUBJ0);
+      testGroup.deleteMember(SubjectTestHelper.SUBJ1);
+  
+      provision(true);
+  
+      // SUBJ0 was there before so is still there, SUBJ1 was created by Grouper so is archived
+      assertEquals("run " + i, 0, countMemberships());
+      assertEquals("run " + i, 1, countActiveUsers());
+      assertNotNull("run " + i, EmmaApiCommands.retrieveEmmaUserById(CONFIG_ID, seeded.getId()));
+    }
   }
 
   public void testFullSyncLinksToExistingTargetMember() {

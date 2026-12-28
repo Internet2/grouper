@@ -93,6 +93,30 @@ public class EmmaUser {
    */
   private Map<String, Object> customFields = new HashMap<>();
 
+  /**
+   * from the response of a member add: true if Emma added the member, false if a member with that email was already there
+   * (or was archived).  Null if not from a member add.  Not a column in the mock table
+   */
+  private Boolean added;
+
+  /**
+   * from the response of a member add: true if Emma added the member, false if a member with that email was already there
+   * (or was archived).  Null if not from a member add
+   * @return if added
+   */
+  public Boolean getAdded() {
+    return added;
+  }
+
+  /**
+   * from the response of a member add: true if Emma added the member, false if a member with that email was already there
+   * (or was archived).  Null if not from a member add
+   * @param added
+   */
+  public void setAdded(Boolean added) {
+    this.added = added;
+  }
+
   public Long getId() {
     return id;
   }

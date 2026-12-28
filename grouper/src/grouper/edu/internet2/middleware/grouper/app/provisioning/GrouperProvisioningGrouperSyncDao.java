@@ -1048,7 +1048,12 @@ public class GrouperProvisioningGrouperSyncDao {
           && GrouperUtil.booleanValue(grouperTargetEntity.getProvisioned(), false)) {
         gcGrouperSyncMember.setInTarget(true);
         gcGrouperSyncMember.setInTargetStart(nowTimestamp);
-        gcGrouperSyncMember.setInTargetInsertOrExists(true);
+        if (!grouperTargetEntity.isInsertFoundExisting()) {
+          gcGrouperSyncMember.setInTargetInsertOrExists(true);
+        } else if (StringUtils.isBlank(gcGrouperSyncMember.getInTargetInsertOrExistsDb())) {
+          // the target already had it.  If there is a value then keep it, e.g. grouper created it, archived it, and now it is back
+          gcGrouperSyncMember.setInTargetInsertOrExists(false);
+        }
         //gcGrouperSyncMember.setLastUserMetadataSync(nowTimestamp);
         gcGrouperSyncMember.setErrorMessage(null);
         gcGrouperSyncMember.setErrorTimestamp(null);

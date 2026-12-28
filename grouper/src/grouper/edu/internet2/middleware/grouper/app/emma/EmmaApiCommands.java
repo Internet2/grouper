@@ -427,7 +427,7 @@ public class EmmaApiCommands {
    * where status is the member status (a active, e error, o opt-out)
    * @param configId the id of the external system
    * @param emmaUser the user to add
-   * @return the user with id and memberStatusId from the response
+   * @return the user with id, memberStatusId, and added from the response
    */
   public static EmmaUser createEmmaUser(String configId, EmmaUser emmaUser) {
     Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
@@ -450,7 +450,8 @@ public class EmmaApiCommands {
       }
       emmaUser.setId(memberId);
       emmaUser.setMemberStatusId(GrouperUtil.jsonJacksonGetString(jsonNode, "status"));
-      debugMap.put("added", GrouperUtil.jsonJacksonGetBoolean(jsonNode, "added"));
+      emmaUser.setAdded(GrouperUtil.jsonJacksonGetBoolean(jsonNode, "added"));
+      debugMap.put("added", emmaUser.getAdded());
       debugMap.put("memberId", memberId);
       return emmaUser;
 
