@@ -16,6 +16,7 @@ import edu.internet2.middleware.grouper.SubjectFinder;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
 import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSync;
+import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncErrorCode;
 import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncGroup;
 import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncMember;
 import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncMembership;
@@ -1726,6 +1727,13 @@ public class GrouperProvisioningGrouperSyncDao {
         continue;
       }
 
+      // GRP-7664: if there is a match error then more than one matched, so it is not known to be gone from the target.
+      // Leave it in target, otherwise the next run clears the cached target values, and those are needed to not delete memberships
+      if (!exists && provisioningGroupWrapper.getErrorCode() == GcGrouperSyncErrorCode.MAT 
+          && gcGrouperSyncGroup.getInTarget() != null && gcGrouperSyncGroup.getInTarget()) {
+        continue;
+      }
+
       boolean wasInTarget = gcGrouperSyncGroup.getInTarget() != null && !gcGrouperSyncGroup.getInTarget();
       if (gcGrouperSyncGroup.getInTarget() == null || exists !=  gcGrouperSyncGroup.getInTarget()) {
 
@@ -1767,6 +1775,13 @@ public class GrouperProvisioningGrouperSyncDao {
           .getGcGrouperSyncMember();
 
       if (gcGrouperSyncMember == null) {
+        continue;
+      }
+
+      // GRP-7664: if there is a match error then more than one matched, so it is not known to be gone from the target.
+      // Leave it in target, otherwise the next run clears the cached target values, and those are needed to not delete memberships
+      if (!exists && provisioningEntityWrapper.getErrorCode() == GcGrouperSyncErrorCode.MAT 
+          && gcGrouperSyncMember.getInTarget() != null && gcGrouperSyncMember.getInTarget()) {
         continue;
       }
 
