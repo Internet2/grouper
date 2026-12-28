@@ -2487,7 +2487,6 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
       boolean leftIsInteger = (leftFieldType == GrouperDataFieldType.integer || leftFieldType == GrouperDataFieldType.timestamp || leftFieldType == GrouperDataFieldType.bool);
       boolean rightIsInteger = (rightFieldType == GrouperDataFieldType.integer || rightFieldType == GrouperDataFieldType.timestamp || rightFieldType == GrouperDataFieldType.bool);
       boolean leftIsString = (leftFieldType == GrouperDataFieldType.string);
-      boolean rightIsString = (rightFieldType == GrouperDataFieldType.string);
 
       if (leftIsInteger != rightIsInteger) {
         throw new RuntimeException("attributeCompare fields must be compatible types. Left: " + leftFieldAlias + " (" + leftFieldType
@@ -2525,46 +2524,31 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
         label = ">=";
       }
 
-      // build SQL
-      // bind var order must match execution order: left_field_id, [left_offset], right_field_id, [right_offset]
       boolean isOrderingComparison = (comparisonNode instanceof ASTLTNode || comparisonNode instanceof ASTLENode
           || comparisonNode instanceof ASTGTNode || comparisonNode instanceof ASTGENode);
 
       boolean stringOrdering = leftIsString && isOrderingComparison;
-      if (stringOrdering) {
-        // GRP-7659: string fields are ordered by their text in grouper_dictionary (no math on strings, so no offsets)
-        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa_cc1, grouper_dictionary gd_cc1 "
-            + "where gdrfa_cc1.data_row_assign_internal_id = gdra.internal_id "
-            + "and gdrfa_cc1.data_field_internal_id = ? "
-            + "and gd_cc1.internal_id = gdrfa_cc1.value_dictionary_internal_id "
-            + "and gd_cc1.the_text " + operator + " "
-            + "(select gd_cc2.the_text from grouper_data_row_field_assign gdrfa_cc2, grouper_dictionary gd_cc2 "
-            + "where gdrfa_cc2.data_row_assign_internal_id = gdra.internal_id "
-            + "and gdrfa_cc2.data_field_internal_id = ? "
-            + "and gd_cc2.internal_id = gdrfa_cc2.value_dictionary_internal_id)) ");
-      } else {
-        String leftCol = leftIsString ? "value_dictionary_internal_id" : "value_integer";
-        String rightCol = rightIsString ? "value_dictionary_internal_id" : "value_integer";
 
-        String leftExpr = "gdrfa_cc1." + leftCol;
-        if (leftMathOffset != null) {
-          leftExpr = "(" + leftExpr + " + ?)";
-        }
-
-        // SQL: left_field_id bind, then left_offset bind (if any), then comparison with right subquery
-        // right_field_id bind, then right_offset bind (if any)
-        grouperJexlScriptPart.getWhereClause().append("exists (select 1 from grouper_data_row_field_assign gdrfa_cc1 "
-            + "where gdrfa_cc1.data_row_assign_internal_id = gdra.internal_id "
-            + "and gdrfa_cc1.data_field_internal_id = ? "
-            + "and " + leftExpr + " " + operator + " "
-            + "(select gdrfa_cc2." + rightCol + (rightMathOffset != null ? " + ?" : "")
-            + " from grouper_data_row_field_assign gdrfa_cc2 "
-            + "where gdrfa_cc2.data_row_assign_internal_id = gdra.internal_id "
-            + "and gdrfa_cc2.data_field_internal_id = ?)) ");
+      // a + 5 < b + 2 is the same as a + 3 < b, so there is at most one offset, and it is on the left.
+      // an offset is bound right after the field it goes with, so it must be right after it in the SQL too
+      Long mathOffset = null;
+      if (leftMathOffset != null || rightMathOffset != null) {
+        mathOffset = (leftMathOffset == null ? 0L : leftMathOffset) - (rightMathOffset == null ? 0L : rightMathOffset);
       }
 
-      grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareLeft", leftFieldAlias, leftMathOffset));
-      grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareRight", rightFieldAlias, rightMathOffset));
+      // either field can have more than one value in the row, so compare every left value with every right value
+      if (comparisonNode instanceof ASTNENode) {
+        // both fields have a value, and no value is in both.  field != 'value' also means no value is equal
+        grouperJexlScriptPart.getWhereClause().append("(").append(attributeCompareExistsSql(leftIsString, false, null, null))
+          .append(" and not ").append(attributeCompareExistsSql(leftIsString, false, "=", mathOffset)).append(") ");
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareLeft", leftFieldAlias, null));
+        grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareRight", rightFieldAlias, null));
+      } else {
+        // at least one pair of values matches
+        grouperJexlScriptPart.getWhereClause().append(attributeCompareExistsSql(leftIsString, stringOrdering, operator, mathOffset)).append(" ");
+      }
+      grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareLeft", leftFieldAlias, mathOffset));
+      grouperJexlScriptPart.getArguments().add(new MultiKey("attributeCompareRight", rightFieldAlias, null));
 
       // build display description
       String leftDisplay = leftFieldAlias + (leftMathOffset != null ? (leftMathOffset >= 0 ? " + " + leftMathOffset : " - " + (-leftMathOffset)) : "");
@@ -2959,6 +2943,39 @@ public class GrouperLoaderJexlScriptFullSync extends OtherJobBase {
   private static boolean isStringField(GrouperJexlScriptAnalysis grouperJexlScriptAnalysis, String fieldAlias) {
     GrouperDataFieldConfig grouperDataFieldConfig = grouperJexlScriptAnalysis.getGrouperDataEngine().getFieldConfigByAlias().get(fieldAlias.toLowerCase());
     return grouperDataFieldConfig != null && grouperDataFieldConfig.getFieldDataType() == GrouperDataFieldType.string;
+  }
+
+  /**
+   * SQL for attributeCompare(left operator right) in hasRow: the row has a left value and a right value
+   * which match.  a field can have more than one value in the row, so this is a join and not a subquery
+   * which returns one value.  bind vars in order: left field id, offset (if there is one), right field id
+   * @param isString if the fields are strings, false if they are integer, timestamp or boolean
+   * @param stringOrdering GRP-7659: if strings are ordered by their text in grouper_dictionary
+   * @param operator SQL operator, or null to only check that both fields have a value
+   * @param mathOffset number to add to the left value, or null for none
+   * @return the exists SQL
+   */
+  private static String attributeCompareExistsSql(boolean isString, boolean stringOrdering, String operator, Long mathOffset) {
+    String column = isString ? "value_dictionary_internal_id" : "value_integer";
+    StringBuilder sql = new StringBuilder("exists (select 1 from grouper_data_row_field_assign gdrfa_cc1, grouper_data_row_field_assign gdrfa_cc2");
+    if (stringOrdering) {
+      sql.append(", grouper_dictionary gd_cc1, grouper_dictionary gd_cc2");
+    }
+    sql.append(" where gdrfa_cc1.data_row_assign_internal_id = gdra.internal_id and gdrfa_cc2.data_row_assign_internal_id = gdra.internal_id");
+    if (stringOrdering) {
+      sql.append(" and gd_cc1.internal_id = gdrfa_cc1.value_dictionary_internal_id and gd_cc2.internal_id = gdrfa_cc2.value_dictionary_internal_id");
+    }
+    sql.append(" and gdrfa_cc1.data_field_internal_id = ?");
+    if (operator == null) {
+      sql.append(" and gdrfa_cc1.").append(column).append(" is not null and gdrfa_cc2.").append(column).append(" is not null");
+    } else if (stringOrdering) {
+      sql.append(" and gd_cc1.the_text ").append(operator).append(" gd_cc2.the_text");
+    } else {
+      sql.append(" and gdrfa_cc1.").append(column).append(mathOffset == null ? "" : " + ?")
+        .append(" ").append(operator).append(" gdrfa_cc2.").append(column);
+    }
+    sql.append(" and gdrfa_cc2.data_field_internal_id = ?)");
+    return sql.toString();
   }
 
   /**

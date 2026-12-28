@@ -1081,6 +1081,17 @@ public class GrouperAbacScriptTest extends GrouperTest {
     addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "mvCohortEmptyStringStoresNone",
         "affiliationCode == 'fac' && affiliationCohort != null");
 
+    assertRowScripts(grouperSession, groupExtensionToScript, groupExtensionToExpected);
+  }
+
+  /**
+   * make a scripted group for each hasRow predicate, run the full sync, and check the members
+   * @param grouperSession
+   * @param groupExtensionToScript inner hasRow predicate for each group
+   * @param groupExtensionToExpected subject ids expected in each group
+   */
+  private static void assertRowScripts(GrouperSession grouperSession, Map<String, String> groupExtensionToScript,
+      Map<String, Set<String>> groupExtensionToExpected) {
     AttributeDefName attributeDefNameMarker = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptMarker", true);
     AttributeDefName attributeDefNameScript = AttributeDefNameFinder.findByName("etc:attribute:abacJexlScript:grouperJexlScriptJexlScript", true);
 
@@ -1109,7 +1120,71 @@ public class GrouperAbacScriptTest extends GrouperTest {
           .append("] expected ").append(expected).append(" but was ").append(actual).append("\n");
       }
     }
-    assertTrue("multi-valued row delimiter ABAC mismatches:\n" + failures, failures.length() == 0);
+    assertTrue("hasRow ABAC mismatches:\n" + failures, failures.length() == 0);
+  }
+
+  /**
+   * attributeCompare when a field has more than one value in the row, on the right and on the left:
+   * ==, < and > match if any pair of values does, != if both fields have a value and none are equal.
+   * Also math on the right side and on both sides.
+   */
+  public void testAttributeCompareMultiValued() {
+    GrouperAbacTestHelper.setupDataFields();
+
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationCodePrimary.fieldMultiValued").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataField.affiliationDeptNumberPrimary.fieldMultiValued").value("true").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.4.providerDataFieldMultiValuedDelimiter").value(",").store();
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQueryDataField.5.providerDataFieldMultiValuedDelimiter").value(",").store();
+
+    // dept_number:  sub0 staff 135, alum 246.  sub1 stu null, contr 468.  sub2 staff 579.  sub3 fac 135, emer 246
+    new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouperDataProviderQuery.idmAffiliations.providerQuerySqlQuery")
+      .value("select subject_id, affiliation_code, active, org, dept_number, "
+          + "case "
+          + "when subject_id = 'test.subject.0' and affiliation_code = 'staff' then 'staff,alum' "
+          + "when subject_id = 'test.subject.0' and affiliation_code = 'alum' then 'stu,fac' "
+          + "when subject_id = 'test.subject.1' and affiliation_code = 'stu' then 'stu' "
+          + "when subject_id = 'test.subject.1' and affiliation_code = 'contr' then 'staff,stu' "
+          + "when subject_id = 'test.subject.2' and affiliation_code = 'staff' then 'fac,stu' "
+          + "when subject_id = 'test.subject.3' and affiliation_code = 'emer' then 'emer,fac' "
+          + "else null end as affiliation_code_primary, "
+          + "case "
+          + "when subject_id = 'test.subject.0' and affiliation_code = 'staff' then '135,200' "
+          + "when subject_id = 'test.subject.0' and affiliation_code = 'alum' then '200,300' "
+          + "when subject_id = 'test.subject.1' and affiliation_code = 'contr' then '100,200' "
+          + "when subject_id = 'test.subject.2' and affiliation_code = 'staff' then '580,700' "
+          + "when subject_id = 'test.subject.3' and affiliation_code = 'fac' then '135' "
+          + "when subject_id = 'test.subject.3' and affiliation_code = 'emer' then '10,20' "
+          + "else null end as dept_number_primary "
+          + "from testgrouper_field_row_affil").store();
+
+    GrouperDataProviderFullSyncJob.runDaemonStandalone("OTHER_JOB_dataProvider1");
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    Map<String, String> groupExtensionToScript = new LinkedHashMap<String, String>();
+    Map<String, Set<String>> groupExtensionToExpected = new LinkedHashMap<String, Set<String>>();
+
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpStringEquals",
+        "attributeCompare(affiliationCode == affiliationCodePrimary)", "test.subject.0", "test.subject.1", "test.subject.3");
+    // not test.subject.3: the fac row has no primary code, and the emer row has emer as one of two
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpStringNotEquals",
+        "attributeCompare(affiliationCode != affiliationCodePrimary)", "test.subject.0", "test.subject.1", "test.subject.2");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpStringNotEqualsMultiOnLeft",
+        "attributeCompare(affiliationCodePrimary != affiliationCode)", "test.subject.0", "test.subject.1", "test.subject.2");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpStringGreaterThan",
+        "attributeCompare(affiliationCode > affiliationCodePrimary)", "test.subject.0", "test.subject.2");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpIntegerEquals",
+        "attributeCompare(affiliationDeptNumber == affiliationDeptNumberPrimary)", "test.subject.0", "test.subject.3");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpIntegerLessThan",
+        "attributeCompare(affiliationDeptNumber < affiliationDeptNumberPrimary)", "test.subject.0", "test.subject.2");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpMathOnRight",
+        "attributeCompare(affiliationDeptNumber < affiliationDeptNumberPrimary + 1)", "test.subject.0", "test.subject.2", "test.subject.3");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpMathOnBothSides",
+        "attributeCompare(affiliationDeptNumber - 1 == affiliationDeptNumberPrimary - 2)", "test.subject.2");
+    addNullCheckCase(groupExtensionToScript, groupExtensionToExpected, "cmpMathNotEquals",
+        "attributeCompare(affiliationDeptNumber + 1 != affiliationDeptNumberPrimary)", "test.subject.0", "test.subject.1", "test.subject.3");
+
+    assertRowScripts(grouperSession, groupExtensionToScript, groupExtensionToExpected);
   }
 
   /**
