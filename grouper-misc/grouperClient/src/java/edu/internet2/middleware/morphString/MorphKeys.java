@@ -433,7 +433,9 @@ public class MorphKeys {
       }
       if (KEY_1_CONFIG.equals(name)) {
         if (value != null) {
-          settingsFor(settingsByNumber, 1).secretValue = value;
+          // not trimmed here.  this is already the secret, whitespace included, if it is from the file in env var
+          // GROUPER_MORPHSTRING_ENCRYPT_KEY_FILE.  resolveSecret trims it unless the setting says not to
+          settingsFor(settingsByNumber, 1).secretValue = entry.getValue();
           settingsFor(settingsByNumber, 1).secretSource = "morphString.properties " + KEY_1_CONFIG;
         }
         continue;

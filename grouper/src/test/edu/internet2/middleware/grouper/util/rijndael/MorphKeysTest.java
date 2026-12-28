@@ -15,6 +15,7 @@
  */
 package edu.internet2.middleware.grouper.util.rijndael;
 
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
 
+import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
 import edu.internet2.middleware.morphString.MorphFormat;
 import edu.internet2.middleware.morphString.MorphKey;
 import edu.internet2.middleware.morphString.MorphKeys;
@@ -113,6 +115,44 @@ public class MorphKeysTest extends TestCase {
     assertNull(morphKeys.originalFormatRetireTimestamp());
     assertFalse(morphKeys.isOriginalFormatRetired(NOW));
     assertFalse(morphKeys.isRotationDue(NOW));
+  }
+
+  /**
+   * whitespace around key 1 is part of the secret only if encrypt.trimWhitespaceFromMorphSecretFile is false, whether
+   * encrypt.key is what was read from the file in env var GROUPER_MORPHSTRING_ENCRYPT_KEY_FILE, or is a file name
+   * @throws Exception
+   */
+  public void testKey1Whitespace() throws Exception {
+    File keyFile = File.createTempFile("morphKeysTest", ".txt");
+    try {
+      GrouperClientUtils.saveStringIntoFile(keyFile, KEY_1 + "\n");
+      for (String encryptKey : new String[] {KEY_1 + "\n", keyFile.getAbsolutePath()}) {
+        Map<String, String> config = new TreeMap<String, String>();
+        config.put("encrypt.key", encryptKey);
+
+        // trimmed by default
+        assertEquals(KEY_1.length(), build(config).key(1).secretLength());
+        config.put("encrypt.trimWhitespaceFromMorphSecretFile", "true");
+        assertEquals(KEY_1.length(), build(config).key(1).secretLength());
+
+        config.put("encrypt.trimWhitespaceFromMorphSecretFile", "false");
+        // the newline is part of the secret
+        assertEquals(KEY_1.length() + 1, build(config).key(1).secretLength());
+      }
+
+      // only whitespace is not a key
+      Map<String, String> config = new TreeMap<String, String>();
+      config.put("encrypt.key", " \n");
+      config.put("encrypt.trimWhitespaceFromMorphSecretFile", "false");
+      try {
+        build(config);
+        fail("expected no keys to fail");
+      } catch (MorphKeys.MorphKeysNotConfiguredException mknce) {
+        // good
+      }
+    } finally {
+      keyFile.delete();
+    }
   }
 
   /**
