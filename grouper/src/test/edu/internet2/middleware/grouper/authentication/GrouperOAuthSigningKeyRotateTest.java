@@ -22,6 +22,8 @@ import com.auth0.jwt.JWT;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.app.loader.GrouperDaemonDeleteOldRecords;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
+import edu.internet2.middleware.grouper.app.upgradeTasks.UpgradeTaskV38;
+import edu.internet2.middleware.grouper.app.upgradeTasks.UpgradeTasksJob;
 import edu.internet2.middleware.grouper.audit.AuditTypeBuiltin;
 import edu.internet2.middleware.grouper.authentication.GrouperOAuthSigningKey.SigningKey;
 import edu.internet2.middleware.grouper.authentication.GrouperOAuthSigningKey.SigningKeySet;
@@ -137,6 +139,30 @@ public class GrouperOAuthSigningKeyRotateTest extends GrouperTest {
 
     reloadKeys();
     SigningKeySet keySet = GrouperOAuthSigningKey.loadKeySetFromConfig();
+    assertEquals(1, keySet.getKeys().size());
+    assertEquals(kid, keySet.getKeys().get(0).getKid());
+  }
+
+  /**
+   * the upgrade task which adds the OAuth tables has no DDL to do when the tables are there, whatever signing keys there are.
+   * If it is run, it creates the first key
+   */
+  public void testUpgradeTaskV38IgnoresSigningKeys() {
+    assertTrue(GrouperOAuthSigningKey.loadKeySetFromConfig().isEmpty());
+    assertFalse("no keys", UpgradeTasksJob.upgradeTaskHasDdlWorkToDo(new UpgradeTaskV38()));
+
+    new UpgradeTaskV38().updateVersionFromPrevious(null);
+    reloadKeys();
+    SigningKeySet keySet = GrouperOAuthSigningKey.loadKeySetFromConfig();
+    assertEquals(1, keySet.getKeys().size());
+    String kid = keySet.getKeys().get(0).getKid();
+    assertNotNull("not the legacy key", kid);
+    assertFalse("only a key with a kid", UpgradeTasksJob.upgradeTaskHasDdlWorkToDo(new UpgradeTaskV38()));
+
+    // running it again keeps the key
+    new UpgradeTaskV38().updateVersionFromPrevious(null);
+    reloadKeys();
+    keySet = GrouperOAuthSigningKey.loadKeySetFromConfig();
     assertEquals(1, keySet.getKeys().size());
     assertEquals(kid, keySet.getKeys().get(0).getKid());
   }
