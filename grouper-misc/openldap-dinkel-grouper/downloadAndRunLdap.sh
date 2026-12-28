@@ -21,5 +21,5 @@ docker run -d -p 389:389 --name openldap-dinkel-grouper --mount type=bind,source
 # chmod +x downloadAndRunLdap.sh
 # ./downloadAndRunLdap.sh
 # cleanup: 
-#   docker rm -f openldap-dinkel-grouper
+#   docker rm -f -v openldap-dinkel-grouper
 #   docker rmi openldap-dinkel-grouper:latest

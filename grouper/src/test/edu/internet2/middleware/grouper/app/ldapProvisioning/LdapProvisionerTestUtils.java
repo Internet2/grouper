@@ -45,7 +45,8 @@ public class LdapProvisionerTestUtils {
       new CommandLineExec().assignCommand(getDockerPath() + " stop openldap-dinkel-grouper")
           .assignErrorOnNonZero(true).execute();
 
-      new CommandLineExec().assignCommand(getDockerPath() + " rm openldap-dinkel-grouper")
+      // -v removes its volumes too.  each run makes two, and podman stops making containers at about 2000 of them
+      new CommandLineExec().assignCommand(getDockerPath() + " rm -v openldap-dinkel-grouper")
         .assignErrorOnNonZero(true).execute();
     }
   }

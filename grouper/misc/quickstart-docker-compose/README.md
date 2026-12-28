@@ -13,8 +13,11 @@ docker compose up -d
 ## Stopping the demo
 
 ```
-docker compose down
+docker compose down -v
 ```
+
+`-v` also deletes the demo's data volumes.  Without it they are left behind, and the next `docker compose up` does not
+use them.
 
 ## Accessing the UI and WS
 

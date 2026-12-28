@@ -1,3 +1,3 @@
 #!/bin/bash
 
-docker rm -f openldap-dinkel-grouper
+docker rm -f -v openldap-dinkel-grouper

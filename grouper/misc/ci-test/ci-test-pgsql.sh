@@ -110,8 +110,8 @@ else
 fi
 
 
-## Remove the postgres container if it wasn't deleted properly from the last run
-docker rm -f grouper-ci-pgsql
+## Remove the postgres container if it wasn't deleted properly from the last run (-v removes its data volume too)
+docker rm -f -v grouper-ci-pgsql
 
 ## Start up postgres container compatible with the confForTest hibernate login
 echo "Starting Docker database container"
@@ -261,7 +261,7 @@ echo "CI completed tests. Details can be found on $(hostname) in file $TESTLOG" 
 rm -f /var/grouper-ci/git/grouper/grouperImportRecordReport_*.txt
 
 ## Remove the postgres container before exiting
-docker rm -f grouper-ci-pgsql
+docker rm -f -v grouper-ci-pgsql
 
 # Exit with the result from the test run
 exit $exit_code

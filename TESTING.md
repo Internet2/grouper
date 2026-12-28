@@ -27,7 +27,12 @@ docker run --name grouper-ci-pgsql -d \
   postgres -N 1000
 ```
 
-After the test run completes, delete the running `grouper-ci-pgsql` Docker container.
+After the test run completes, delete the running `grouper-ci-pgsql` Docker container.  Use `-v` to also delete its
+data volume, otherwise a volume is left behind each time:
+
+```bash
+docker rm -f -v grouper-ci-pgsql
+```
 
 ## Running the full suite
 
