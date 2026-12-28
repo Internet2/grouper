@@ -60,79 +60,24 @@ public class GcGrouperSyncMembership implements GcSqlAssignPrimaryKey, GcDbVersi
   }
 
   /**
-   * FNV-1a 64 bit offset basis
-   */
-  private static final long FNV_OFFSET_BASIS = 0xcbf29ce484222325L;
-
-  /**
-   * FNV-1a 64 bit prime
-   */
-  private static final long FNV_PRIME = 0x100000001b3L;
-
-  /**
-   * 64 bit FNV-1a hash of the fields compared to the database.  A change is missed only if the hashes are equal,
-   * about 1 in 2^64
-   * @return the hash, never 0 since that means no db version
+   * @return the hash of the fields compared to the database, never 0 since that means no db version
    */
   private long dbVersionHashCompute() {
-    long hash = FNV_OFFSET_BASIS;
-    hash = dbVersionHash(hash, this.errorCodeDb);
-    hash = dbVersionHash(hash, this.errorMessage);
-    hash = dbVersionHash(hash, this.errorTimestamp);
-    hash = dbVersionHash(hash, this.grouperSyncGroupId);
-    hash = dbVersionHash(hash, this.grouperSyncMemberId);
-    hash = dbVersionHash(hash, this.id);
-    hash = dbVersionHash(hash, this.inTargetDb);
-    hash = dbVersionHash(hash, this.inTargetEnd);
-    hash = dbVersionHash(hash, this.inTargetInsertOrExistsDb);
-    hash = dbVersionHash(hash, this.inTargetStart);
-    hash = dbVersionHash(hash, this.membershipId);
-    hash = dbVersionHash(hash, this.membershipId2);
-    hash = dbVersionHash(hash, this.metadataUpdated);
-    return hash == 0L ? 1L : hash;
-  }
-
-  /**
-   * @param hash
-   * @param value
-   * @return the hash with the 8 bytes of the value
-   */
-  private static long dbVersionHash(long hash, long value) {
-    for (int i = 0; i < 8; i++) {
-      hash = (hash ^ (value & 0xff)) * FNV_PRIME;
-      value >>>= 8;
-    }
-    return hash;
-  }
-
-  /**
-   * @param hash
-   * @param value
-   * @return the hash with the length and characters of the value, or -1 if null
-   */
-  private static long dbVersionHash(long hash, String value) {
-    if (value == null) {
-      return dbVersionHash(hash, -1L);
-    }
-    hash = dbVersionHash(hash, value.length());
-    for (int i = 0; i < value.length(); i++) {
-      char c = value.charAt(i);
-      hash = (hash ^ (c & 0xff)) * FNV_PRIME;
-      hash = (hash ^ (c >>> 8)) * FNV_PRIME;
-    }
-    return hash;
-  }
-
-  /**
-   * @param hash
-   * @param value
-   * @return the hash with the time and nanos of the value (what Timestamp.equals compares), or -1 if null
-   */
-  private static long dbVersionHash(long hash, Timestamp value) {
-    if (value == null) {
-      return dbVersionHash(hash, -1L);
-    }
-    return dbVersionHash(dbVersionHash(hash, value.getTime()), value.getNanos());
+    long hash = GcDbVersionHash.START;
+    hash = GcDbVersionHash.hash(hash, this.errorCodeDb);
+    hash = GcDbVersionHash.hash(hash, this.errorMessage);
+    hash = GcDbVersionHash.hash(hash, this.errorTimestamp);
+    hash = GcDbVersionHash.hash(hash, this.grouperSyncGroupId);
+    hash = GcDbVersionHash.hash(hash, this.grouperSyncMemberId);
+    hash = GcDbVersionHash.hash(hash, this.id);
+    hash = GcDbVersionHash.hash(hash, this.inTargetDb);
+    hash = GcDbVersionHash.hash(hash, this.inTargetEnd);
+    hash = GcDbVersionHash.hash(hash, this.inTargetInsertOrExistsDb);
+    hash = GcDbVersionHash.hash(hash, this.inTargetStart);
+    hash = GcDbVersionHash.hash(hash, this.membershipId);
+    hash = GcDbVersionHash.hash(hash, this.membershipId2);
+    hash = GcDbVersionHash.hash(hash, this.metadataUpdated);
+    return GcDbVersionHash.finish(hash);
   }
 
   

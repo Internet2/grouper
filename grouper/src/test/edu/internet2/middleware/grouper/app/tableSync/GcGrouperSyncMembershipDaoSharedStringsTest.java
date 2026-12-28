@@ -1,5 +1,6 @@
 package edu.internet2.middleware.grouper.app.tableSync;
 
+import java.sql.Timestamp;
 import java.util.List;
 import java.util.Map;
 
@@ -75,6 +76,8 @@ public class GcGrouperSyncMembershipDaoSharedStringsTest extends GrouperTest {
       GcGrouperSyncMembership notInTarget = gcGrouperSync.getGcGrouperSyncMembershipDao().membershipRetrieveOrCreateByGroupIdAndMemberId("group2", "member2");
       notInTarget.setInTarget(false);
       notInTarget.setInTargetInsertOrExists(true);
+      inTarget.setInTargetStart(new Timestamp(1700000000000L));
+      notInTarget.setInTargetStart(new Timestamp(1700000000000L));
       gcGrouperSync.getGcGrouperSyncDao().storeAllObjects();
 
       // new objects and caches, read in the same order as a full sync
@@ -84,6 +87,10 @@ public class GcGrouperSyncMembershipDaoSharedStringsTest extends GrouperTest {
       GcGrouperSyncMembershipDao gcGrouperSyncMembershipDao = gcGrouperSync.getGcGrouperSyncMembershipDao();
       List<GcGrouperSyncMembership> gcGrouperSyncMemberships = gcGrouperSyncMembershipDao.membershipRetrieveAll();
       assertEquals(2, gcGrouperSyncMemberships.size());
+
+      // equal timestamps on different rows are one object
+      assertEquals(new Timestamp(1700000000000L), gcGrouperSyncMemberships.get(0).getInTargetStart());
+      assertSame(gcGrouperSyncMemberships.get(0).getInTargetStart(), gcGrouperSyncMemberships.get(1).getInTargetStart());
 
       Map<MultiKey, GcGrouperSyncMembership> cache = (Map<MultiKey, GcGrouperSyncMembership>) GrouperUtil.fieldValue(
           gcGrouperSyncMembershipDao, "internalCacheSyncMemberships");

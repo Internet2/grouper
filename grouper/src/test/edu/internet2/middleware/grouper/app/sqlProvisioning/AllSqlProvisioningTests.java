@@ -16,6 +16,7 @@ public class AllSqlProvisioningTests extends TestCase {
     // manual memory measurement with 1M memberships, slow and needs a large heap, run by hand
     //suite.addTestSuite(SqlProvisionerMemoryTest.class);
     suite.addTestSuite(SqlProvisionerTest.class);
+    suite.addTestSuite(SqlProvisioningDaoSharedValuesTest.class);
     suite.addTestSuite(SqlProvisioningStartWithTest.class);
     //$JUnit-END$
     }

@@ -133,7 +133,14 @@ public class ProvisioningMembershipWrapper extends ProvisioningUpdatableWrapper 
 
 
   
+  /**
+   * keeps the current key if it is equal, so the wrapper and the index that was keyed with it share one MultiKey
+   * @param groupIdMemberId
+   */
   public void setGroupIdMemberId(MultiKey groupIdMemberId) {
+    if (groupIdMemberId != null && groupIdMemberId.equals(this.groupIdMemberId)) {
+      return;
+    }
     this.groupIdMemberId = groupIdMemberId;
   }
 
@@ -145,7 +152,14 @@ public class ProvisioningMembershipWrapper extends ProvisioningUpdatableWrapper 
 
 
   
+  /**
+   * keeps the current key if it is equal, so there is one MultiKey per wrapper
+   * @param syncGroupIdSyncMemberId
+   */
   public void setSyncGroupIdSyncMemberId(MultiKey syncGroupIdSyncMemberId) {
+    if (syncGroupIdSyncMemberId != null && syncGroupIdSyncMemberId.equals(this.syncGroupIdSyncMemberId)) {
+      return;
+    }
     this.syncGroupIdSyncMemberId = syncGroupIdSyncMemberId;
   }
 
@@ -248,7 +262,7 @@ public class ProvisioningMembershipWrapper extends ProvisioningUpdatableWrapper 
     }
     // in incremental this might already be there and shouldnt be removed
     if (newGroupIdMemberId != null) {
-      this.groupIdMemberId = newGroupIdMemberId;
+      this.setGroupIdMemberId(newGroupIdMemberId);
     }
   }
 
@@ -336,7 +350,7 @@ public class ProvisioningMembershipWrapper extends ProvisioningUpdatableWrapper 
   public void setGcGrouperSyncMembership(GcGrouperSyncMembership gcGrouperSyncMembership) {
     this.gcGrouperSyncMembership = gcGrouperSyncMembership;
     if (gcGrouperSyncMembership != null) {
-      this.syncGroupIdSyncMemberId = new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId());
+      this.setSyncGroupIdSyncMemberId(new MultiKey(gcGrouperSyncMembership.getGrouperSyncGroupId(), gcGrouperSyncMembership.getGrouperSyncMemberId()));
     }
     this.calculateGroupIdMemberId();
 

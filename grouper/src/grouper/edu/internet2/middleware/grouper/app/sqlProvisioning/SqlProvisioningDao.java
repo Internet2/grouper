@@ -327,6 +327,11 @@ public class SqlProvisioningDao extends GrouperProvisionerTargetDaoBase {
       List<Object[]> membershipPrimaryAttributeValues, 
       List<String> membershipTablePrimaryColNamesList) {
     
+    SqlProvisioningConfiguration sqlProvisioningConfiguration = (SqlProvisioningConfiguration) this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration();
+    int groupColumnIndex = membershipTablePrimaryColNamesList.indexOf(sqlProvisioningConfiguration.getMembershipGroupMatchingIdAttribute());
+    int entityColumnIndex = membershipTablePrimaryColNamesList.indexOf(sqlProvisioningConfiguration.getMembershipEntityMatchingIdAttribute());
+    Map<Object, Object> valueToSharedValue = new HashMap<Object, Object>();
+
     int count=0;
     for (Object[] membershipAttributeValue: GrouperUtil.nonNull(membershipPrimaryAttributeValues)) {
 
@@ -341,6 +346,15 @@ public class SqlProvisioningDao extends GrouperProvisionerTargetDaoBase {
         String colName = membershipTablePrimaryColNamesList.get(i);
         
         Object value = membershipAttributeValue[i];
+
+        if ((i == groupColumnIndex || i == entityColumnIndex) && (value instanceof String || value instanceof Number)) {
+          Object sharedValue = valueToSharedValue.get(value);
+          if (sharedValue == null) {
+            valueToSharedValue.put(value, value);
+          } else {
+            value = sharedValue;
+          }
+        }
          
         provisioningMembership.assignAttributeValue(colName, value);
                 

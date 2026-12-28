@@ -643,6 +643,7 @@ public class GcGrouperSyncMembershipDao {
     this.internalCacheSyncMembershipsById = null;
     
     final List<GcGrouperSyncMembership> gcGrouperSyncMembershipList = new ArrayList<GcGrouperSyncMembership>();
+    final Map<Timestamp, Timestamp> timestampToSharedTimestamp = new HashMap<Timestamp, Timestamp>();
     
     new GcDbAccess().connectionName(this.getGcGrouperSync().getConnectionName())
         .sql("select * from grouper_sync_membership where grouper_sync_id = ?").addBindVar(this.getGcGrouperSync().getId())
@@ -654,6 +655,11 @@ public class GcGrouperSyncMembershipDao {
             gcGrouperSyncMembership.setGrouperSync(GcGrouperSyncMembershipDao.this.getGcGrouperSync());
             gcGrouperSyncMembership.setInTargetDb(sharedTrueFalse(gcGrouperSyncMembership.getInTargetDb()));
             gcGrouperSyncMembership.setInTargetInsertOrExistsDb(sharedTrueFalse(gcGrouperSyncMembership.getInTargetInsertOrExistsDb()));
+            gcGrouperSyncMembership.setInTargetStart(sharedTimestamp(timestampToSharedTimestamp, gcGrouperSyncMembership.getInTargetStart()));
+            gcGrouperSyncMembership.setInTargetEnd(sharedTimestamp(timestampToSharedTimestamp, gcGrouperSyncMembership.getInTargetEnd()));
+            gcGrouperSyncMembership.setLastUpdated(sharedTimestamp(timestampToSharedTimestamp, gcGrouperSyncMembership.getLastUpdated()));
+            gcGrouperSyncMembership.setErrorTimestamp(sharedTimestamp(timestampToSharedTimestamp, gcGrouperSyncMembership.getErrorTimestamp()));
+            gcGrouperSyncMembership.setMetadataUpdated(sharedTimestamp(timestampToSharedTimestamp, gcGrouperSyncMembership.getMetadataUpdated()));
             gcGrouperSyncMembership.assignSyncReferences();
             gcGrouperSyncMembership.dbVersionReset();
             GcGrouperSyncMembershipDao.this.internal_membershipCacheAdd(gcGrouperSyncMembership);
@@ -677,6 +683,25 @@ public class GcGrouperSyncMembershipDao {
       return "F";
     }
     return trueFalse;
+  }
+
+  /**
+   * many rows have the same timestamp (rows stored in the same millisecond), keep one object per value.  Nothing
+   * changes a sync membership Timestamp in place (it is replaced with a setter), so sharing them is safe
+   * @param timestampToSharedTimestamp
+   * @param timestamp
+   * @return the shared timestamp equal to this one, or this one if it is the first or null
+   */
+  private static Timestamp sharedTimestamp(Map<Timestamp, Timestamp> timestampToSharedTimestamp, Timestamp timestamp) {
+    if (timestamp == null) {
+      return null;
+    }
+    Timestamp sharedTimestamp = timestampToSharedTimestamp.get(timestamp);
+    if (sharedTimestamp == null) {
+      timestampToSharedTimestamp.put(timestamp, timestamp);
+      return timestamp;
+    }
+    return sharedTimestamp;
   }
 
   /**

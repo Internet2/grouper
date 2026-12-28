@@ -1070,6 +1070,7 @@ public class GrouperProvisioningMatchingIdIndex {
           }
          
           grouperTargetMembershipWrapper.setTargetProvisioningMembership(targetProvisioningMembership);
+          shareMembershipMatchingIdIfEqual(grouperTargetMembership, targetProvisioningMembership);
           if (targetProvisioningMembershipWrapper != null) {
             grouperTargetMembershipWrapper.setTargetNativeMembership(targetProvisioningMembershipWrapper.getTargetNativeMembership());
             this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningMembershipWrappers().remove(targetProvisioningMembershipWrapper);
@@ -1134,6 +1135,27 @@ public class GrouperProvisioningMatchingIdIndex {
     }
   }
 
+
+  /**
+   * a matched target membership whose matching id is equal (same name, value and current flag) to the grouper target
+   * membership's uses the grouper target membership's matching id, so there is one copy instead of two
+   * @param grouperTargetMembership
+   * @param targetProvisioningMembership
+   */
+  static void shareMembershipMatchingIdIfEqual(ProvisioningMembership grouperTargetMembership, ProvisioningMembership targetProvisioningMembership) {
+    List<ProvisioningUpdatableAttributeAndValue> grouperMatchingIds = grouperTargetMembership.getMatchingIdAttributeNameToValues();
+    List<ProvisioningUpdatableAttributeAndValue> targetMatchingIds = targetProvisioningMembership.getMatchingIdAttributeNameToValues();
+    if (GrouperUtil.length(grouperMatchingIds) != 1 || GrouperUtil.length(targetMatchingIds) != 1) {
+      return;
+    }
+    ProvisioningUpdatableAttributeAndValue grouperMatchingId = grouperMatchingIds.get(0);
+    ProvisioningUpdatableAttributeAndValue targetMatchingId = targetMatchingIds.get(0);
+    if (grouperMatchingId.equals(targetMatchingId)
+        && GrouperUtil.equals(grouperMatchingId.getAttributeValue(), targetMatchingId.getAttributeValue())
+        && GrouperUtil.equals(grouperMatchingId.getCurrentValue(), targetMatchingId.getCurrentValue())) {
+      targetProvisioningMembership.setMatchingIdAttributeNameToValues(grouperMatchingIds);
+    }
+  }
 
   /**
    * look through entity wrappers and add matching IDs to the index and make sure everything is linked up

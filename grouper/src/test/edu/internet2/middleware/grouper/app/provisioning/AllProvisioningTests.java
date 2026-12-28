@@ -50,6 +50,7 @@ public class AllProvisioningTests {
     suite.addTestSuite(ProvisionableStemFinderTest.class);
     suite.addTestSuite(ProvisionableGroupFinderTest.class);
     suite.addTestSuite(ProvisioningGroupTest.class);
+    suite.addTestSuite(ProvisioningMembershipSharedKeysTest.class);
     suite.addTestSuite(ProvisioningUpdatableAttributeAndValueTest.class);
     suite.addTestSuite(GrouperProvisioningNativeAttributeConfigTest.class);
     suite.addTestSuite(GrouperProvisioningCrudOperationOrderTest.class);
