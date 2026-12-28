@@ -203,6 +203,226 @@ public class GrouperProvisioningLogic {
   }
 
   /**
+   * GRP-7718: a deleted (or no longer provisionable) group and an active group can be the same object in the target, e.g. a group was
+   * deleted and another took over its name before the next sync.  The target group belongs to the active one, so unlink
+   * the deleted one, else the target group would be deleted (or its memberships removed) while it is in use.
+   * Call this after groups are looked up in the target and before anything is compared or sent to the target
+   */
+  public void unlinkDeletedGroupsFromActiveTargets() {
+
+    // each lookup returns its own copy of the target object, so compare the matching attributes
+    Map<MultiKey, ProvisioningGroupWrapper> targetKeyToActiveWrapper = new HashMap<MultiKey, ProvisioningGroupWrapper>();
+    // active and in the target, but not necessarily selected from the target
+    Set<MultiKey> grouperKeysOfActive = new HashSet<MultiKey>();
+    List<ProvisioningGroupWrapper> deletedWrappers = new ArrayList<ProvisioningGroupWrapper>();
+
+    for (ProvisioningGroupWrapper provisioningGroupWrapper : GrouperUtil.nonNull(this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningGroupWrappers())) {
+
+      // only in the target
+      if (provisioningGroupWrapper.getGrouperTargetGroup() == null) {
+        continue;
+      }
+
+      GcGrouperSyncGroup gcGrouperSyncGroup = provisioningGroupWrapper.getGcGrouperSyncGroup();
+
+      if (provisioningGroupWrapper.getProvisioningStateGroup().isDelete() || (gcGrouperSyncGroup != null && !gcGrouperSyncGroup.isProvisionable())) {
+        deletedWrappers.add(provisioningGroupWrapper);
+        continue;
+      }
+
+      if (provisioningGroupWrapper.getTargetProvisioningGroup() != null) {
+        MultiKey targetKey = matchingAttributesKeyGroup(provisioningGroupWrapper.getTargetProvisioningGroup(), true);
+        if (targetKey != null) {
+          targetKeyToActiveWrapper.put(targetKey, provisioningGroupWrapper);
+        }
+      }
+
+      if (gcGrouperSyncGroup != null && GrouperUtil.booleanValue(gcGrouperSyncGroup.getInTarget(), false)) {
+        MultiKey grouperKey = matchingAttributesKeyGroup(provisioningGroupWrapper.getGrouperTargetGroup(), false);
+        if (grouperKey != null) {
+          grouperKeysOfActive.add(grouperKey);
+        }
+      }
+    }
+
+    int unlinkedCount = 0;
+
+    for (ProvisioningGroupWrapper deletedWrapper : deletedWrappers) {
+
+      ProvisioningGroup targetGroup = deletedWrapper.getTargetProvisioningGroup();
+
+      if (targetGroup != null) {
+
+        MultiKey targetKey = matchingAttributesKeyGroup(targetGroup, true);
+        ProvisioningGroupWrapper activeWrapper = targetKey == null ? null : targetKeyToActiveWrapper.get(targetKey);
+        if (activeWrapper == null) {
+          continue;
+        }
+        // if they have the same copy, then unlinking the deleted one also unlinks the active one, so link that again
+        ProvisioningGroup activeTargetGroup = activeWrapper.getTargetProvisioningGroup();
+        deletedWrapper.setTargetProvisioningGroup(null);
+        activeWrapper.setTargetProvisioningGroup(activeTargetGroup);
+        activeTargetGroup.setProvisioningGroupWrapper(activeWrapper);
+
+      } else {
+
+        // if it was selected and is not there then it will not be deleted.  If it was not selected, it is deleted by its Grouper values
+        if (deletedWrapper.getProvisioningStateGroup().isSelectResultProcessed()) {
+          continue;
+        }
+        MultiKey grouperKey = matchingAttributesKeyGroup(deletedWrapper.getGrouperTargetGroup(), false);
+        if (grouperKey == null || !grouperKeysOfActive.contains(grouperKey)) {
+          continue;
+        }
+      }
+
+      // selected and not in the target means there is nothing to delete or update
+      deletedWrapper.getProvisioningStateGroup().setSelectResultProcessed(true);
+      unlinkedCount++;
+      if (LOG.isDebugEnabled()) {
+        LOG.debug("Deleted group has the same target group as an active group, so the target group is kept: " + deletedWrapper);
+      }
+    }
+
+    if (unlinkedCount > 0) {
+      GrouperUtil.mapAddValue(this.getGrouperProvisioner().getDebugMap(), "deletedGroupsUnlinkedFromActiveTargets", unlinkedCount);
+    }
+  }
+
+  /**
+   * @param provisioningGroup
+   * @param onlySelected true to only use matching attributes which are selected from the target
+   * @return the values of the matching attributes as used in compares, or null if there are none
+   */
+  private MultiKey matchingAttributesKeyGroup(ProvisioningGroup provisioningGroup, boolean onlySelected) {
+    boolean hasValue = false;
+    List<Object> values = new ArrayList<Object>();
+    for (GrouperProvisioningConfigurationAttribute matchingAttribute : GrouperUtil.nonNull(this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration().getGroupMatchingAttributes())) {
+      Object value = null;
+      if (!onlySelected || matchingAttribute.isSelect()) {
+        value = provisioningGroup.retrieveAttributeValue(matchingAttribute.getName());
+      }
+      if (GrouperUtil.isBlank(value)) {
+        values.add(null);
+        continue;
+      }
+      hasValue = true;
+      values.add(this.getGrouperProvisioner().retrieveGrouperProvisioningCompare().attributeValueForCompareGroup(matchingAttribute.getName(), value));
+    }
+    return hasValue ? new MultiKey(values.toArray()) : null;
+  }
+
+  /**
+   * GRP-7718: a deleted (or no longer provisionable) entity and an active entity can be the same object in the target, e.g. an entity was
+   * deleted and another took over its name before the next sync.  The target entity belongs to the active one, so unlink
+   * the deleted one, else the target entity would be deleted (or its memberships removed) while it is in use.
+   * Call this after entities are looked up in the target and before anything is compared or sent to the target
+   */
+  public void unlinkDeletedEntitiesFromActiveTargets() {
+
+    // each lookup returns its own copy of the target object, so compare the matching attributes
+    Map<MultiKey, ProvisioningEntityWrapper> targetKeyToActiveWrapper = new HashMap<MultiKey, ProvisioningEntityWrapper>();
+    // active and in the target, but not necessarily selected from the target
+    Set<MultiKey> grouperKeysOfActive = new HashSet<MultiKey>();
+    List<ProvisioningEntityWrapper> deletedWrappers = new ArrayList<ProvisioningEntityWrapper>();
+
+    for (ProvisioningEntityWrapper provisioningEntityWrapper : GrouperUtil.nonNull(this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningEntityWrappers())) {
+
+      // only in the target
+      if (provisioningEntityWrapper.getGrouperTargetEntity() == null) {
+        continue;
+      }
+
+      GcGrouperSyncMember gcGrouperSyncMember = provisioningEntityWrapper.getGcGrouperSyncMember();
+
+      if (provisioningEntityWrapper.getProvisioningStateEntity().isDelete() || (gcGrouperSyncMember != null && !gcGrouperSyncMember.isProvisionable())) {
+        deletedWrappers.add(provisioningEntityWrapper);
+        continue;
+      }
+
+      if (provisioningEntityWrapper.getTargetProvisioningEntity() != null) {
+        MultiKey targetKey = matchingAttributesKeyEntity(provisioningEntityWrapper.getTargetProvisioningEntity(), true);
+        if (targetKey != null) {
+          targetKeyToActiveWrapper.put(targetKey, provisioningEntityWrapper);
+        }
+      }
+
+      if (gcGrouperSyncMember != null && GrouperUtil.booleanValue(gcGrouperSyncMember.getInTarget(), false)) {
+        MultiKey grouperKey = matchingAttributesKeyEntity(provisioningEntityWrapper.getGrouperTargetEntity(), false);
+        if (grouperKey != null) {
+          grouperKeysOfActive.add(grouperKey);
+        }
+      }
+    }
+
+    int unlinkedCount = 0;
+
+    for (ProvisioningEntityWrapper deletedWrapper : deletedWrappers) {
+
+      ProvisioningEntity targetEntity = deletedWrapper.getTargetProvisioningEntity();
+
+      if (targetEntity != null) {
+
+        MultiKey targetKey = matchingAttributesKeyEntity(targetEntity, true);
+        ProvisioningEntityWrapper activeWrapper = targetKey == null ? null : targetKeyToActiveWrapper.get(targetKey);
+        if (activeWrapper == null) {
+          continue;
+        }
+        // if they have the same copy, then unlinking the deleted one also unlinks the active one, so link that again
+        ProvisioningEntity activeTargetEntity = activeWrapper.getTargetProvisioningEntity();
+        deletedWrapper.setTargetProvisioningEntity(null);
+        activeWrapper.setTargetProvisioningEntity(activeTargetEntity);
+        activeTargetEntity.setProvisioningEntityWrapper(activeWrapper);
+
+      } else {
+
+        // if it was selected and is not there then it will not be deleted.  If it was not selected, it is deleted by its Grouper values
+        if (deletedWrapper.getProvisioningStateEntity().isSelectResultProcessed()) {
+          continue;
+        }
+        MultiKey grouperKey = matchingAttributesKeyEntity(deletedWrapper.getGrouperTargetEntity(), false);
+        if (grouperKey == null || !grouperKeysOfActive.contains(grouperKey)) {
+          continue;
+        }
+      }
+
+      // selected and not in the target means there is nothing to delete or update
+      deletedWrapper.getProvisioningStateEntity().setSelectResultProcessed(true);
+      unlinkedCount++;
+      if (LOG.isDebugEnabled()) {
+        LOG.debug("Deleted entity has the same target entity as an active entity, so the target entity is kept: " + deletedWrapper);
+      }
+    }
+
+    if (unlinkedCount > 0) {
+      GrouperUtil.mapAddValue(this.getGrouperProvisioner().getDebugMap(), "deletedEntitiesUnlinkedFromActiveTargets", unlinkedCount);
+    }
+  }
+
+  /**
+   * @param provisioningEntity
+   * @param onlySelected true to only use matching attributes which are selected from the target
+   * @return the values of the matching attributes as used in compares, or null if there are none
+   */
+  private MultiKey matchingAttributesKeyEntity(ProvisioningEntity provisioningEntity, boolean onlySelected) {
+    boolean hasValue = false;
+    List<Object> values = new ArrayList<Object>();
+    for (GrouperProvisioningConfigurationAttribute matchingAttribute : GrouperUtil.nonNull(this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration().getEntityMatchingAttributes())) {
+      Object value = null;
+      if (!onlySelected || matchingAttribute.isSelect()) {
+        value = provisioningEntity.retrieveAttributeValue(matchingAttribute.getName());
+      }
+      if (GrouperUtil.isBlank(value)) {
+        values.add(null);
+        continue;
+      }
+      hasValue = true;
+      values.add(this.getGrouperProvisioner().retrieveGrouperProvisioningCompare().attributeValueForCompareEntity(matchingAttribute.getName(), value));
+    }
+    return hasValue ? new MultiKey(values.toArray()) : null;
+  }
+
+  /**
    * GRP-7436: pull group and entity containers whose Grouper-side or target-side object matches a
    * configured ignoreIfMatchesValue.  Called in full and incremental sync after groups and entities are
    * matched (and missing ones retrieved), before insertGroups / insertEntities.  The pulled containers
@@ -727,6 +947,10 @@ public class GrouperProvisioningLogic {
     
     assignRecalcForGroupsAndEntities();
     
+    debugMap.put("state", "unlinkDeletedFromActiveTargets");
+    this.unlinkDeletedGroupsFromActiveTargets();
+    this.unlinkDeletedEntitiesFromActiveTargets();
+    
     // GRP-7436: groups / entities are matched; pull the ignoreIfMatchesValue ones before anything is
     // loaded to the sync tables or inserted
     debugMap.put("state", "removeIgnoredGroupsAndEntities");
@@ -831,6 +1055,10 @@ public class GrouperProvisioningLogic {
     for (ProvisioningMembershipWrapper provisioningMembershipWrapper : GrouperUtil.nonNull(this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningMembershipWrappers())) {
       provisioningMembershipWrapper.getProvisioningStateMembership().setRecalcObject(this.getGrouperProvisioner().retrieveGrouperProvisioningBehavior().isSelectMembershipsForRecalc());
     }
+
+    // again, since retrieving memberships can link groups and entities
+    this.unlinkDeletedGroupsFromActiveTargets();
+    this.unlinkDeletedEntitiesFromActiveTargets();
 
     this.grouperProvisioner.retrieveGrouperProvisioningSyncDao().processResultsSelectGroupsFull(this.grouperProvisioner.retrieveGrouperProvisioningData().getProvisioningGroupWrappers());
     this.grouperProvisioner.retrieveGrouperProvisioningSyncDao().processResultsSelectEntitiesFull(this.grouperProvisioner.retrieveGrouperProvisioningData().getProvisioningEntityWrappers());
@@ -5441,6 +5669,10 @@ public class GrouperProvisioningLogic {
 
           grouperProvisioningLogicIncremental.calculateGroupAction();
           
+          debugMap.put("state", "unlinkDeletedFromActiveTargets");
+          this.unlinkDeletedGroupsFromActiveTargets();
+          this.unlinkDeletedEntitiesFromActiveTargets();
+          
           // GRP-7436: groups / entities are matched; pull the ignoreIfMatchesValue ones before inserts
           debugMap.put("state", "removeIgnoredGroupsAndEntities");
           this.removeIgnoredGroupsAndEntities();
@@ -5543,6 +5775,10 @@ public class GrouperProvisioningLogic {
           {
             // index the memberships
             this.grouperProvisioner.retrieveGrouperProvisioningMatchingIdIndex().indexMatchingIdMemberships(null);
+
+            // again, since groups and entities were inserted, and retrieving memberships can link them
+            this.unlinkDeletedGroupsFromActiveTargets();
+            this.unlinkDeletedEntitiesFromActiveTargets();
 
 //            if (this.grouperProvisioner.retrieveGrouperProvisioningBehavior().isSelectGroups()) {
             this.grouperProvisioner.retrieveGrouperProvisioningSyncDao().processResultsSelectGroupsFull(this.grouperProvisioner.retrieveGrouperProvisioningData().getProvisioningGroupWrappers());

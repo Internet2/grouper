@@ -6,8 +6,10 @@ package edu.internet2.middleware.grouper.app.provisioning.targetDao;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +41,7 @@ import edu.internet2.middleware.grouper.app.provisioning.ProvisioningObjectChang
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningUpdatableAttributeAndValue;
 import edu.internet2.middleware.grouper.util.GrouperCallable;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.collections.MultiKey;
 import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncErrorCode;
 
 /**
@@ -1303,8 +1306,18 @@ public class GrouperProvisionerTargetDaoAdapter extends GrouperProvisionerTarget
       int retrieveGroupsFromAlternateSearchAttr = 0;
       int retrieveGroupsAmbiguousSearchValue = 0;
       boolean first = true;
-      // current value or historical values
-      OUTER: for (boolean currentValue : new boolean[] {true, false}) {
+      
+      // GRP-7664: target groups that active grouper groups found, so a grouper group which is being deleted is not linked to them
+      Set<MultiKey> targetKeysOfActive = new HashSet<MultiKey>();
+
+      // active grouper groups first, then the ones being deleted (like the matching id index does), since something
+      // deleted and recreated has the same search value.  For each: current value or historical values
+      OUTER: for (boolean[] deletedAndCurrentValue : new boolean[][] {{false, true}, {false, false}, {true, true}, {true, false}}) {
+        boolean deleted = deletedAndCurrentValue[0];
+        boolean currentValue = deletedAndCurrentValue[1];
+        if (currentValue) {
+          first = true;
+        }
       
         for (GrouperProvisioningConfigurationAttribute searchAttribute : this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration().getGroupSearchAttributes()) {
           String searchAttributeName = searchAttribute.getName();
@@ -1314,6 +1327,10 @@ public class GrouperProvisionerTargetDaoAdapter extends GrouperProvisionerTarget
           Map<String, List<ProvisioningGroup>> searchValueToSearchGrouperTargetGroups = new HashMap<String, List<ProvisioningGroup>>();
           Set<ProvisioningGroup> grouperTargetGroupsToSearch = new LinkedHashSet<ProvisioningGroup>();
           for (ProvisioningGroup grouperTargetGroup : groupsRemainingToFind) {
+            
+            if (deleted != isDeleteGroup(grouperTargetGroup)) {
+              continue;
+            }
             
             for (ProvisioningUpdatableAttributeAndValue provisioningUpdatableAttributeAndValue : GrouperUtil.nonNull(grouperTargetGroup.getSearchIdAttributeNameToValues())) {
 
@@ -1376,6 +1393,23 @@ public class GrouperProvisionerTargetDaoAdapter extends GrouperProvisionerTarget
               if (GrouperUtil.length(grouperTargetGroupsForValue) == 0) {
                 targetGroupsFound.addAll(retrievedTargetGroupsForValue);
                 continue;
+              }
+              if (deleted) {
+                // an active grouper group has this target group (or conflicts on it), so the one being deleted cannot have it.
+                // Keep looking for the one being deleted, its own target group might be found by another attribute
+                Iterator<ProvisioningGroup> iterator = retrievedTargetGroupsForValue.iterator();
+                while (iterator.hasNext()) {
+                  if (!Collections.disjoint(targetKeysOfActive, targetKeysGroup(iterator.next(), searchAttributeName, targetGroupValueString))) {
+                    iterator.remove();
+                  }
+                }
+                if (retrievedTargetGroupsForValue.size() == 0) {
+                  continue;
+                }
+              } else {
+                for (ProvisioningGroup retrievedTargetGroup : retrievedTargetGroupsForValue) {
+                  targetKeysOfActive.addAll(targetKeysGroup(retrievedTargetGroup, searchAttributeName, targetGroupValueString));
+                }
               }
               groupsRemainingToFind.removeAll(grouperTargetGroupsForValue);
 
@@ -2810,8 +2844,18 @@ public class GrouperProvisionerTargetDaoAdapter extends GrouperProvisionerTarget
       int retrieveEntitiesFromAlternateSearchAttr = 0;
       int retrieveEntitiesAmbiguousSearchValue = 0;
       boolean first = true;
-      // current value or historical values
-      OUTER: for (boolean currentValue : new boolean[] {true, false}) {
+      
+      // GRP-7664: target entities that active grouper entities found, so a grouper entity which is being deleted is not linked to them
+      Set<MultiKey> targetKeysOfActive = new HashSet<MultiKey>();
+
+      // active grouper entities first, then the ones being deleted (like the matching id index does), since something
+      // deleted and recreated has the same search value.  For each: current value or historical values
+      OUTER: for (boolean[] deletedAndCurrentValue : new boolean[][] {{false, true}, {false, false}, {true, true}, {true, false}}) {
+        boolean deleted = deletedAndCurrentValue[0];
+        boolean currentValue = deletedAndCurrentValue[1];
+        if (currentValue) {
+          first = true;
+        }
       
         for (GrouperProvisioningConfigurationAttribute searchAttribute : this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration().getEntitySearchAttributes()) {
           String searchAttributeName = searchAttribute.getName();
@@ -2821,6 +2865,10 @@ public class GrouperProvisionerTargetDaoAdapter extends GrouperProvisionerTarget
           Map<String, List<ProvisioningEntity>> searchValueToSearchGrouperTargetEntities = new HashMap<String, List<ProvisioningEntity>>();
           Set<ProvisioningEntity> grouperTargetEntitiesToSearch = new LinkedHashSet<ProvisioningEntity>();
           for (ProvisioningEntity grouperTargetEntity : entitiesRemainingToFind) {
+            
+            if (deleted != isDeleteEntity(grouperTargetEntity)) {
+              continue;
+            }
             
             for (ProvisioningUpdatableAttributeAndValue provisioningUpdatableAttributeAndValue : GrouperUtil.nonNull(grouperTargetEntity.getSearchIdAttributeNameToValues())) {
 
@@ -2884,6 +2932,23 @@ public class GrouperProvisionerTargetDaoAdapter extends GrouperProvisionerTarget
               if (GrouperUtil.length(grouperTargetEntitiesForValue) == 0) {
                 targetEntitiesFound.addAll(retrievedTargetEntitiesForValue);
                 continue;
+              }
+              if (deleted) {
+                // an active grouper entity has this target entity (or conflicts on it), so the one being deleted cannot have it.
+                // Keep looking for the one being deleted, its own target entity might be found by another attribute
+                Iterator<ProvisioningEntity> iterator = retrievedTargetEntitiesForValue.iterator();
+                while (iterator.hasNext()) {
+                  if (!Collections.disjoint(targetKeysOfActive, targetKeysEntity(iterator.next(), searchAttributeName, targetEntityValueString))) {
+                    iterator.remove();
+                  }
+                }
+                if (retrievedTargetEntitiesForValue.size() == 0) {
+                  continue;
+                }
+              } else {
+                for (ProvisioningEntity retrievedTargetEntity : retrievedTargetEntitiesForValue) {
+                  targetKeysOfActive.addAll(targetKeysEntity(retrievedTargetEntity, searchAttributeName, targetEntityValueString));
+                }
               }
               entitiesRemainingToFind.removeAll(grouperTargetEntitiesForValue);
 
@@ -2954,6 +3019,88 @@ public class GrouperProvisionerTargetDaoAdapter extends GrouperProvisionerTarget
       commandLogFinallyBlock(commandLogStarted, hasError, "retrieveEntities");
     }
 
+  }
+
+  /**
+   * GRP-7664: see if a grouper group is being deleted from the target
+   * @param grouperTargetGroup
+   * @return true if being deleted, false if active or if there is no wrapper
+   */
+  private boolean isDeleteGroup(ProvisioningGroup grouperTargetGroup) {
+    ProvisioningGroupWrapper provisioningGroupWrapper = grouperTargetGroup.getProvisioningGroupWrapper();
+    return provisioningGroupWrapper != null && provisioningGroupWrapper.getProvisioningStateGroup().isDelete();
+  }
+
+  /**
+   * GRP-7664: identify a target group, since each search returns a new object.  Two retrieved objects are the same target group
+   * if they share a key: the value they were found by, or the values of all the search attributes (an attribute which is
+   * not selected is only there when it is the one searched on, so those are not used)
+   * @param targetGroup
+   * @param searchAttributeName attribute the target group was found by
+   * @param searchValue value the target group was found by
+   * @return the keys
+   */
+  private Set<MultiKey> targetKeysGroup(ProvisioningGroup targetGroup, String searchAttributeName, String searchValue) {
+    Set<MultiKey> result = new HashSet<MultiKey>();
+    result.add(new MultiKey(new Object[] {"searchValue", searchAttributeName, searchValue}));
+    
+    boolean hasValue = false;
+    List<Object> values = new ArrayList<Object>();
+    values.add("allSearchValues");
+    for (GrouperProvisioningConfigurationAttribute searchAttribute : this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration().getGroupSearchAttributes()) {
+      Object value = searchAttribute.isSelect() ? targetGroup.retrieveAttributeValue(searchAttribute.getName()) : null;
+      if (GrouperUtil.isBlank(value)) {
+        values.add(null);
+        continue;
+      }
+      hasValue = true;
+      values.add(this.getGrouperProvisioner().retrieveGrouperProvisioningCompare().attributeValueForCompareGroup(searchAttribute.getName(), value));
+    }
+    if (hasValue) {
+      result.add(new MultiKey(values.toArray()));
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7664: see if a grouper entity is being deleted from the target
+   * @param grouperTargetEntity
+   * @return true if being deleted, false if active or if there is no wrapper
+   */
+  private boolean isDeleteEntity(ProvisioningEntity grouperTargetEntity) {
+    ProvisioningEntityWrapper provisioningEntityWrapper = grouperTargetEntity.getProvisioningEntityWrapper();
+    return provisioningEntityWrapper != null && provisioningEntityWrapper.getProvisioningStateEntity().isDelete();
+  }
+
+  /**
+   * GRP-7664: identify a target entity, since each search returns a new object.  Two retrieved objects are the same target entity
+   * if they share a key: the value they were found by, or the values of all the search attributes (an attribute which is
+   * not selected is only there when it is the one searched on, so those are not used)
+   * @param targetEntity
+   * @param searchAttributeName attribute the target entity was found by
+   * @param searchValue value the target entity was found by
+   * @return the keys
+   */
+  private Set<MultiKey> targetKeysEntity(ProvisioningEntity targetEntity, String searchAttributeName, String searchValue) {
+    Set<MultiKey> result = new HashSet<MultiKey>();
+    result.add(new MultiKey(new Object[] {"searchValue", searchAttributeName, searchValue}));
+    
+    boolean hasValue = false;
+    List<Object> values = new ArrayList<Object>();
+    values.add("allSearchValues");
+    for (GrouperProvisioningConfigurationAttribute searchAttribute : this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration().getEntitySearchAttributes()) {
+      Object value = searchAttribute.isSelect() ? targetEntity.retrieveAttributeValue(searchAttribute.getName()) : null;
+      if (GrouperUtil.isBlank(value)) {
+        values.add(null);
+        continue;
+      }
+      hasValue = true;
+      values.add(this.getGrouperProvisioner().retrieveGrouperProvisioningCompare().attributeValueForCompareEntity(searchAttribute.getName(), value));
+    }
+    if (hasValue) {
+      result.add(new MultiKey(values.toArray()));
+    }
+    return result;
   }
 
   /**
