@@ -123,6 +123,8 @@ public class GrouperProvisioningSyncIntegration {
       
       Map<String, GcGrouperSyncGroup> mapGroupIdToSyncGroupInsert = gcGrouperSync.getGcGrouperSyncGroupDao().groupRetrieveOrCreateByGroupIds(groupIdsToInsert);
       
+      Map<String, GcGrouperSyncGroup> deletedGroupIdToSyncGroup = new HashMap<String, GcGrouperSyncGroup>();
+      
       for (String groupIdToInsert : mapGroupIdToSyncGroupInsert.keySet()) {
         
         GcGrouperSyncGroup gcGrouperSyncGroup = mapGroupIdToSyncGroupInsert.get(groupIdToInsert);
@@ -141,6 +143,15 @@ public class GrouperProvisioningSyncIntegration {
               gcGrouperSyncGroup, groupName, groupIdIndex, groupMetadataJson);
         }
           
+        // GRP-7718: this group took over the sync record of a deleted group with the same name, so there is no deleted group anymore
+        ProvisioningGroupWrapper deletedGroupWrapper = this.getGrouperProvisioner().retrieveGrouperProvisioningDataIndex()
+            .getGrouperSyncGroupIdToProvisioningGroupWrapper().get(gcGrouperSyncGroup.getId());
+        if (deletedGroupWrapper != null && !StringUtils.equals(deletedGroupWrapper.getGroupId(), gcGrouperSyncGroup.getGroupId())) {
+          this.getGrouperProvisioner().retrieveGrouperProvisioningData().removeAndUnindexGroupWrapper(deletedGroupWrapper);
+          deletedGroupIdToSyncGroup.put(deletedGroupWrapper.getGroupId(), gcGrouperSyncGroup);
+          groupUuidToSyncGroup.remove(deletedGroupWrapper.getGroupId());
+        }
+
         ProvisioningGroupWrapper provisioningGroupWrapper = groupIdToProvisioningGroupWrapper.get(gcGrouperSyncGroup.getGroupId());
 
         if (provisioningGroupWrapper == null) {
@@ -158,7 +169,7 @@ public class GrouperProvisioningSyncIntegration {
         
       }
       
-      //work here
+      moveMembershipsToNewGroup(deletedGroupIdToSyncGroup);
       
     }
     
@@ -170,6 +181,47 @@ public class GrouperProvisioningSyncIntegration {
     
     processSyncGroupDelete(groupUuidToSyncGroup, groupIdsToDelete);
     
+  }
+
+  /**
+   * GRP-7718: when a group takes over the sync record of a deleted group, it takes over the membership sync records too.  If those
+   * stay with the deleted group, a member of both groups is seen as an add and a delete in the same target group
+   * @param deletedGroupIdToSyncGroup key is the id of the deleted group, value is the sync record of the new group
+   */
+  private void moveMembershipsToNewGroup(Map<String, GcGrouperSyncGroup> deletedGroupIdToSyncGroup) {
+
+    if (GrouperUtil.length(deletedGroupIdToSyncGroup) == 0) {
+      return;
+    }
+
+    Map<MultiKey, ProvisioningMembershipWrapper> groupIdMemberIdToProvisioningMembershipWrapper = this.getGrouperProvisioner()
+        .retrieveGrouperProvisioningDataIndex().getGroupUuidMemberUuidToProvisioningMembershipWrapper();
+
+    for (ProvisioningMembershipWrapper provisioningMembershipWrapper : 
+        GrouperUtil.nonNull(this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningMembershipWrappers())) {
+
+      MultiKey deletedGroupIdMemberId = provisioningMembershipWrapper.getGroupIdMemberId();
+      GcGrouperSyncMembership gcGrouperSyncMembership = provisioningMembershipWrapper.getGcGrouperSyncMembership();
+      
+      if (deletedGroupIdMemberId == null || gcGrouperSyncMembership == null) {
+        continue;
+      }
+      
+      GcGrouperSyncGroup gcGrouperSyncGroup = deletedGroupIdToSyncGroup.get(deletedGroupIdMemberId.getKey(0));
+      
+      if (gcGrouperSyncGroup == null) {
+        continue;
+      }
+
+      MultiKey groupIdMemberId = new MultiKey(gcGrouperSyncGroup.getGroupId(), deletedGroupIdMemberId.getKey(1));
+
+      groupIdMemberIdToProvisioningMembershipWrapper.remove(deletedGroupIdMemberId);
+      gcGrouperSyncMembership.setGrouperSyncGroup(gcGrouperSyncGroup);
+      provisioningMembershipWrapper.setGroupIdMemberId(groupIdMemberId);
+      groupIdMemberIdToProvisioningMembershipWrapper.put(groupIdMemberId, provisioningMembershipWrapper);
+    }
+    
+    this.getGrouperProvisioner().getDebugMap().put("groupsRecreatedWithSameName", GrouperUtil.length(deletedGroupIdToSyncGroup));
   }
 
   public void processSyncGroupDelete(
