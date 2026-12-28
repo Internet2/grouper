@@ -697,7 +697,10 @@ public class LdapProvisionerJDBCSubjectSourceTest extends GrouperProvisioningBas
         .assignExplicitFilters(true)
         .assignMembershipAttribute("description")
         .assignEntityUidTranslateFromGrouperProvisioningEntityField("subjectIdentifier0")
-        .assignSubjectSourcesToProvision("jdbc"));
+        .assignSubjectSourcesToProvision("jdbc")
+        // b-anderson is linked to the banderson account and then moves to the jsmith account.  since GRP-7580 that is
+        // refused with an error unless the site trusts the target
+        .addExtraConfig("trustTargetToRelinkEntities", "true"));
         
 
     Stem stem = new StemSave(this.grouperSession).assignName("test").save();
