@@ -2,14 +2,14 @@
 title: "Grouper AssetSonar provisioner"
 space: Grouper
 pageId: 269516802
-version: 10
-lastUpdated: 2026-10-04T21:06:38.421Z
+version: 11
+lastUpdated: 2026-12-29T23:13:58.887Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/269516802/Grouper+AssetSonar+provisioner
 ---
 
 See also: [AssetSonar external system](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/269582340/Grouper+AssetSonar+external+system) and [developer notes](https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/269516825/Grouper+AssetSonar+provisioner+developer+notes).
 
-Provisions Grouper subjects as **members** of AssetSonar, the IT asset and device inventory product from EZO (the company behind EZOfficeInventory). Added in v7 (GRP-7420). Uses the AssetSonar REST API.
+Provisions Grouper subjects as **members** of AssetSonar, the IT asset and device inventory product from EZO (the company behind EZOfficeInventory). Available in Grouper v6.7.0+ and v7.7.0+ (GRP-7420). Uses the AssetSonar REST API.
 
 A member is both an account and an asset custodian: equipment is checked out to a member, so member records carry checkout history. The provisioner therefore never deletes a member; removal is a deactivation (`status=0`).
 
@@ -111,7 +111,7 @@ Blank values are never sent: a gap in the source leaves the AssetSonar value as 
 A tenant fed by LDAP or by hand accumulates members that are not people: equipment logins (microscopes, scanners, imaging workstations), per-lab shared accounts and service accounts. List their emails in `assetSonarExcludeEmails` (GRP-7435), separated by commas, spaces or new lines, case-insensitive:
 
 ```properties
-provisioner.myAssetSonarProvisioner.assetSonarExcludeEmails = microscope1@school.edu, lab-account@school.edu, biochem@school.edu
+provisioner.myAssetSonarProvisioner.assetSonarExcludeEmails = microscope1@example.com, lab-account@example.com, biochem@example.com
 ```
 
 - Excluded members are never read, so they are never updated or deactivated, even with `deleteEntitiesIfNotExistInGrouper`, and they are not captured for sync-back.
@@ -121,7 +121,7 @@ provisioner.myAssetSonarProvisioner.assetSonarExcludeEmails = microscope1@school
 
 ## Sync-back
 
-Supports sync-back into `grouper_prov_user` (v7, GRP-7422). Turn on `loadEntitiesToGenericGrouperTable`. Every member read is captured (active and inactive pages, lookups by email and id), and every write (create, reactivate, update, deactivate) is re-read at the end of the run, since AssetSonar writes do not return the member.
+Supports sync-back into `grouper_prov_user` (v7.7.0+ only, GRP-7422). Turn on `loadEntitiesToGenericGrouperTable`. Every member read is captured (active and inactive pages, lookups by email and id), and every write (create, reactivate, update, deactivate) is re-read at the end of the run, since AssetSonar writes do not return the member.
 
 - Default captured attributes are the managed ones: `email`, `first_name`, `last_name`, `employee_id`, `employee_identification_number`, `role_id`, `status`. `role_id` and `status` are stored as strings, as the provisioner compares them.
 - `nativeAttributesEntities` can capture other member fields (e.g. `role_name`, `creation_source`), but it replaces the defaults, so list those seven too, with `"type": "string"` on `role_id` and `status`.

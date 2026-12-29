@@ -2,8 +2,8 @@
 title: "Grouper reporting"
 space: Grouper
 pageId: 28554409
-version: 60
-lastUpdated: 2026-11-27T18:42:26.010Z
+version: 61
+lastUpdated: 2026-12-29T12:52:37.713Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554409/Grouper+reporting
 ---
 
@@ -23,7 +23,7 @@ In patches in Grouper 2.4 (api #61, ui #37), Grouper has a reporting capability.
   
   - The GSH report type is available in 2.5.53 and 2.6.0
   - In v7.10.0+ the report config screen has a "GSH source" choice: "GSH script entered here" (at most 4000 characters) or "Compiled GSH report template", which runs a `grouperGshTemplate.<configId>.*` template with `templateType=report` and `templateMode=compiled`. Use a compiled template for longer or more complex reports. See [Migrate a GSH report to compiled Java](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28555839/Migrate+a+GSH+report+to+compiled+Java)
-- The output of the report will be encrypted and stored to storage
+- The output of the report will be encrypted and stored to storage. In v7.11.0+ reports stored in the Grouper database are plain text by default. Set `grouperFile.database.encrypt = true` in grouper.properties to encrypt them. Reports on the file system or in S3 are always encrypted. See [encryption keys](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28549242/Externalize+and+encrypt+grouper+passwords+morphString+morph)
 - Users can be notified by email that the report exists
 - When the login they can download the most recent report
   
@@ -97,7 +97,7 @@ Make sure you have mail setup in the SMTP external system
 #smtp server is a domain name or dns name.  set to "testing" if you want to log instead of send (e.g. for testing)
 # {valueType: "string"}
 mail.smtp.server = localhost
-mail.smtp.from.address = noreply@whatever.edu
+mail.smtp.from.address = noreply@example.com
 
 ```
 
@@ -122,7 +122,7 @@ If you are using the built in subject source, you can add a user for yourself wi
 
 ```
 grouperSession = GrouperSession.startRootSession();
-RegistrySubject.addOrUpdate(grouperSession, "mchyzer", "person", "Chris Hyzer", "Chris Hyzer", "mchyzer", "Chris Hyzer - IAM architect", "your@email.address");
+RegistrySubject.addOrUpdate(grouperSession, "mchyzer", "person", "Chris Hyzer", "Chris Hyzer", "mchyzer", "Chris Hyzer - IAM architect", "your@example.com");
 ```
 
 ## SQL Report Example
@@ -428,6 +428,7 @@ Report encryption
 
 - 16 char alphanumeric encryption key will be generated for each report
 - Use the rijndael algorithm like password encryption
+- In v7.11.0+ new encrypted files in the database or on the file system use AES-256-GCM
 
 To delete a report instance, delete the metadata and report data from storage. If not it will be deleted eventually with a clean up daemon
 

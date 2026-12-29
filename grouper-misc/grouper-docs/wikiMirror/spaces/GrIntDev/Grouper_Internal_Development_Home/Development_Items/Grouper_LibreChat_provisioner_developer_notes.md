@@ -2,12 +2,12 @@
 title: "Grouper LibreChat provisioner developer notes"
 space: GrIntDev
 pageId: 396951558
-version: 2
-lastUpdated: 2026-11-20T10:17:12.815Z
+version: 3
+lastUpdated: 2026-12-29T23:14:04.374Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/396951558/Grouper+LibreChat+provisioner+developer+notes
 ---
 
-Developer notes for the LibreChat provisioner, added after v7.9.1. User documentation: [Grouper LibreChat provisioner](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/397475863/Grouper+LibreChat+provisioner).
+Developer notes for the LibreChat provisioner, v7.10.0+. User documentation: [Grouper LibreChat provisioner](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/397475863/Grouper+LibreChat+provisioner).
 
 ## Links
 

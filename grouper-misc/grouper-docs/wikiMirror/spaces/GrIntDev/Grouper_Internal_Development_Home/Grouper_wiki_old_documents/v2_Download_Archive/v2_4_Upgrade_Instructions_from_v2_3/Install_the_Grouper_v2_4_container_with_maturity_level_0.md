@@ -2,8 +2,8 @@
 title: "Install the Grouper v2.4 container with maturity level 0"
 space: GrIntDev
 pageId: 48795883
-version: 23
-lastUpdated: 2026-07-12T06:46:34.556Z
+version: 24
+lastUpdated: 2026-12-03T21:27:31.018Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48795883/Install+the+Grouper+v2.4+container+with+maturity+level+0
 ---
 
@@ -24,7 +24,7 @@ Redirecting to /bin/systemctl start docker.service
 
 More instructions/docs:
 
-[https://github.internet2.edu/docker/grouper](https://github.internet2.edu/docker/grouper)
+[https://github.com/Internet2-Grouper/grouper-container-build](https://github.com/Internet2-Grouper/grouper-container-build)
 
 ## Conf and logs
 

@@ -2,8 +2,8 @@
 title: "Grouper provisioning SCIM"
 space: Grouper
 pageId: 28555423
-version: 46
-lastUpdated: 2026-11-27T18:41:25.766Z
+version: 48
+lastUpdated: 2026-12-29T23:14:02.284Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28555423/Grouper+provisioning+SCIM
 ---
 
@@ -138,7 +138,7 @@ In one of the user objects look for "groups". If so there are groups in the user
       "resourceType": "User",
       "location": "/Users/1234"
     },
-    "userName": "jsmith@institution.com",
+    "userName": "jsmith@example.com",
     "name": {
       "familyName": "Smith",
       "givenName": "John"
@@ -146,7 +146,7 @@ In one of the user objects look for "groups". If so there are groups in the user
     "displayName": "John Smith",
     "active": true,
     "emails": [{
-      "value": "jsmith@institution.com",
+      "value": "jsmith@example.com",
       "type": "work",
       "primary": true
     }],
@@ -293,12 +293,12 @@ Content-type: application/json
   "displayName": "John Smith",
   "emails": [
     {
-      "value": "jsmith@institution.com",
+      "value": "jsmith@example.com",
       "primary": true,
       "type": "work"
     }
   ],
-  "userName": "jsmith@institution.com",
+  "userName": "jsmith@example.com",
   "schemas": [
     "urn:ietf:params:scim:schemas:core:2.0:User"
   ]
@@ -394,34 +394,25 @@ provisioner.<id>.membershipStrategy = fullGroupMembershipsInGroupObjectsWhenRetr
 | `fullGroupMembershipsInGroupObjectsWhenRetrievingIndividualGroups` | `GET /Groups/{id}` returns a `members` array; `GET /Users/{id}` does **not** return a `groups` array. Used by Databricks. |
 | `membershipsInUserObjectsWhenRetrievingIndividualUsers` | `GET /Users/{id}` returns a `groups` array; group objects don't carry `members`. Cheaper for groups with many members. |
 
-## Explicit user groups requests
+## Retrieve user groups with a separate request (v6.7.0+, v7.10.0+)
 
-Some targets, including allowlisted Google Cloud Identity customers, return memberships only from
-`GET /Users/{id}?attributes=groups`. For these targets enable:
+Some targets, such as Google Cloud Identity, return a user's memberships only from `GET /Users/{id}?attributes=groups`. For these targets:
 
-```properties
+```text
 provisioner.<id>.scimRetrieveMembershipsByUser = true
 provisioner.<id>.scimRetrieveMembershipsByGroup = false
 provisioner.<id>.membershipStrategy = membershipsInUserObjectsWhenRetrievingIndividualUsers
 provisioner.<id>.scimUserGroupsRequireAttributes = true
 ```
 
-The new setting defaults to false. Grouper retrieves ordinary user attributes normally and makes
-a separate groups-only request when memberships are needed, caching the result within that run.
-The projected response never replaces the ordinary user attributes or user reporting data.
-After a successful groups-only request, an omitted `groups` attribute means an empty membership
-set; an ordinary user response without `groups` does not establish membership completeness.
-HTTP errors, mismatched user IDs, and malformed membership data fail the read rather than
-silently treating it as an empty membership set. Indirect memberships are not provisioned.
+`scimUserGroupsRequireAttributes` defaults to `false`. When it is on, Grouper makes a second request per user to get the groups, once per run. If the response has no `groups` attribute, the user has no memberships. An error, a different user id, or a group without an id fails the read, so it is never mistaken for no memberships. Indirect memberships are ignored. It cannot be used with GitHub organizations.
 
-For Google also set `selectAllEntities=false` and `selectAllGroups=false`: its SCIM API does not
-support unfiltered enumeration. Grouper must know which users and groups it manages. A filtered
-user-list response does not return memberships even with `attributes=groups`. Google must first
-allowlist the customer for the individual groups-only request. Google returns direct memberships
-only, truncated to 1000 groups per user, so this API cannot provide a complete membership view for
-users above that limit. Keep membership writes as add/remove operations (`replaceMemberships=false`);
-Google requires `scimMembershipBatchSize=1`. This enables comparison with target memberships and
-delta writes, not bulk enumeration or discovery of every account in the target.
+For Google:
+
+- Google must first allowlist your customer account for this request.
+- Set `selectAllEntities = false` and `selectAllGroups = false`, since Google's SCIM API does not list users or groups without a filter.
+- Set `scimMembershipBatchSize = 1`, and keep `replaceMemberships = false`.
+- Google returns at most 1000 groups per user, so the memberships of users in more groups than that are not complete.
 
 ## Membership CRUD vs full replace
 

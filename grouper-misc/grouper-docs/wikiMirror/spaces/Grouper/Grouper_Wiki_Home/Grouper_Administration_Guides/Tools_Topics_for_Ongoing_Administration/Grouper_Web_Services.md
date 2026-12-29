@@ -2,8 +2,8 @@
 title: "Grouper Web Services"
 space: Grouper
 pageId: 28544233
-version: 69
-lastUpdated: 2026-07-12T15:26:14.617Z
+version: 70
+lastUpdated: 2026-12-23T16:18:09.601Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28544233/Grouper+Web+Services
 ---
 

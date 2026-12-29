@@ -2,8 +2,8 @@
 title: "Grouper AI agentic with Claude code"
 space: Grouper
 pageId: 28547554
-version: 7
-lastUpdated: 2026-11-16T09:32:02.684Z
+version: 8
+lastUpdated: 2026-12-03T21:27:23.502Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28547554/Grouper+AI+agentic+with+Claude+code
 ---
 
@@ -38,7 +38,7 @@ Also clone the Grouper container so Claude can see the Dockerfile, container scr
 
 ```
 mchyzer@Chriss-MacBook-Pro-6 grouper % cd ..
-mchyzer@Chriss-MacBook-Pro-6 myGrouper % git clone https://github.internet2.edu/docker/grouper.git grouperContainer
+mchyzer@Chriss-MacBook-Pro-6 myGrouper % git clone https://github.com/Internet2-Grouper/grouper-container-build.git grouperContainer
 mchyzer@Chriss-MacBook-Pro-6 myGrouper % cd grouperContainer
 mchyzer@Chriss-MacBook-Pro-6 grouperContainer % git checkout 7.9.0
 mchyzer@Chriss-MacBook-Pro-6 grouperContainer % cd ..

@@ -2,8 +2,8 @@
 title: "Grouper web services - authentication - self-service JWT"
 space: Grouper
 pageId: 28555067
-version: 15
-lastUpdated: 2026-07-01T05:39:02.881Z
+version: 16
+lastUpdated: 2026-12-29T12:52:36.263Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28555067/Grouper+web+services+-+authentication+-+self-service+JWT
 ---
 
@@ -40,6 +40,14 @@ grouper.selfService.jwt.groupNameAllowedToManage =
 # {valueType: "integer"}
 grouper.selfService.jwt.maxValidTimeInSeconds = 600
 
+# v7.11.0+: key type the UI generates for a new key: RS_2048, RS_3072, RS_4096, EC_P256, EC_P384, EC_P521
+# {valueType: "string", defaultValue: "RS_3072"}
+grouper.selfService.jwt.defaultKeyType =
+
+# v7.11.0+: signing algorithms accepted, the default is all that are supported
+# {valueType: "string", defaultValue: "RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512"}
+grouper.selfService.jwt.allowedAlgorithms =
+
 ```
 
 ## Register
@@ -50,7 +58,7 @@ Anyone in the Grouper UI who can CREATE objects in a folder, can create a local 
 
 ## Calling web services with self service JWT authentication
 
-1. Save the private key and keep this safe. The algorithm used to create the private key is RSA-256 (**RS256**). It consists of PEM PKCS#1 data without the PEM header/footer. Depending on your JWT implementation method, appropriate header/footer may be required:
+1. Save the private key and keep this safe. RSA keys can sign with **RS256**. In v7.11.0+ new keys are RSA 3072 by default, and can be RSA 2048 or 4096, or EC P-256, P-384 or P-521. Sign with an algorithm that fits the key: RS* or PS* for RSA, ES256 for P-256, ES384 for P-384, ES512 for P-521. Existing keys keep working. The private key consists of PEM PKCS#1 data (PKCS#8 for EC keys) without the PEM header/footer. Depending on your JWT implementation method, appropriate header/footer may be required:
   
   
   ```

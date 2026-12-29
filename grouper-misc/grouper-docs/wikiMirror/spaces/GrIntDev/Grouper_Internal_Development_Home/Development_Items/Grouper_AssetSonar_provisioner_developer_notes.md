@@ -2,8 +2,8 @@
 title: "Grouper AssetSonar provisioner developer notes"
 space: GrIntDev
 pageId: 269516825
-version: 8
-lastUpdated: 2026-10-04T21:00:19.847Z
+version: 9
+lastUpdated: 2026-12-29T23:13:59.792Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/269516825/Grouper+AssetSonar+provisioner+developer+notes
 ---
 
@@ -15,7 +15,7 @@ Behavior of the AssetSonar APIs as established by direct experiment against a li
 
 Package `edu.internet2.middleware.grouper.app.assetSonarProvisioning`. `AssetSonarApiCommands` (HTTP and the quirk guards), `AssetSonarTargetDao` (members only), `AssetSonarProvisioningTranslator` (computes `role_id` and `status`), `AssetSonarProvisioningTargetNativeSync` (sync-back), `AssetSonarMockServiceHandler` (mock name `assetSonar`), tests in `AllAssetSonarProvisionerTests`.
 
-Committed in layers so the base backports cleanly: GRP-7420 the provisioner (no sync-back, no progress labels), GRP-7421 the target progress label (needs GRP-7154), GRP-7422 sync-back (v7 and later), GRP-7423 MCP lookups, GRP-7433 replaced the custom AssetSonar external system with a WsBearerToken one (`httpHeader = token`, `prependBearerTokenPrefix = false`) and moved the role ids to the provisioner; the old one stored its token as `apiToken`, a key name Grouper did not treat as a secret. GRP-7434 retries 502/503/504. GRP-7437 adds entity failsafes (`failsafeMaxOverallPercentEntitiesRemove`, `failsafeMinOverallNumberOfEntities`), the only failsafes that see anything in this entity-only provisioner. GRP-7435 adds `assetSonarExcludeEmails`: excluded members are dropped in `retrieveAllEntities` and `retrieveEntity`, skipped in sync-back capture, and an insert of an excluded email throws (the generic `ignoreIfMatchesValue`, applied as of GRP-7436, would skip such a member silently instead). `readAllPages` sets the label to `retrieving active|inactive members from target: page N of M, X so far` (the API reports `total_pages`); write progress comes from the framework.
+Available in v6.7.0+ and v7.7.0+; sync-back and MCP lookups are v7.7.0+ only. Committed in layers so the base backports cleanly: GRP-7420 the provisioner (no sync-back, no progress labels), GRP-7421 the target progress label (needs GRP-7154), GRP-7422 sync-back (v7 and later), GRP-7423 MCP lookups, GRP-7433 replaced the custom AssetSonar external system with a WsBearerToken one (`httpHeader = token`, `prependBearerTokenPrefix = false`) and moved the role ids to the provisioner; the old one stored its token as `apiToken`, a key name Grouper did not treat as a secret. GRP-7434 retries 502/503/504. GRP-7437 adds entity failsafes (`failsafeMaxOverallPercentEntitiesRemove`, `failsafeMinOverallNumberOfEntities`), the only failsafes that see anything in this entity-only provisioner. GRP-7435 adds `assetSonarExcludeEmails`: excluded members are dropped in `retrieveAllEntities` and `retrieveEntity`, skipped in sync-back capture, and an insert of an excluded email throws (the generic `ignoreIfMatchesValue`, applied as of GRP-7436, would skip such a member silently instead). `readAllPages` sets the label to `retrieving active|inactive members from target: page N of M, X so far` (the API reports `total_pages`); write progress comes from the framework.
 
 ## Two APIs, two populations
 

@@ -2,8 +2,8 @@
 title: "Grouper container documentation"
 space: Grouper
 pageId: 28549678
-version: 190
-lastUpdated: 2026-10-19T01:48:38.888Z
+version: 191
+lastUpdated: 2026-12-14T07:58:07.121Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28549678/Grouper+container+documentation
 ---
 
@@ -139,6 +139,7 @@ There are a few arguments you can pass to the container, and env vars... Note th
 | -e GROUPER_SCIM_GROUPER_AUTH=true   (v.2.5.27+) | If you want to use built-in Grouper authentication for SCIM (default false)   You can instead configure this in the grouper.hibernate.properties config file with key: grouper.is.scim.basicAuthn |
 | -e GROUPER_MORPHSTRING_ENCRYPT_KEY_FILE=/a/b/c   (v.2.5.28+) | Location of morphString encryption key. Note the file just has the value inside (not name=value)   You can instead configure this in the morphString.properties config file with key: encrypt.key |
 | -e GROUPER_MORPHSTRING_ENCRYPT_KEY=myUnsecureKey   (v.2.5.27+) | morphString encryption key. Note, passwords in environment variables or Docker commands are security risks   You can instead configure this in the morphString.properties config file with key: encrypt.key |
+| -e GROUPER_MORPHSTRING_ENCRYPT_KEY_2=...   -e GROUPER_MORPHSTRING_ENCRYPT_KEY_2_ENCRYPT_START_TIMESTAMP=2027-01-15T05:00:00Z   (v7.11.0+) | morphString key 2, which encrypts in the m2 format. Generate it with openssl rand -base64 32. Or use GROUPER_MORPHSTRING_ENCRYPT_KEY_2_FILE. See [Numbered keys and the m2 format](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28549242/Externalize+and+encrypt+grouper+passwords+morphString+morph). |
 | -e GROUPER_DATABASE_URL_FILE=/a/b/c   (v.2.5.28+) | Location of the database jdbc url. Note the file just has the value inside (not name=value)   ``` # e.g. postgres (a):        jdbc:postgresql://localhost:5432/database # e.g. postgres (b):        jdbc:postgresql://localhost:5432/database?currentSchema=mySchema # e.g. mysql:           jdbc:mysql://localhost:3306/grouper?useSSL=false # e.g. oracle:          jdbc:oracle:thin:@server.school.edu:1521:sid # e.g. p6spy (log sql): [use the URL that your DB requires] ```  You can instead configure this in the grouper.hibernate.properties config file with key: hibernate.connection.url |
 | -e GROUPER_DATABASE_URL='jdbc:[postgresql://localhost:5432/database](#)'   (v.2.5.27+) | Database URL (if not provided from file)   You can instead configure this in the grouper.hibernate.properties config file with key: hibernate.connection.url   (default jdbc:hsqldb:[hsql://localhost:9001/grouper](#) before v2.6.5, blank in v2.6.5+) |
 | -e GROUPER_DATABASE_USERNAME_FILE=/a/b/c   (v.2.5.28+) | Database username from file. Note the file just has the value inside (not name=value)   You can instead configure this in the grouper.hibernate.properties config file with key: hibernate.connection.username |

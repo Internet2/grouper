@@ -2,14 +2,14 @@
 title: "Smartsheet external system"
 space: Grouper
 pageId: 297631755
-version: 1
-lastUpdated: 2026-10-14T05:04:09.698Z
+version: 2
+lastUpdated: 2026-12-29T23:14:00.261Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/297631755/Smartsheet+external+system
 ---
 
 See also: [Grouper Smartsheet provisioner](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/297533449/Grouper+Smartsheet+provisioner) and [Smartsheet API authentication](https://developers.smartsheet.com/api/smartsheet/guides/basics/authentication)
 
-Available in Grouper v4.27.0+, v6.6.0+ and v7.9.0+ (GRP-7485).
+Available in Grouper v6.7.0+ and v7.9.0+ (GRP-7485).
 
 The Smartsheet provisioner uses a standard Grouper `WsBearerToken` external system. Smartsheet API 2.0 authenticates with an API access token sent as `Authorization: Bearer <token>`.
 

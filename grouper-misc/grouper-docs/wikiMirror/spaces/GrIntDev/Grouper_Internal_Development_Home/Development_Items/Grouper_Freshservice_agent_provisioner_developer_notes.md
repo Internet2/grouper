@@ -2,12 +2,12 @@
 title: "Grouper Freshservice agent provisioner developer notes"
 space: GrIntDev
 pageId: 342982658
-version: 2
-lastUpdated: 2026-10-31T02:55:27.378Z
+version: 3
+lastUpdated: 2026-12-29T23:14:01.638Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/342982658/Grouper+Freshservice+agent+provisioner+developer+notes
 ---
 
-The Freshservice agent provisioner (edu.internet2.middleware.grouper.app.freshServiceAgent.FreshAgentProvisioner) provisions Grouper groups to Freshservice agent groups, and members to Freshservice agents. It was contributed by North Dakota State University (GRP-7539), and rebuilt from the Freshservice requester provisioner so the two are consistent. Read [Grouper Freshservice provisioner developer notes](https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48792517/Grouper+Freshservice+provisioner+developer+notes) first, this page only covers what is different for agents.
+The Freshservice agent provisioner (edu.internet2.middleware.grouper.app.freshServiceAgent.FreshAgentProvisioner) provisions Grouper groups to Freshservice agent groups, and members to Freshservice agents. It was contributed by North Dakota State University (GRP-7539; v6.7.0+, v7.10.0+; sync-back is v7.10.0+ only), and rebuilt from the Freshservice requester provisioner so the two are consistent. Read [Grouper Freshservice provisioner developer notes](https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48792517/Grouper+Freshservice+provisioner+developer+notes) first, this page only covers what is different for agents.
 
 > Unverified: the request and response samples on this page come from the Grouper mock service and the contributed code, not from calls to a real Freshservice. Replace them with real captures when they are tested against a Freshservice instance.
 
@@ -174,7 +174,7 @@ GET $SERVICE_URL$/api/v2/agents?per_page=100&page=1
             "id": 39000111111,
             "first_name": "John",
             "last_name": "Smith",
-            "email": "jsmith@school.edu",
+            "email": "jsmith@example.com",
             "active": true,
             "occasional": false,
             "job_title": "Analyst",
@@ -204,7 +204,7 @@ Content-Type: application/json
 {
     "first_name": "John",
     "last_name": "Smith",
-    "email": "jsmith@school.edu",
+    "email": "jsmith@example.com",
     "roles": [ { "role_id": 39000000001, "assignment_scope": "entire_helpdesk" } ]
 }
 ```
@@ -263,7 +263,7 @@ PUT /api/v2/requesters/39000333333/convert_to_agent
 {
     "agent": {
         "id": 39000333333,
-        "email": "jsmith@school.edu",
+        "email": "jsmith@example.com",
         "active": true,
         "occasional": true,
         "roles": [ { "role_id": 39000000002, "assignment_scope": "entire_helpdesk" } ]

@@ -2,8 +2,8 @@
 title: "Grouper Okta provisioner"
 space: Grouper
 pageId: 28554255
-version: 7
-lastUpdated: 2026-07-01T05:40:50.328Z
+version: 9
+lastUpdated: 2026-12-29T12:52:34.514Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554255/Grouper+Okta+provisioner
 ---
 
@@ -47,6 +47,21 @@ You should cache the login and id.
 | login | String | required | profile.login | Login username (email format) of the user |
 
 Okta Provisioner also supports custom attributes for users. The name of the custom attribute must begin with "profile." The next three screenshots below show how to configure a custom attribute:
+
+## Retrieving group members
+
+Grouper reads each group's members with GET /api/v1/groups/{id}/skinny_users (full sync, and retrieving memberships by group). Only the user id is used from the response.
+
+Okta has a feature, not generally released, where fields=id makes this call return only the user id, so each response is much smaller. Okta support must enable it for your tenant: ask your Okta customer success manager. Then set this on the provisioner (v7.11.0+, GRP-7663):
+
+```
+provisioner.<configId>.skinnyUsersFieldsIdOnly = true
+```
+
+- Default is false
+- fields=id is added to every page of the call
+- Results are the same either way, including with membership sync back
+- This does not reduce the number of API calls. If the skinny_users rate limit is the problem, see fullSyncMembershipsFromSyncBack
 
 ## Sample config
 

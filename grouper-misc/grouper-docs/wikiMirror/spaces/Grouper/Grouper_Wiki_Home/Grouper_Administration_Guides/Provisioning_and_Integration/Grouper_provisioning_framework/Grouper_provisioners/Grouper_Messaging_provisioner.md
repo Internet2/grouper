@@ -2,8 +2,8 @@
 title: "Grouper Messaging provisioner"
 space: Grouper
 pageId: 236027906
-version: 6
-lastUpdated: 2026-09-29T19:20:40.905Z
+version: 7
+lastUpdated: 2026-12-29T23:14:02.825Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/236027906/Grouper+Messaging+provisioner
 ---
 
@@ -150,6 +150,8 @@ Sent when a user is added to or removed from a group in scope. The membership is
 The three example messages fit together: they add group `test:testGroup`, then user `banderson`, then the membership between them, with `sequenceNumber` 2, 3 and 4. A consumer can join the messages using `groupId` and `memberId`.
 
 ### Custom message body with JEXL
+
+*v6.7.0+, v7.7.0+*
 
 If the consumer needs a different body than the standard one, set `messagingFormatType` to `TranslationScript` and give a JEXL script for the object types you want to customize. Each script returns a map, and that map becomes the event object in the `esbEvent` array. An object type with no script keeps the standard `EsbEventJson` body.
 

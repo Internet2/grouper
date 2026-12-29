@@ -2,8 +2,8 @@
 title: "Grouper MCP server - administrator guide"
 space: Grouper
 pageId: 28554349
-version: 31
-lastUpdated: 2026-11-27T11:57:23.889Z
+version: 34
+lastUpdated: 2026-12-29T13:00:44.674Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554349/Grouper+MCP+server+-+administrator+guide
 ---
 
@@ -111,6 +111,8 @@ The following properties are automatically generated and stored in the database-
 | `grouper.oauth.signingKey.privateKey` | RSA private key (Base64-encoded, auto-encrypted by Morph framework) |
 | `grouper.oauth.signingKey.publicKey` | RSA public key (Base64-encoded) |
 
+In v7.11.0+ signing keys have a key id and rotate every 7 days (`grouper.oauth.signingKey.rotateEveryDays` in grouper.properties, 0 turns it off). A new key starts signing 24 hours after it is created, so every server has it by then. Old keys are removed when their tokens have expired. Each key is stored as `grouper.oauth.signingKey.<kid>.*`. The two properties above hold the key from before v7.11.0.
+
 ## Authorization groups
 
 MCP access is controlled by Grouper groups that are autocreated at startup. Membership in these groups determines what each user can do via MCP. Note that wheel group membership does **not** automatically grant MCP access — users must be explicitly added to the appropriate MCP groups.
@@ -144,13 +146,22 @@ Note: These groups are autocreated by Grouper at startup (when `configuration.au
 | admin_daemon_job_run |  |  |  |  |  |
 | admin_daemon_logs |  |  |  |  |  |
 | admin_daemon_names |  |  |  |  |  |
+| admin_daemon_status |  |  |  |  |  |
 | admin_external_system_get |  |  |  |  |  |
 | ldap |  |  |  |  |  |
 | sql_get_schema |  |  |  |  |  |
 | sql_select |  |  |  |  |  |
 | attribute_assignment_get |  |  |  |  |  |
 | attribute_assignment_save |  |  |  |  |  |
+| attribute_def_action (v7.10.1+) |  |  |  |  |  |
+| attribute_def_delete (v7.10.1+) |  |  |  |  |  |
+| attribute_def_find (v7.10.1+) |  |  |  |  |  |
+| attribute_def_name_delete (v7.10.1+) |  |  |  |  |  |
 | attribute_def_name_find |  |  |  |  |  |
+| attribute_def_name_implication (v7.10.1+) |  |  |  |  |  |
+| attribute_def_name_save (v7.10.1+) |  |  |  |  |  |
+| attribute_def_save (v7.10.1+) |  |  |  |  |  |
+| attribute_def_scope (v7.10.1+) |  |  |  |  |  |
 | audit_get |  |  |  |  |  |
 | doc_search |  |  |  |  |  |
 | entity_get |  |  |  |  |  |
@@ -170,7 +181,7 @@ Note: These groups are autocreated by Grouper at startup (when `configuration.au
 | privilege_assign |  |  |  |  |  |
 | privilege_get |  |  |  |  |  |
 
-An `X` in both a readonly and readwrite column reflects that readwrite group members inherit readonly access (and admin readwrite members inherit admin readonly access). `folder_delete`, `folder_save`, `group_delete`, and `group_save` additionally require the OAuth client to hold group or folder readwrite scope. `institutional_tools` is available to readonly members for read-only GSH templates; running write-capable templates requires readwrite.
+An `X` in both a readonly and readwrite column reflects that readwrite group members inherit readonly access (and admin readwrite members inherit admin readonly access). `attribute_def_delete`, `attribute_def_name_delete`, `attribute_def_save`, `attribute_def_name_save`, `folder_delete`, `folder_save`, `group_delete`, and `group_save` additionally require the OAuth client to hold group or folder readwrite scope. `institutional_tools` is available to readonly members for read-only GSH templates; running write-capable templates requires readwrite. `attribute_def_action`, `attribute_def_scope` and `attribute_def_name_implication` are available to readonly members for their `get` action; every other action changes the attribute definition and requires readwrite.
 
 `entity_whoami` only describes the caller: who they are logged in as, their MCP access groups and limited access groups, the scopes of their login, and the tools available to them. So it is available to a member of any MCP access group, including the limited SQL, admin readonly and admin readwrite groups, as long as an OAuth token also has the matching scope. It counts against the readonly throttle. It only lists the limited access groups and external systems the caller is in, not everything that is configured.
 
@@ -304,7 +315,8 @@ The MCP server includes administrative tools for Grouper system administrators. 
 | `admin_daemon_logs` | Returns information from `grouper_loader_log` for daemon job runs. Returns the most recent 100 rows ordered by start time descending. The job message is not returned (use `admin_daemon_job_message` for that). Filters: `jobName` (exact match), `status` (case-insensitive), `startedAfter`, `startedBefore` (format: yyyy-MM-dd or yyyy/MM/dd HH:mm:ss). At least one of `jobName` or `status` is required. |
 | `admin_config_search` | Searches Grouper configuration properties. Supports two search modes: `lucene` (default) for full-text search on config keys and values using a Lucene in-memory index, and `regex` for Java regex matching against config key names only. Sensitive values (passwords, secrets, private keys) are automatically masked as `*******`. Optionally filter by a specific config file (e.g., `grouper.properties`, `grouper-loader.properties`). Lucene results include metadata: where configured (base/override/database), default value, EL expression, comment, value type, and required flag. Returns up to 500 results. |
 | `admin_daemon_names` | Searches for distinct daemon job names in the `grouper_loader_log` table. Takes a search string that is split by whitespace into terms. Each term is matched against `job_name` using case-insensitive LIKE. Users can include `%` wildcards in each term; terms without wildcards are automatically wrapped with `%`. Returns up to 200 matching job names. |
-| `admin_external_system_get` | Look up users in external systems (Azure, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, AssetSonar, Smartsheet) configured in Grouper. Two actions: `listExternalSystems` discovers which external systems are configured for user lookups; `getUser` translates a Grouper subject to the external system user identifier via a JEXL expression and retrieves the user record. See external system user lookup below for configuration details. |
+| `admin_daemon_status` | Reports whether daemon jobs are enabled or disabled, and their schedule (v7.11.0+). Takes a `jobName` (exact) or a `searchString` (searched against jobs scheduled in Quartz and jobs configured in grouper-loader config). A daemon can be turned off two ways: config can stop the daemon from scheduling it (e.g. a blank `otherJob.<name>.quartzCron`), and disabling it in the UI pauses its Quartz trigger. The tool reports both (`configEnabled`, `quartzEnabled`) and `enabled`, which is true only if config does not turn the job off and a Quartz trigger is not paused. Also returns each trigger's state (NORMAL, PAUSED, BLOCKED, ERROR), cron expression or interval, next and previous fire time, whether the job is running, and warnings when config and Quartz disagree (the daemon applies config to Quartz when it schedules its jobs, e.g. at startup). Returns up to 100 jobs. Can be opened to the limited admin readonly group with `grouper.mcp.tool.admin_daemon_status.limitedAccessGroup`. |
+| `admin_external_system_get` | Look up users in external systems (Azure, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, AssetSonar, Smartsheet, Emma) configured in Grouper. Two actions: `listExternalSystems` discovers which external systems are configured for user lookups; `getUser` translates a Grouper subject to the external system user identifier via a JEXL expression and retrieves the user record. See external system user lookup below for configuration details. |
 
 ### Admin readwrite tools
 
@@ -314,7 +326,7 @@ The MCP server includes administrative tools for Grouper system administrators. 
 
 ## External system user lookup
 
-The MCP server includes an admin tool for looking up users in external systems configured in Grouper. This is useful for troubleshooting provisioning issues by verifying what a user looks like in an external system (Azure, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, AssetSonar, or Smartsheet) directly through an AI agent.
+The MCP server includes an admin tool for looking up users in external systems configured in Grouper. This is useful for troubleshooting provisioning issues by verifying what a user looks like in an external system (Azure, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, AssetSonar, Smartsheet, or Emma) directly through an AI agent.
 
 The `admin_external_system_get` tool is an admin readonly tool gated by the `grouper.mcp.users.adminReadonly` group (and the `admin_readonly` OAuth consent scope for OAuth-authenticated users).
 
@@ -322,7 +334,7 @@ The tool works by:
 
 1. Resolving a Grouper subject from the provided subject ID or identifier.
 2. Translating the subject to the external system's user identifier using a configurable JEXL expression.
-3. Querying the external system API (Azure Graph, Duo Admin, SCIM 2.0, Box, Google Directory, Remedy, Digital Marketplace, TeamDynamix, FreshService, AssetSonar, or Smartsheet) to retrieve the user record.
+3. Querying the external system API (Azure Graph, Duo Admin, SCIM 2.0, Box, Google Directory, Remedy, Digital Marketplace, TeamDynamix, FreshService, AssetSonar, Smartsheet, or Emma) to retrieve the user record.
 4. Returning the external system user data as JSON.
 
 ### Configuration
@@ -333,7 +345,7 @@ For each external system that should be available for user lookups, the administ
 | --- | --- |
 | `grouper.mcp.adminExternalSystem.<configId>.subjectIdTranslationJexl` | A JEXL expression that translates a Grouper `Subject` object to the external system's user identifier string. The expression receives a `subject` variable (of type `edu.internet2.middleware.subject.Subject`) and should return the string value to use for the lookup.   Example: `${subject.getAttributeValue('eppn')}` |
 | `grouper.mcp.adminExternalSystem.<configId>.externalSystemLookupField` | The field name in the external system to search by. The available fields depend on the external system type (see table below). |
-| `grouper.mcp.adminExternalSystem.<configId>.externalSystemType` | (Optional) Override the auto-detected external system type. Required when the connector class is ambiguous — for example, both SCIM and FreshService Requesters use `WsBearerTokenExternalSystem`. Valid values: `azure`, `duo`, `scim`, `box`, `google`, `remedy`, `remedyDigitalMarketplace`, `teamDynamix`, `freshserviceRequesters`, `assetSonar`, `smartsheet`. |
+| `grouper.mcp.adminExternalSystem.<configId>.externalSystemType` | (Optional) Override the auto-detected external system type. Required when the connector class is ambiguous — for example, both SCIM and FreshService Requesters use `WsBearerTokenExternalSystem`. Valid values: `azure`, `duo`, `scim`, `box`, `google`, `remedy`, `remedyDigitalMarketplace`, `teamDynamix`, `freshserviceRequesters`, `assetSonar`, `smartsheet`, `emma`. |
 | `grouper.mcp.adminExternalSystem.<configId>.documentationForAiClient` | (Optional) A documentation string that is sent to the AI client when it lists external systems. Helps the AI understand what data is in each external system and when to use it.   Example: `Azure AD for campus users provisioned via Grouper` |
 
 The `<configId>` must match the config ID of a configured external system connector (e.g., the `myAzure` in `grouper.azureConnector.myAzure.*`).
@@ -353,8 +365,9 @@ The `<configId>` must match the config ID of a configured external system connec
 | TeamDynamix | `externalId`, `username`, `id` | Uses TeamDynamix API. `id` uses direct resource path `/people/{id}`; `externalId` and `username` use the search endpoint with field name matching. |
 | AssetSonar | `email`, `id` | Uses the AssetSonar REST API (added in v7, GRP-7423). `id` uses `/members/{id}.api`; `email` uses `filter=email`, which also finds deactivated members (`status` 0). Returns a fixed set of member fields (names, employee ids, `role_id`/`role_name`, `status`, provenance and timestamps), never the full record, which contains secrets. Requires `externalSystemType = assetSonar` (it uses a WsBearerToken connector). |
 | Smartsheet | `email`, `id` | Uses the Smartsheet API 2.0 (added in v7.9.0, GRP-7488). `email` uses the `/2.0/users?email=` filter, checked against the result; `id` uses `/2.0/users/{id}`. Returns a fixed set of user fields (names, `status`, the account flags, `lastLogin`), never the full profile. If a Smartsheet provisioner on the same external system has `smartsheetPlanId`, the seat type (`seatType`, `provisionalExpirationDate`, `isInternal`) is included and `seatTypesIncluded` is true. The API token should belong to a System Admin. Requires `externalSystemType = smartsheet` (it uses a WsBearerToken connector). |
+| Emma | `email`, `id`, `customField_<shortcutName>` | Uses the Emma (e2ma) API (v7.11.0+, GRP-7674). `id` uses `/members/{id}`; `email` uses `/members/email/{email}`; a `customField_` lookup reads all members and matches the field. Archived members are not found. Returns `id`, `email`, `memberStatusId` (a active, e error, o opted out, f forwarded), names, and the names of the custom fields (not their values), plus the value of the lookup field. Requires `externalSystemType = emma` (it uses a WsBearerToken connector). |
 
-**External system type detection.** The tool automatically detects the external system type by matching the `configId` against configured connectors. Azure connectors (`grouper.azureConnector.*`), Duo connectors (`grouper.duoConnector.*`), Box connectors (`grouperClient.boxConnector.*`), Google connectors (`grouper.googleConnector.*`), Remedy connectors (`grouper.remedyConnector.*`), Remedy Digital Marketplace connectors (`grouper.remedyDigitalMarketplaceConnector.*`), TeamDynamix connectors (`grouper.teamDynamix.*`), and WsBearerToken connectors (`grouper.wsBearerToken.*`, used for SCIM) are supported. For WsBearerToken-based systems where auto-detection is ambiguous (SCIM vs. FreshService Requesters vs. AssetSonar vs. Smartsheet), set `externalSystemType` explicitly.
+**External system type detection.** The tool automatically detects the external system type by matching the `configId` against configured connectors. Azure connectors (`grouper.azureConnector.*`), Duo connectors (`grouper.duoConnector.*`), Box connectors (`grouperClient.boxConnector.*`), Google connectors (`grouper.googleConnector.*`), Remedy connectors (`grouper.remedyConnector.*`), Remedy Digital Marketplace connectors (`grouper.remedyDigitalMarketplaceConnector.*`), TeamDynamix connectors (`grouper.teamDynamix.*`), and WsBearerToken connectors (`grouper.wsBearerToken.*`, used for SCIM) are supported. For WsBearerToken-based systems where auto-detection is ambiguous (SCIM vs. FreshService Requesters vs. AssetSonar vs. Smartsheet vs. Emma), set `externalSystemType` explicitly.
 
 ### Tool reference
 
@@ -383,11 +396,11 @@ Looks up a user in an external system by translating a Grouper subject.
 
 **Example response (user found):**
 
-`{ "externalSystemConfigId" : "myAzure", "externalSystemType" : "azure", "lookupField" : "userPrincipalName", "translatedLookupValue" : "jsmith@example.edu", "grouperSubjectId" : "jsmith", "grouperSubjectSourceId" : "jdbc", "userFound" : true, "user" : { "accountEnabled" : true, "displayName" : "John Smith", "id" : "abc-123-def", "mailNickname" : "jsmith", "onPremisesImmutableId" : null, "userPrincipalName" : "jsmith@example.edu" } }`
+`{ "externalSystemConfigId" : "myAzure", "externalSystemType" : "azure", "lookupField" : "userPrincipalName", "translatedLookupValue" : "jsmith@example.com", "grouperSubjectId" : "jsmith", "grouperSubjectSourceId" : "jdbc", "userFound" : true, "user" : { "accountEnabled" : true, "displayName" : "John Smith", "id" : "abc-123-def", "mailNickname" : "jsmith", "onPremisesImmutableId" : null, "userPrincipalName" : "jsmith@example.com" } }`
 
 **Example response (user not found):**
 
-`{ "externalSystemConfigId" : "myAzure", "externalSystemType" : "azure", "lookupField" : "userPrincipalName", "translatedLookupValue" : "jsmith@example.edu", "grouperSubjectId" : "jsmith", "grouperSubjectSourceId" : "jdbc", "userFound" : false }`
+`{ "externalSystemConfigId" : "myAzure", "externalSystemType" : "azure", "lookupField" : "userPrincipalName", "translatedLookupValue" : "jsmith@example.com", "grouperSubjectId" : "jsmith", "grouperSubjectSourceId" : "jdbc", "userFound" : false }`
 
 ### Example configurations
 
@@ -442,6 +455,10 @@ Note: `externalSystemType` must be set explicitly because FreshService Requester
 #### Smartsheet
 
 `grouper.mcp.adminExternalSystem.smartsheetProd.subjectIdTranslationJexl = ${subject.getAttributeValue('email')} grouper.mcp.adminExternalSystem.smartsheetProd.externalSystemLookupField = email grouper.mcp.adminExternalSystem.smartsheetProd.externalSystemType = smartsheet grouper.mcp.adminExternalSystem.smartsheetProd.documentationForAiClient = Smartsheet organization users (status ACTIVE, PENDING, DECLINED or DEACTIVATED; seat type when the provisioner has a plan id)`
+
+#### Emma
+
+`grouper.mcp.adminExternalSystem.emmaProd.subjectIdTranslationJexl = ${subject.getAttributeValue('email')} grouper.mcp.adminExternalSystem.emmaProd.externalSystemLookupField = email grouper.mcp.adminExternalSystem.emmaProd.externalSystemType = emma grouper.mcp.adminExternalSystem.emmaProd.documentationForAiClient = Emma email marketing members (memberStatusId a active, o opted out)`
 
 **Subject attributes.** The JEXL expression can use any method on the `Subject` interface, including `subject.getId()`, `subject.getName()`, `subject.getDescription()`, `subject.getAttributeValue('attributeName')`, and `subject.getSourceId()`. The available attributes depend on the subject source configuration.
 
@@ -580,7 +597,7 @@ The `institutional_tools` tool can be included in or excluded from the `grouper.
 
 ## Protected resources
 
-MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `group_add_member`, `group_remove_member`, `privilege_assign`, `attribute_assignment_save`) enforce server-side protection that blocks modifications to critical system groups and stems. This prevents AI agents or other MCP clients from inadvertently modifying security-sensitive resources.
+MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `group_add_member`, `group_remove_member`, `privilege_assign`, `attribute_assignment_save`, `attribute_def_save`, `attribute_def_name_save`, `attribute_def_action`, `attribute_def_scope`, `attribute_def_name_implication`, `attribute_def_delete`, `attribute_def_name_delete`) enforce server-side protection that blocks modifications to critical system groups and stems. This prevents AI agents or other MCP clients from inadvertently modifying security-sensitive resources.
 
 ### What is protected
 
@@ -611,8 +628,13 @@ MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `
 - **folder_save**: Cannot create or update any stem under the `etc` stem, or any explicitly protected stem. This includes parent folders the call would create.
 - **group_delete**: Cannot delete any group under the `etc` stem, and cannot delete any explicitly protected group.
 - **group_add_member / group_remove_member**: Cannot add or remove members from any protected group.
-- **privilege_assign**: Cannot assign or revoke privileges on any protected group or stem.
+- **privilege_assign**: Cannot assign or revoke privileges on any protected group or stem, or on an attribute definition in a protected folder (v7.10.1+).
 - **attribute_assignment_save**: Cannot assign attributes on any protected group or stem. For assignment-on-assignment operations (e.g. `group_asgn`), the server resolves the underlying owner of the marker attribute assignment and validates protected resources and OAuth scope against that owner. For example, assigning a configuration attribute on a marker that is assigned to a protected group will be denied.
+- **attribute_def_save** (v7.10.1+): Cannot create or update an attribute definition whose parent folder is protected, including parent folders the call would create.
+- **attribute_def_name_save** (v7.10.1+): Cannot create or update an attribute def name whose folder is protected (including parent folders the call would create), or one under an attribute definition whose folder is protected.
+- **attribute_def_action / attribute_def_scope** (v7.10.1+): Cannot change the actions, action implications or scopes of an attribute definition in a protected folder. Removing an action also deletes the assignments which use it, so it is refused if any of them is on a protected object.
+- **attribute_def_name_implication** (v7.10.1+): Cannot change implications if either name, or either name's attribute definition, is in a protected folder.
+- **attribute_def_delete / attribute_def_name_delete** (v7.10.1+): Refused if the attribute definition, any of its names, or any group, folder or subject one of its names is assigned to is protected. More than 1000 names or assignments are refused rather than checked; delete those in the UI.
 
 ### Protecting your own folders
 
@@ -623,6 +645,7 @@ You can protect other sensitive folders, such as payroll or reference groups, th
 - changing composites, eligibility requirements or provisioners
 - assigning or revoking privileges
 - changing attributes on those groups, folders or their memberships (e.g. loader or eligibility settings which could remove members)
+- creating, changing or deleting attribute definitions and attribute def names in those folders, or deleting ones assigned to those groups or folders (v7.10.1+)
 - institutional tools whose folder or group inputs point into the protected folder
 
 Reading still works. The error the AI client gets names the protected folder and points to the Grouper UI (using `grouper.ui.url` if it is set), where the change can still be made.
@@ -706,7 +729,7 @@ The MCP server is designed for load-balanced environments **without sticky sessi
 
 - **Stateless MCP sessions:** The MCP protocol requires a `Mcp-Session-Id` header, and the server generates one on `initialize`. However, session IDs are **not tracked in memory**. The server only verifies that the header is present on non-initialize requests. Since the JWT already authenticates every request independently, in-memory session tracking is unnecessary and would break with load balancing.
 - **Database-backed OAuth state:** All OAuth state (clients, authorization codes, pending requests, signing keys) is stored in the shared Grouper database, not in local memory. This means the authorization code can be created on one Grouper UI container and exchanged for a token on a different Grouper WS container.
-- **Shared signing keys:** The JWT signing key pair is persisted in the database-backed configuration, so all containers sign and verify tokens with the same key. Keys are re-read from config every 5 minutes, so key changes propagate across containers without a restart.
+- **Shared signing keys:** The JWT signing key pair is persisted in the database-backed configuration, so all containers sign and verify tokens with the same key. (In v7.11.0+ the keys rotate, see Auto-managed configuration above.) Keys are re-read from config every 5 minutes, so key changes propagate across containers without a restart.
 - **Race condition handling:** If multiple containers attempt to generate the signing key simultaneously, the implementation handles this gracefully by falling back to loading the key stored by the winner.
 - **Performance caches:** Group membership checks for MCP authorization use a local cache with a 60-second TTL. This means group membership changes take effect within 60 seconds across all containers. These caches self-populate from the database independently on each container.
 

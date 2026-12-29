@@ -2,8 +2,8 @@
 title: "Release steps for new container build"
 space: GrIntDev
 pageId: 48794029
-version: 63
-lastUpdated: 2026-10-07T17:05:18.251Z
+version: 64
+lastUpdated: 2026-12-03T21:27:30.097Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48794029/Release+steps+for+new+container+build
 ---
 
@@ -59,11 +59,11 @@ url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48794029/Release+s
 6. Check unit tests (email with CI test results (summary))
 7. Copy wiki back to markdown (point AI at grouper-misc/grouper-docs/wikiMirror)
 8. Tag as GROUPER_RELEASE_x.y.z in grouper git
-9. In [Internet2 build git](https://github.internet2.edu/internet2/grouper.git), branch as x.y.z.
+9. In [Internet2 build git](https://github.com/Internet2-Grouper/grouper-maven-build.git), branch as x.y.z.
   
   
   
-  1. Branch from the latest commit in the proper branch (check the [network graph](https://github.internet2.edu/internet2/grouper/network) if unclear)  
+  1. Branch from the latest commit in the proper branch (check the [network graph](https://github.com/Internet2-Grouper/grouper-maven-build/network) if unclear)  
     git checkout 2.5.62  
     git checkout -b 2.5.63
   2. Check out the latest 2.5.x and 2.6.x to see if there is anything needing to be cherry-picked (Note: might need to change java version in jenkinsfile)  
@@ -93,7 +93,7 @@ url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48794029/Release+s
   
   1. have there been any new tests (assert*) since the last release? If so, update grouperContainerUnitTest.sh by incrementing expectedSuccesses by the number of new tests  
     git log -p 2.5.62.. -- container_files/tier-support/test/grouperContainerUnitTestUi.sh container_files/tier-support/test/grouperContainerUnitTest.sh
-14. Change the Dockerfile to x.y.z in one place (or two for 2.5), [commit and push](https://github.internet2.edu/docker/grouper/branches)
+14. Change the Dockerfile to x.y.z in one place (or two for 2.5), [commit and push](https://github.com/Internet2-Grouper/grouper-container-build/branches)
 15. Wait 15 minutes
 16. Wait until [build is done](https://jenkins.testbed.tier.internet2.edu/job/docker/job/grouper/)
 17. Check build output for conflicting jars

@@ -2,14 +2,14 @@
 title: "Grouper Smartsheet provisioner"
 space: Grouper
 pageId: 297533449
-version: 2
-lastUpdated: 2026-10-14T05:09:04.438Z
+version: 3
+lastUpdated: 2026-12-29T23:14:00.689Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/297533449/Grouper+Smartsheet+provisioner
 ---
 
 See also: [Smartsheet external system](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/297631755/Smartsheet+external+system) and [developer notes](https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/297041929/Grouper+Smartsheet+provisioner+developer+notes).
 
-Available in Grouper v4.27.0+, v6.6.0+ and v7.9.0+ (GRP-7485). Seat types and account flags from groups are in the same versions (GRP-7487); sync-back is v7.9.0+ only (GRP-7489). Provisions Grouper groups and their members to Smartsheet groups and group members, and manages the Smartsheet organization users, via the Smartsheet API 2.0. Provisioning type is `membershipObjects`.
+Available in Grouper v6.7.0+ and v7.9.0+ (GRP-7485). Seat types and account flags from groups are in the same versions (GRP-7487); sync-back is v7.9.0+ only (GRP-7489). Provisions Grouper groups and their members to Smartsheet groups and group members, and manages the Smartsheet organization users, via the Smartsheet API 2.0. Provisioning type is `membershipObjects`.
 
 ## Model
 
