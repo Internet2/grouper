@@ -1167,8 +1167,7 @@ function ajax(theUrl, options) {
             var nowMillis = new Date().getTime();
             if (nowMillis - guiCsrfExtraParamMillis(location.href) > 10000) {
             
-              var newLocation = location.href.replace(/([?&])csrfExtraParam=[^&#]*&?/, '$1').replace(/[?&](?=#|$)/, '');
-              newLocation += (newLocation.indexOf('?') == -1 ? '?' : '&') + 'csrfExtraParam=' + nowMillis;
+              var newLocation = guiCsrfReloadUrl(location.href, nowMillis);
     
               //this means its a post
               if (grouperOriginalAjaxOperation != null && grouperOriginalAjaxOperation != locationOperation) {
@@ -1195,6 +1194,21 @@ function ajax(theUrl, options) {
   });
   
   return false;
+}
+
+/**
+ * GRP-7685: the url to reload the page for a CSRF error.  The param goes before the #fragment: if only the fragment
+ * changes the browser does not reload the page
+ * @param url
+ * @param nowMillis
+ * @return the url with csrfExtraParam set to the millis
+ */
+function guiCsrfReloadUrl(url, nowMillis) {
+  var hashIndex = url.indexOf('#');
+  var fragment = hashIndex == -1 ? '' : url.substring(hashIndex);
+  var result = hashIndex == -1 ? url : url.substring(0, hashIndex);
+  result = result.replace(/([?&])csrfExtraParam=[^&]*&?/, '$1').replace(/[?&]$/, '');
+  return result + (result.indexOf('?') == -1 ? '?' : '&') + 'csrfExtraParam=' + nowMillis + fragment;
 }
 
 /**
