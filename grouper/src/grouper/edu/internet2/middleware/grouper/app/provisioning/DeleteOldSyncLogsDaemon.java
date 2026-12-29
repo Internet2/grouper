@@ -35,7 +35,7 @@ public class DeleteOldSyncLogsDaemon extends OtherJobBase {
       if (keepEntriesForSeconds < 0) {
         return null;
       }
-      long millisSince1970beforeWhichDelete = System.currentTimeMillis() - (keepEntriesForSeconds * 1000);
+      long millisSince1970beforeWhichDelete = System.currentTimeMillis() - (keepEntriesForSeconds * 1000L);
       
       List<String> idsToDelete = new GcDbAccess().sql("select id from grouper_sync_log where last_updated < ?").addBindVar(new Timestamp(millisSince1970beforeWhichDelete)).selectList(String.class);
 
