@@ -271,11 +271,21 @@ public class MorphStringKeyCheckRows {
 
       if (morphKey == null) {
         if (!wouldBeRetired(morphKeys, keyNumber, now)) {
+          String recommendation = "If other servers have key " + keyNumber + ", configure the same " + setting
+              + (keyNumber == 1 ? "" : " and " + setting + MorphKeys.ENCRYPT_START_TIMESTAMP_SUFFIX)
+              + " in morphString.properties on this server.";
+          // an older key could have been removed on purpose before it retired.  Not if this server does not have the
+          // newer key yet
+          MorphKey encryptingKey = morphKeys.encryptingKey(now);
+          if (encryptingKey != null && encryptingKey.getNumber() > keyNumber) {
+            recommendation += "  If you removed key " + keyNumber + " from every server on purpose, and the re-encrypt "
+                + "daemon (OTHER_JOB_morphStringReencrypt) had already ended in SUCCESS, delete database config "
+                + configKey + ".";
+          }
           findings.add(new MorphStringFinding(ConfigurationCheckSeverity.ERROR, setting,
-              "morphString key " + keyNumber + " is in use (database config " + configKey + " was written by a server "
-                  + "which has it) but is not configured on this server.  Values encrypted with it fail here.",
-              "Configure " + setting + (keyNumber == 1 ? "" : " and " + setting + MorphKeys.ENCRYPT_START_TIMESTAMP_SUFFIX)
-                  + " in morphString.properties on this server, the same as on the other servers."));
+              "morphString key " + keyNumber + " has not retired yet, but is not configured on this server.  Database config "
+                  + configKey + " shows that a server has used it.  Values still encrypted with it fail here.",
+              recommendation));
         }
         continue;
       }

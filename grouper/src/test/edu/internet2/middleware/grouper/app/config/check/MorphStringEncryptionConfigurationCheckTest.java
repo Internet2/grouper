@@ -301,7 +301,7 @@ public class MorphStringEncryptionConfigurationCheckTest extends GrouperTest {
   }
 
   /**
-   * a server without key 2 gets an error while key 2 is in use
+   * a server without key 2 gets an error while key 2 is in use, and is not told to delete the row
    */
   public void testKeyCheckRowsKeyMissingHere() {
     MorphTestKeys.assignKey1("x8Hq2LmP0vZr7TnW4");
@@ -311,7 +311,36 @@ public class MorphStringEncryptionConfigurationCheckTest extends GrouperTest {
     MorphTestKeys.removeKeys();
     MorphTestKeys.assignKey1("x8Hq2LmP0vZr7TnW4");
     List<MorphStringFinding> findings = MorphStringKeyCheckRows.ensureAndVerify();
-    assertNotNull(findings.toString(), find(findings, ConfigurationCheckSeverity.ERROR, "not configured on this server"));
+    MorphStringFinding finding = find(findings, ConfigurationCheckSeverity.ERROR, "key 2 has not retired yet, but is not configured on this server");
+    assertNotNull(findings.toString(), finding);
+    assertTrue(finding.getRecommendation(), finding.getRecommendation().contains("configure the same encrypt.key.2 and encrypt.key.2.encryptStartTimestamp"));
+    assertFalse(finding.getRecommendation(), finding.getRecommendation().contains("delete database config"));
+  }
+
+  /**
+   * key 1 removed before it retires is an error which says how to clear it, and deleting the row clears it
+   */
+  public void testKeyCheckRowsKey1RemovedEarly() {
+    Instant key2Start = MorphTestKeys.daysAgo(1);
+    MorphTestKeys.assignKey1("x8Hq2LmP0vZr7TnW4");
+    MorphTestKeys.assignKey(2, KEY_2, key2Start);
+    MorphStringKeyCheckRows.ensureAndVerify();
+
+    // built here since the test config file has a key 1
+    Map<String, String> config = new HashMap<String, String>();
+    config.put("encrypt.key.2", KEY_2);
+    config.put("encrypt.key.2.encryptStartTimestamp", MorphKeys.formatTimestamp(key2Start));
+    Instant now = Instant.now();
+    MorphKeys onlyKey2 = MorphKeys.build(config, new HashMap<String, String>(), now);
+
+    List<MorphStringFinding> findings = MorphStringKeyCheckRows.verify(onlyKey2, MorphStringKeyCheckRows.readRows(), now);
+    MorphStringFinding finding = find(findings, ConfigurationCheckSeverity.ERROR, "key 1 has not retired yet, but is not configured on this server");
+    assertNotNull(findings.toString(), finding);
+    assertTrue(finding.getRecommendation(), finding.getRecommendation().contains("delete database config morphString.keyCheck.1"));
+
+    MorphStringKeyCheckRows.readRows().get(1).delete();
+    findings = MorphStringKeyCheckRows.verify(onlyKey2, MorphStringKeyCheckRows.readRows(), now);
+    assertEquals(findings.toString(), 0, problemCount(findings));
   }
 
   /**
