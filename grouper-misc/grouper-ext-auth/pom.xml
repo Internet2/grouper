@@ -41,8 +41,9 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <pac4j.version>6.1.2</pac4j.version>
-        <javaee-pac4j.version>8.0.1</javaee-pac4j.version>
+        <!-- GRP-7726: overrides grouper-parent so the plugin has the version pac4j-oidc needs.  Keep in sync with
+             oauth2-oidc-sdk in grouper-ext-auth-logic/pom.xml -->
+        <nimbus.oauth2.oidc.sdk>11.38.2</nimbus.oauth2.oidc.sdk>
         <slf4j.version>2.0.13</slf4j.version>
     </properties>
 

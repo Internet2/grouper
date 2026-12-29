@@ -115,7 +115,8 @@
         <dependency>
             <groupId>com.nimbusds</groupId>
             <artifactId>oauth2-oidc-sdk</artifactId>
-            <version>11.25</version>
+            <!-- GRP-7726: use the version pac4j-oidc needs.  Keep in sync with nimbus.oauth2.oidc.sdk in grouper-ext-auth/pom.xml -->
+            <version>11.38.2</version>
         </dependency>
 
         <dependency>
