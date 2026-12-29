@@ -2,8 +2,8 @@
 title: "Grouper MCP server - administrator guide"
 space: Grouper
 pageId: 28554349
-version: 33
-lastUpdated: 2026-12-29T12:52:40.634Z
+version: 34
+lastUpdated: 2026-12-29T13:00:44.674Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554349/Grouper+MCP+server+-+administrator+guide
 ---
 
@@ -153,7 +153,15 @@ Note: These groups are autocreated by Grouper at startup (when `configuration.au
 | sql_select |  |  |  |  |  |
 | attribute_assignment_get |  |  |  |  |  |
 | attribute_assignment_save |  |  |  |  |  |
+| attribute_def_action (v7.10.1+) |  |  |  |  |  |
+| attribute_def_delete (v7.10.1+) |  |  |  |  |  |
+| attribute_def_find (v7.10.1+) |  |  |  |  |  |
+| attribute_def_name_delete (v7.10.1+) |  |  |  |  |  |
 | attribute_def_name_find |  |  |  |  |  |
+| attribute_def_name_implication (v7.10.1+) |  |  |  |  |  |
+| attribute_def_name_save (v7.10.1+) |  |  |  |  |  |
+| attribute_def_save (v7.10.1+) |  |  |  |  |  |
+| attribute_def_scope (v7.10.1+) |  |  |  |  |  |
 | audit_get |  |  |  |  |  |
 | doc_search |  |  |  |  |  |
 | entity_get |  |  |  |  |  |
@@ -173,7 +181,7 @@ Note: These groups are autocreated by Grouper at startup (when `configuration.au
 | privilege_assign |  |  |  |  |  |
 | privilege_get |  |  |  |  |  |
 
-An `X` in both a readonly and readwrite column reflects that readwrite group members inherit readonly access (and admin readwrite members inherit admin readonly access). `folder_delete`, `folder_save`, `group_delete`, and `group_save` additionally require the OAuth client to hold group or folder readwrite scope. `institutional_tools` is available to readonly members for read-only GSH templates; running write-capable templates requires readwrite.
+An `X` in both a readonly and readwrite column reflects that readwrite group members inherit readonly access (and admin readwrite members inherit admin readonly access). `attribute_def_delete`, `attribute_def_name_delete`, `attribute_def_save`, `attribute_def_name_save`, `folder_delete`, `folder_save`, `group_delete`, and `group_save` additionally require the OAuth client to hold group or folder readwrite scope. `institutional_tools` is available to readonly members for read-only GSH templates; running write-capable templates requires readwrite. `attribute_def_action`, `attribute_def_scope` and `attribute_def_name_implication` are available to readonly members for their `get` action; every other action changes the attribute definition and requires readwrite.
 
 `entity_whoami` only describes the caller: who they are logged in as, their MCP access groups and limited access groups, the scopes of their login, and the tools available to them. So it is available to a member of any MCP access group, including the limited SQL, admin readonly and admin readwrite groups, as long as an OAuth token also has the matching scope. It counts against the readonly throttle. It only lists the limited access groups and external systems the caller is in, not everything that is configured.
 
@@ -589,7 +597,7 @@ The `institutional_tools` tool can be included in or excluded from the `grouper.
 
 ## Protected resources
 
-MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `group_add_member`, `group_remove_member`, `privilege_assign`, `attribute_assignment_save`) enforce server-side protection that blocks modifications to critical system groups and stems. This prevents AI agents or other MCP clients from inadvertently modifying security-sensitive resources.
+MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `group_add_member`, `group_remove_member`, `privilege_assign`, `attribute_assignment_save`, `attribute_def_save`, `attribute_def_name_save`, `attribute_def_action`, `attribute_def_scope`, `attribute_def_name_implication`, `attribute_def_delete`, `attribute_def_name_delete`) enforce server-side protection that blocks modifications to critical system groups and stems. This prevents AI agents or other MCP clients from inadvertently modifying security-sensitive resources.
 
 ### What is protected
 
@@ -620,8 +628,13 @@ MCP write tools (`group_save`, `group_delete`, `folder_delete`, `folder_save`, `
 - **folder_save**: Cannot create or update any stem under the `etc` stem, or any explicitly protected stem. This includes parent folders the call would create.
 - **group_delete**: Cannot delete any group under the `etc` stem, and cannot delete any explicitly protected group.
 - **group_add_member / group_remove_member**: Cannot add or remove members from any protected group.
-- **privilege_assign**: Cannot assign or revoke privileges on any protected group or stem.
+- **privilege_assign**: Cannot assign or revoke privileges on any protected group or stem, or on an attribute definition in a protected folder (v7.10.1+).
 - **attribute_assignment_save**: Cannot assign attributes on any protected group or stem. For assignment-on-assignment operations (e.g. `group_asgn`), the server resolves the underlying owner of the marker attribute assignment and validates protected resources and OAuth scope against that owner. For example, assigning a configuration attribute on a marker that is assigned to a protected group will be denied.
+- **attribute_def_save** (v7.10.1+): Cannot create or update an attribute definition whose parent folder is protected, including parent folders the call would create.
+- **attribute_def_name_save** (v7.10.1+): Cannot create or update an attribute def name whose folder is protected (including parent folders the call would create), or one under an attribute definition whose folder is protected.
+- **attribute_def_action / attribute_def_scope** (v7.10.1+): Cannot change the actions, action implications or scopes of an attribute definition in a protected folder. Removing an action also deletes the assignments which use it, so it is refused if any of them is on a protected object.
+- **attribute_def_name_implication** (v7.10.1+): Cannot change implications if either name, or either name's attribute definition, is in a protected folder.
+- **attribute_def_delete / attribute_def_name_delete** (v7.10.1+): Refused if the attribute definition, any of its names, or any group, folder or subject one of its names is assigned to is protected. More than 1000 names or assignments are refused rather than checked; delete those in the UI.
 
 ### Protecting your own folders
 
@@ -632,6 +645,7 @@ You can protect other sensitive folders, such as payroll or reference groups, th
 - changing composites, eligibility requirements or provisioners
 - assigning or revoking privileges
 - changing attributes on those groups, folders or their memberships (e.g. loader or eligibility settings which could remove members)
+- creating, changing or deleting attribute definitions and attribute def names in those folders, or deleting ones assigned to those groups or folders (v7.10.1+)
 - institutional tools whose folder or group inputs point into the protected folder
 
 Reading still works. The error the AI client gets names the protected folder and points to the Grouper UI (using `grouper.ui.url` if it is set), where the change can still be made.
