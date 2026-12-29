@@ -215,6 +215,9 @@
         <!-- GRP-7635: org.ow2.asm comes in transitively from cglib (7.1), pinned for security.  Keep in sync with ow2.asm.version
              in the grouper-container poms.  Not the same as asm.version above, which is for the old asm:asm artifacts -->
         <ow2.asm.version>9.11.1</ow2.asm.version>
+        <!-- GRP-7724: json-smart and accessors-smart come in transitively from oauth2-oidc-sdk (2.4.11), pinned for security.
+             Keep in sync with json-smart.version in the grouper-container poms -->
+        <json-smart.version>2.6.1</json-smart.version>
         <jackson.version>2.23.1</jackson.version>
         <netty.version>4.2.22.Final</netty.version>        
         <jsoup.version>1.23.2</jsoup.version>        
@@ -327,6 +330,17 @@
               <groupId>org.bouncycastle</groupId>
               <artifactId>bcpkix-jdk18on</artifactId>
               <version>${bouncyCastlePkix.version}</version>
+            </dependency>
+            <!-- GRP-7724: transitive from oauth2-oidc-sdk (2.4.11), pinned for security (CVE-2026-113602) -->
+            <dependency>
+              <groupId>net.minidev</groupId>
+              <artifactId>json-smart</artifactId>
+              <version>${json-smart.version}</version>
+            </dependency>
+            <dependency>
+              <groupId>net.minidev</groupId>
+              <artifactId>accessors-smart</artifactId>
+              <version>${json-smart.version}</version>
             </dependency>
             <!-- GRP-7635: transitive from cglib 3.3.0 (asm 7.1), pinned for security (CVE-2026-110257 and others) -->
             <dependency>

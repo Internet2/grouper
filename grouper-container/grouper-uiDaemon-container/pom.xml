@@ -38,6 +38,8 @@
     <mchange.commons.version>0.6.1</mchange.commons.version>
     <!-- keep in sync with ow2.asm.version in grouper-parent/pom.xml (GRP-7635) -->
     <ow2.asm.version>9.11.1</ow2.asm.version>
+    <!-- keep in sync with json-smart.version in grouper-parent/pom.xml (GRP-7724) -->
+    <json-smart.version>2.6.1</json-smart.version>
   </properties>
 
   <!-- GRP-7504: this pom does not inherit grouper-parent, and Maven does not apply the dependency management of a
@@ -108,6 +110,17 @@
         <groupId>org.ow2.asm</groupId>
         <artifactId>asm</artifactId>
         <version>${ow2.asm.version}</version>
+      </dependency>
+      <!-- GRP-7724: transitive from oauth2-oidc-sdk (2.4.11), pinned for security (CVE-2026-113602) -->
+      <dependency>
+        <groupId>net.minidev</groupId>
+        <artifactId>json-smart</artifactId>
+        <version>${json-smart.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>net.minidev</groupId>
+        <artifactId>accessors-smart</artifactId>
+        <version>${json-smart.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
