@@ -34,6 +34,7 @@ public class AllMembershipRequireTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.loader.db");
     //$JUnit-BEGIN$
+    suite.addTestSuite(GrouperMembershipRequireChangeDaoTest.class);
     suite.addTestSuite(MembershipRequireEngineTest.class);
     //$JUnit-END$
     return suite;

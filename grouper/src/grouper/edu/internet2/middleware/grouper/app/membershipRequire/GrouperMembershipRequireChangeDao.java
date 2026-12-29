@@ -46,7 +46,7 @@ public class GrouperMembershipRequireChangeDao {
    */
   public static int deleteOldRecords() {
     int daysToKeepLogs = GrouperConfig.retrieveConfig().propertyValueInt("grouper.membershipRequirement.keepLogsForDays", 90);
-    Timestamp timestamp = new Timestamp(System.currentTimeMillis() - (1000*60*60*24*daysToKeepLogs));
+    Timestamp timestamp = new Timestamp(System.currentTimeMillis() - (1000L*60*60*24*daysToKeepLogs));
     int rowsDeleted = new GcDbAccess()
         .sql("delete from grouper_mship_req_change where the_timestamp < ?").addBindVar(timestamp).executeSql();
     return rowsDeleted;
