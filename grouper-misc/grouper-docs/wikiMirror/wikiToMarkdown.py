@@ -49,7 +49,8 @@ except ImportError:
     BeautifulSoup = NavigableString = Tag = None
 
 SITE = "https://grouper.atlassian.net/wiki"
-API = SITE + "/rest/api"
+# REST v2.  Confluence Cloud removed the v1 content endpoints (they return HTTP 410).
+API = SITE + "/api/v2"
 SPACES = ["Grouper", "GrIntDev"]
 
 # Public docs custom domain (same Confluence instance as SITE, different host).
@@ -110,33 +111,58 @@ def _get(url, auth):
         return json.load(r)
 
 
+def _get_all(url, auth):
+    """All results of a paged v2 call, following the cursor in _links.next."""
+    out = []
+    while url:
+        d = _get(url, auth)
+        out += d["results"]
+        nxt = d.get("_links", {}).get("next")
+        url = urllib.parse.urljoin(SITE, nxt) if nxt else None
+    return out
+
+
 def list_pages(space, auth):
     """All current pages in a space, without bodies (cheap). Returns list of dicts
     with id, title, version, ancestors, lastUpdated, webui."""
-    out, start = [], 0
-    expand = "version,ancestors,history.lastUpdated"
-    while True:
-        url = (f"{API}/content?spaceKey={space}&type=page&status=current"
-               f"&limit=100&start={start}&expand={expand}")
-        d = _get(url, auth)
-        for r in d["results"]:
-            out.append({
-                "id": r["id"],
-                "title": r["title"],
-                "space": space,
-                "version": r["version"]["number"],
-                "ancestors": [a["title"] for a in r.get("ancestors", [])],
-                "lastUpdated": r.get("history", {}).get("lastUpdated", {}).get("when", ""),
-                "webui": r["_links"]["webui"],
-            })
-        start += 100
-        if len(d["results"]) < 100:
-            break
+    spaces = _get(f"{API}/spaces?keys={urllib.parse.quote(space)}", auth)["results"]
+    if len(spaces) != 1:
+        sys.exit(f"space {space} not found (check the credentials can see it)")
+    results = _get_all(f"{API}/spaces/{spaces[0]['id']}/pages?status=current&limit=250", auth)
+    by_id = {r["id"]: r for r in results}
+
+    # v2 gives only the parent of each page, so walk up to get the ancestor titles.
+    # A parent which is not a page (e.g. a folder) is not in the list, so look it up.
+    def ancestors(r):
+        titles, seen = [], {r["id"]}
+        while r.get("parentId"):
+            pid = r["parentId"]
+            if pid in seen:
+                sys.exit(f"page {r['id']} has a loop in its parents")
+            seen.add(pid)
+            if pid not in by_id:
+                kind = r.get("parentType") or "page"
+                by_id[pid] = _get(f"{API}/{kind}s/{pid}", auth)
+            r = by_id[pid]
+            titles.insert(0, r["title"])
+        return titles
+
+    out = []
+    for r in results:
+        out.append({
+            "id": r["id"],
+            "title": r["title"],
+            "space": space,
+            "version": r["version"]["number"],
+            "ancestors": ancestors(r),
+            "lastUpdated": r["version"].get("createdAt", ""),
+            "webui": r["_links"]["webui"],
+        })
     return out
 
 
 def fetch_storage(page_id, auth):
-    d = _get(f"{API}/content/{page_id}?expand=body.storage", auth)
+    d = _get(f"{API}/pages/{page_id}?body-format=storage", auth)
     return d["body"]["storage"]["value"]
 
 

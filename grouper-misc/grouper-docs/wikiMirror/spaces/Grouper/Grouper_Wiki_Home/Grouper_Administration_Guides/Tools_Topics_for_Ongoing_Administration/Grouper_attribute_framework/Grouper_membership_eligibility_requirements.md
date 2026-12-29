@@ -2,8 +2,8 @@
 title: "Grouper membership eligibility requirements"
 space: Grouper
 pageId: 28549482
-version: 22
-lastUpdated: 2026-11-20T20:43:21.351Z
+version: 24
+lastUpdated: 2026-12-03T12:14:55.936Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28549482/Grouper+membership+eligibility+requirements
 ---
 
@@ -35,6 +35,29 @@ These are explained below
 11. When members are removed a record is kept in the grouper_mship_req_change table
   
   1. A simple GSH script could easily rollback changes made by this module
+
+## Manage membership requirements in the UI
+
+*v7.10.0+*
+
+A Grouper sysadmin (wheel group or root) can do steps 2, 4, 5 and 6 on one screen instead of editing files. Step 3 is still done on the attribute definition: the screen does not grant privileges on it, including on a definition it creates, so until you do, only sysadmins can assign the attribute. Go to "Miscellaneous", click "Custom composites and membership requirements", then "Add membership requirement", and set:
+
+- "Config ID": identifies the requirement in the configuration. It cannot be changed once saved.
+- "UI key": part of the veto message's text key, `veto.membershipVeto.customComposite.<UI key>`. It cannot be changed once saved.
+- "Attribute": use an attribute which already exists, create a new attribute in an existing attribute definition, or create a new definition and attribute. The definition must be a marker assignable to groups and folders, and not multi-assignable or multi-valued. Privileges on the definition decide who can apply the requirement (step 3). The attribute cannot be changed once saved: to use another one, add a new requirement and delete this one.
+- "Required group": members of the groups this applies to must also be in this group.
+- "Veto new additions": refuse a new membership when the member is not in the required group. Members who do not qualify are removed either way.
+- "Exempt subject sources": comma separated subject source IDs. Blank uses `grouper.membershipRequirement.sourceIdsToIgnore`. Groups are always exempt.
+- "Veto message": shown to someone whose new membership is vetoed.
+- "Show on the group screen": puts the attribute on the group create and edit screens as a checkbox, with its label, description and order (`groupScreen.attribute.*`). Folders are still assigned on the folder's attribute screen.
+
+Then assign the attribute to groups or folders (step 7).
+
+- Saving goes to the database configuration. This server uses it straight away, other servers within five minutes.
+- Saving does not remove anyone. Members who are not in the required group are removed when the attribute is assigned or when they leave the required group (if `grouper.membershipRequirement.changeLogEnable` is on, the default), and at every full sync, the `OTHER_JOB_grouperMembershipRequireFull` daemon, which can also be run from the daemon jobs screen.
+- A requirement which does nothing, for example because its attribute or required group does not exist, is marked "Not working, see edit", and its edit screen says why. It is also an error in Configure > Configuration review, which lists requirements set in configuration files too.
+- Deleting a requirement deletes its configuration and veto message, and its group screen entry unless another requirement uses the same attribute. Its attribute and the attribute's assignments are kept, but no longer do anything.
+- Requirements set in a configuration file on disk are listed but cannot be changed or deleted on this screen. A veto message set in a configuration file cannot be changed here either, even when the requirement itself is in the database.
 
 ## Identify coarse grained populations
 

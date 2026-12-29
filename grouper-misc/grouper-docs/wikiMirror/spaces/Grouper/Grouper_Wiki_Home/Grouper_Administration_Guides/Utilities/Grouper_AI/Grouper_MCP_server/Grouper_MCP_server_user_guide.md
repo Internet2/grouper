@@ -2,8 +2,8 @@
 title: "Grouper MCP server - user guide"
 space: Grouper
 pageId: 28554356
-version: 26
-lastUpdated: 2026-11-20T21:04:02.516Z
+version: 30
+lastUpdated: 2026-12-29T12:52:41.764Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554356/Grouper+MCP+server+-+user+guide
 ---
 
@@ -202,17 +202,17 @@ A daemon can be turned off two ways. Config can stop the daemon from scheduling 
 **Response:** Returns a JSON object with `currentTime`, `jobCount`, and a `jobs` array (up to 100 jobs; if more match, `truncated` and `message` are set). Times are server time in the format `yyyy/MM/dd HH:mm:ss`. Each job has:
 
 - `jobName`
-- `enabled` — true if config does not turn the job off and Quartz has a trigger for it which is not paused
-- `configEnabled` — whether grouper-loader config turns the job on: for `OTHER_JOB_` jobs, `otherJob.<name>.class` and `otherJob.<name>.quartzCron` are set; for `CHANGE_LOG_consumer_` jobs, `changeLog.consumer.<name>.class` is set; for `MESSAGE_LISTENER_` jobs, `messaging.listener.<name>.class` is set; for `CHANGE_LOG_changeLogTempToChangeLog`, `changeLog.changeLogTempToChangeLog.enable` is true. `null` for jobs config does not turn on or off, such as group loader jobs. Config is read on the server answering the call.
-- `quartzEnabled` — Quartz has a trigger for the job which is not paused
-- `running`, `runningSince` — whether the job is running now, and since when
+- `enabled`: true if config does not turn the job off and Quartz has a trigger for it which is not paused
+- `configEnabled`: whether grouper-loader config turns the job on. For `OTHER_JOB_` jobs, `otherJob.<name>.class` and `otherJob.<name>.quartzCron` are set; for `CHANGE_LOG_consumer_` jobs, `changeLog.consumer.<name>.class` is set; for `MESSAGE_LISTENER_` jobs, `messaging.listener.<name>.class` is set; for `CHANGE_LOG_changeLogTempToChangeLog`, `changeLog.changeLogTempToChangeLog.enable` is true. `null` for jobs config does not turn on or off, such as group loader jobs. Config is read on the server answering the call.
+- `quartzEnabled`: Quartz has a trigger for the job which is not paused
+- `running`, `runningSince`: whether the job is running now, and since when
 - `nextFireTime` (null if nothing would fire), `previousFireTime`
-- `triggers` — for each trigger: `triggerName`, `triggerState` (`NORMAL`, `PAUSED`, `BLOCKED` (running), or `ERROR`), `type` (`CRON` with `cronExpression`, `INTERVAL` with `intervalSeconds`, or `ONE_TIME` with `startTime`), `nextFireTime`, `previousFireTime`
-- `warnings` — only if there are any: config turns the job off but its trigger is still active (so it may still run), config turns the job on but it is not scheduled in Quartz, a trigger is in the `ERROR` state, or the job is disabled while a run is still in progress
+- `triggers`: for each trigger, `triggerName`, `triggerState` (`NORMAL`, `PAUSED`, `BLOCKED` (running), or `ERROR`), `type` (`CRON` with `cronExpression`, `INTERVAL` with `intervalSeconds`, or `ONE_TIME` with `startTime`), `nextFireTime`, `previousFireTime`
+- `warnings`: only if there are any. Config turns the job off but its trigger is still active (so it may still run), config turns the job on but it is not scheduled in Quartz, a trigger is in the `ERROR` state, or the job is disabled while a run is still in progress
 
 ### admin_external_system_get
 
-Look up users in external systems (Azure, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, AssetSonar, Smartsheet) configured in Grouper. This tool is useful for troubleshooting provisioning issues by verifying what a user looks like in an external system. Requires membership in the MCP admin readonly group. For OAuth users, the `admin_readonly` consent scope must also be granted.
+Look up users in external systems (Azure, Duo, SCIM, Box, Google, Remedy, Remedy Digital Marketplace, TeamDynamix, FreshService Requesters, AssetSonar, Smartsheet, Emma) configured in Grouper. This tool is useful for troubleshooting provisioning issues by verifying what a user looks like in an external system. Requires membership in the MCP admin readonly group. For OAuth users, the `admin_readonly` consent scope must also be granted.
 
 This tool supports two actions:
 
@@ -300,71 +300,6 @@ To configure features like attestation that use name/value pair attributes on a 
 
 **Scope enforcement for assignment-on-assignment.** When using an `_asgn` assign type with `ownerAttributeAssignId`, the server resolves the underlying owner of that assignment (the group, stem, or subject the marker is assigned to) and validates both protected-resource rules and OAuth scope restrictions against it. For example, if your OAuth scope is limited to folder `school:departments`, you cannot assign metadata on a marker attribute that belongs to a group in a different folder. The scope validation covers all owner types: group, stem, member, effective membership (any_mem), immediate membership (imm_mem), and attribute definition (checked against the attribute def's parent folder).
 
-### attribute_def_action
-
-View and manage the actions of an attribute definition, and which actions imply which. Every attribute definition has the action `assign`; other actions are used mostly by permission definitions (e.g. `read`, `write`, `admin`). If one action implies another (e.g. `admin` implies `read`), whoever has the first also has the second.
-
-The `get` action is a read: it needs membership in the MCP readonly or readwrite group (and for OAuth users the `readonly` or `readwrite` consent scope), and ATTR_VIEW on the attribute definition. Every other action changes the attribute definition: it needs membership in the MCP readwrite group, ATTR_ADMIN on the attribute definition, and for OAuth users the `readwrite` consent scope including the attribute definition's folder. Attribute definitions in system stems, the Grouper built-in objects stem (default `etc`), and folders listed in `grouper.mcp.protectedFolders` cannot be changed via MCP. In the Grouper UI AI assistant, each change is shown to the user for approval before it runs.
-
-Removing an action also deletes every assignment which uses it. If any do, nothing is removed unless `alsoDeleteAssignments` is true, and the error says what would be deleted. The owner of each of those assignments must also be one you may change through MCP, and more than 1000 assignments are refused rather than checked.
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `action` | string | Yes | `get`, `addAction`, `removeAction`, `addImplication` (actionName implies impliedActionName), `removeImplication`. |
-| `attributeDefName` | string | Yes | The fully qualified attribute definition name. |
-| `actionName` | string | For all but get | The action to add or remove, or the action which implies the other. At most 40 characters, no commas. |
-| `impliedActionName` | string | For implications | The action which actionName implies. |
-| `alsoDeleteAssignments` | boolean | No | For removeAction: also delete the assignments which use the action. Default false. |
-
-**Response:** Returns a JSON object with `attributeDefName` and an `actions` array, each with `name`, `impliesImmediate`, `implies` (including through other actions) and `impliedByImmediate`. Changes also return `resultCode` (`INSERT`, `DELETE` or `NO_CHANGE`) and `success`, and a removed action returns `alsoDeleted` and `alsoDeletedCounts`.
-
-### attribute_def_delete
-
-Permanently delete an attribute definition. Deleting an attribute definition also deletes its attribute def names, every assignment of those names with their values, the attributes assigned on those assignments, and the attributes assigned on the definition itself. If any of that exists, nothing is deleted unless `alsoDeleteNamesAndAssignments` is true, and the error says what would be deleted, so the AI client can check with you first. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the attribute definition, the folders of its attribute names, and every group, folder or subject one of its names is assigned to. The same objects must not be in system stems, the Grouper built-in objects stem (default `etc`), or any folder an administrator lists in `grouper.mcp.protectedFolders`.
-
-**Security:** Requires ATTR_ADMIN on the attribute definition. A caller who cannot see the attribute definition is told only that access is denied, and is not told what depends on it. An attribute definition with more than 1000 attribute names or assignments cannot be deleted through MCP; delete it in the Grouper UI. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs, with what would be deleted along with it.
-
-#### Parameters
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `attributeDefName` | string | Yes | The fully qualified attribute definition name to delete. |
-| `alsoDeleteNamesAndAssignments` | boolean | No | Set to true to also delete its attribute names, their assignments and values, and the attributes assigned on it. Default is false, which only deletes an attribute definition nothing else depends on. |
-
-**Response:** Returns a JSON object with `resultCode` (`DELETE`), `success` (boolean), `name`, `uuid`, `alsoDeleted` (a sentence saying what else was deleted, or `nothing else`), and `alsoDeletedCounts` with `attributeDefNameCount`, `attributeDefNames` (up to 100), `assignmentCount`, `valueCount`, `assignmentsOnAssignmentsCount` and `assignmentsOnAttributeDefCount`.
-
-### attribute_def_find
-
-Find attribute definitions by scope (partial name match), exact name, or parent folder, and show their settings, including what each one can be assigned to. Optionally lists the attribute def names under each definition, which is a quick way to check that an attribute name exists before a script or a custom UI relies on it. Supports paging. Only attribute definitions you can view (ATTR_VIEW or better) are returned. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `scope` | string | No | Search scope for partial name matching. |
-| `splitScope` | boolean | No | If true, split scope by whitespace and find definitions matching every term. |
-| `attributeDefName` | string | No | Look up by exact attribute definition name. |
-| `parentStemName` | string | No | Only attribute definitions in this folder. |
-| `parentStemNameScope` | string (enum) | No | With `parentStemName`: `ONE_LEVEL` (directly in the folder) or `ALL_IN_SUBTREE` (default). |
-| `includeAttributeDefNames` | boolean | No (default: false) | Also list the attribute def names under each definition, up to 100 each. |
-| `pageSize` | integer | No (default: 50) | Number of results per page. |
-| `pageNumber` | integer | No (default: 1) | Page number (1-based). |
-
-**Response:** Returns a JSON array of attribute definitions, each with `name`, `uuid`, `description`, `attributeDefType`, `valueType`, `multiValued`, `multiAssignable`, `attributeDefPublic`, and `assignTo` (an array of `group`, `stem`, `member`, `imm_mem`, `any_mem`, `attr_def` and their `_asgn` versions). With `includeAttributeDefNames`, each also has an `attributeDefNames` array (`name`, `displayName`, `description`, `uuid`), and `attributeDefNamesTruncated` when there are more than 100.
-
-### attribute_def_name_delete
-
-Permanently delete an attribute def name (the attribute that is assigned). Deleting it also deletes every assignment of it with their values, and the attributes assigned on those assignments. If it is assigned anywhere, nothing is deleted unless `alsoDeleteAssignments` is true, and the error says what would be deleted, so the AI client can check with you first. Its attribute definition is not deleted. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the name, the folder of its attribute definition, and every group, folder or subject it is assigned to. The same objects must not be in system stems, the Grouper built-in objects stem (default `etc`), or any folder an administrator lists in `grouper.mcp.protectedFolders`.
-
-**Security:** Requires ATTR_ADMIN on the attribute definition of the name. A caller who cannot see the attribute definition is told only that access is denied. A name with more than 1000 assignments cannot be deleted through MCP; delete it in the Grouper UI. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs, with what would be deleted along with it.
-
-#### Parameters
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `attributeDefNameName` | string | Yes | The fully qualified attribute def name to delete. |
-| `alsoDeleteAssignments` | boolean | No | Set to true to also delete its assignments and their values. Default is false, which only deletes a name that is not assigned anywhere. |
-
-**Response:** Returns a JSON object with `resultCode` (`DELETE`), `success` (boolean), `name`, `uuid`, `attributeDefName`, `alsoDeleted` (a sentence saying what else was deleted, or `nothing else`), and `alsoDeletedCounts` with `assignmentCount`, `valueCount` and `assignmentsOnAssignmentsCount`.
-
 ### attribute_def_name_find
 
 Find attribute definition names by scope (partial name match) or exact name. Supports paging. Delegates to the existing Grouper WS `attribute_def_name_find` operation. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
@@ -380,94 +315,6 @@ Find attribute definition names by scope (partial name match) or exact name. Sup
 | `pageNumber` | integer | No (default: 1) | Page number (1-based). |
 
 **Response:** Returns a JSON array of attribute def names, each with `name`, `uuid`, `description`, `displayName`, and `attributeDefName`.
-
-### attribute_def_name_implication
-
-View and manage implied attribute def names, the name hierarchy of a permission attribute definition: if name A implies name B, whoever is assigned A also has B (e.g. a permission for a whole school implies the permission for each department).
-
-The `get` action is a read: it needs membership in the MCP readonly or readwrite group (and for OAuth users the `readonly` or `readwrite` consent scope), and ATTR_VIEW on the name's attribute definition. It only lists names whose attribute definitions you can see. `addImplication` and `removeImplication` need membership in the MCP readwrite group and ATTR_ADMIN on the attribute definitions of both names. For OAuth users, the `readwrite` consent scope must include the folders of both names and both attribute definitions, and none of those may be protected. As in the Grouper UI, implications can only be changed on permission (`perm`) attribute definitions. In the Grouper UI AI assistant, each change is shown to the user for approval before it runs.
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `action` | string | Yes | `get`, `addImplication` (attributeDefNameName implies impliedAttributeDefNameName), `removeImplication`. |
-| `attributeDefNameName` | string | Yes | The attribute def name to look at, or the name which implies the other. |
-| `impliedAttributeDefNameName` | string | For changes | The attribute def name which attributeDefNameName implies. |
-
-**Response:** Returns a JSON object with `attributeDefNameName`, `impliesImmediate`, `implies` (including through other names), `impliedByImmediate` and `impliedBy`. Changes also return `resultCode` (`INSERT`, `DELETE` or `NO_CHANGE`) and `success`.
-
-### attribute_def_name_save
-
-Create an attribute def name (the attribute that is assigned) under an attribute definition, or change the display name or description of an existing one. Use the `action` parameter to choose the operation. Only the fields you pass in are changed. Renaming, moving, deleting, and moving a name to another attribute definition are not supported; do those in the Grouper UI. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the folder of the name (and any parent folders the call would create) and the folder of its attribute definition. Names in, or under an attribute definition in, system stems, the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders` cannot be created or changed via MCP.
-
-**Security:** Creating a name requires ATTR_ADMIN on the attribute definition and the CREATE privilege on the folder of the name. Changing a name requires ATTR_ADMIN on the attribute definition. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs.
-
-#### Parameters
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `action` | string | Yes | `createAttributeDefName` = create a new name (fails if it exists). `createOrUpdateAttributeDefName` = create the name, or update the display name and description of an existing one. `updateAttributeDefNamePart` = update the display name and/or description of an existing name. |
-| `attributeDefNameName` | string | Yes | The fully qualified attribute def name (e.g., `app:myApp:attributes:myAttribute`). |
-| `attributeDefName` | string | Yes, when creating | The attribute definition the name belongs to. When updating, if given it must be the one the name already belongs to. |
-| `displayExtension` | string | No | The friendly name (the last part of its display name). When creating, defaults to the last part of the name. |
-| `description` | string | No | The description. An empty string clears it. |
-| `createParentFoldersIfNotExist` | boolean | No | When creating, also create any parent folders that do not exist yet. Default is false. |
-
-**Response:** Returns a JSON object with `action`, `resultCode` (`INSERT`, `UPDATE`, or `NO_CHANGE`), `success` (boolean), `name`, `displayName`, `displayExtension`, `description`, `uuid`, and `attributeDefName`.
-
-### attribute_def_save
-
-Create an attribute definition, or change the settings of an existing one: description, value type, multi valued, multi assignable, and what it can be assigned to. Use the `action` parameter to choose the operation. Only the settings you pass in are changed. Create the attribute names under it with `attribute_def_name_save`. Renaming, moving and deleting an attribute definition, and its privileges (including the privileges granted to everyone and `attributeDefPublic`), are not supported; do those in the Grouper UI. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted and must include the parent folder of the attribute definition (and any parent folders the call would create). Attribute definitions in system stems, the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders` cannot be created or changed via MCP.
-
-**Security:** Creating an attribute definition requires the CREATE privilege on the parent folder; the creator gets ATTR_ADMIN on it. Changing one requires ATTR_ADMIN on it. In the Grouper UI AI assistant, each call is shown to the user for approval before it runs.
-
-#### Parameters
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `action` | string | Yes | `createAttributeDef` = create a new attribute definition (fails if it exists). `createOrUpdateAttributeDef` = create it, or update the settings passed in on an existing one. `updateAttributeDefPart` = update the settings passed in on an existing one. |
-| `attributeDefName` | string | Yes | The fully qualified attribute definition name (e.g., `app:myApp:attributes:myAttributeDef`). |
-| `description` | string | No | The description. An empty string clears it. |
-| `attributeDefType` | string (enum) | No | `attr` (default), `domain`, `limit`, `perm`, `service`, `type`. Only used when creating; it cannot be changed later. |
-| `valueType` | string (enum) | No | `marker` (no value, the default when creating), `string`, `integer`, `floating`, `timestamp`, `memberId`. It cannot be changed once values are assigned with the attribute definition. |
-| `multiValued` | boolean | No | If one assignment can hold more than one value. Not allowed with `marker`. Default false when creating. |
-| `multiAssignable` | boolean | No | If the same attribute can be assigned to the same object more than once. Default false when creating. |
-| `assignTo` | array of strings | Yes, when creating | What the attributes can be assigned to: `group`, `stem`, `member`, `imm_mem` (immediate membership), `any_mem` (group and member, i.e. effective membership), `attr_def`, and `group_asgn`, `stem_asgn`, `member_asgn`, `imm_mem_asgn`, `any_mem_asgn`, `attr_def_asgn` for an assignment on an assignment of that kind. When updating, the list replaces what is there. |
-| `createParentFoldersIfNotExist` | boolean | No | When creating, also create any parent folders that do not exist yet. Default is false. |
-
-**Example – an attribute that stamps a timestamp on an immediate membership:**
-
-`// Step 1: the attribute definition { "action": "createAttributeDef", "attributeDefName": "app:myApp:attributes:membershipStampDef", "valueType": "timestamp", "multiValued": true, "assignTo": ["imm_mem"] } // Step 2: the attribute name under it (attribute_def_name_save) { "action": "createAttributeDefName", "attributeDefNameName": "app:myApp:attributes:membershipStamp", "attributeDefName": "app:myApp:attributes:membershipStampDef" }`
-
-**Response:** Returns a JSON object with `action`, `resultCode` (`INSERT`, `UPDATE`, or `NO_CHANGE`), `success` (boolean), and the settings of the attribute definition as `attribute_def_find` returns them.
-
-### attribute_def_scope
-
-View and manage the assignment scopes of an attribute definition. A scope limits where the attribute definition's attributes can be assigned. With no scopes they can be assigned anywhere its assignTo settings allow; with several, an assignment is allowed if any one of them matches.
-
-The `get` action is a read: it needs membership in the MCP readonly or readwrite group (and for OAuth users the `readonly` or `readwrite` consent scope), and ATTR_VIEW on the attribute definition. `addScope` and `removeScope` need membership in the MCP readwrite group, ATTR_ADMIN on the attribute definition, and for OAuth users the `readwrite` consent scope including the attribute definition's folder; protected folders cannot be changed. A folder or attribute name in a scope is looked up as you, so one you cannot see is not found. In the Grouper UI AI assistant, each change is shown to the user for approval before it runs.
-
-Scope types, by name:
-
-| **scopeType** | **value** | **Meaning** |
-| --- | --- | --- |
-| `inFolder` | folder name | Only objects directly in this folder. |
-| `folderSubtree` | folder name | Only objects anywhere under this folder. |
-| `nameEquals` | object name | Only the object with exactly this name, e.g. an attribute def name for a marker scope on an `_asgn` definition. |
-| `sourceId` | subject source id | Only members from this subject source. |
-| `requiresAttribute` | attribute def name | Only where this other attribute is already assigned (optionally with `requiredAction`). Needs ATTR_ADMIN on that attribute's definition too. |
-
-Other scopes (e.g. `idEquals`) are shown by `get` and can be removed by `scopeId`, but not added through MCP.
-
-| **Parameter** | **Type** | **Required** | **Description** |
-| --- | --- | --- | --- |
-| `action` | string | Yes | `get`, `addScope`, `removeScope`. |
-| `attributeDefName` | string | Yes | The fully qualified attribute definition name. |
-| `scopeType` | string (enum) | For changes | See the table above. |
-| `value` | string | For changes | See the table above. |
-| `requiredAction` | string | No | For `requiresAttribute`: the action the other attribute must be assigned with. |
-| `scopeId` | string | No | For removeScope: the id of a scope from get, instead of scopeType and value. |
-
-**Response:** Returns a JSON object with `attributeDefName`, a `scopes` array (each with `scopeId`, `storedType`, and `scopeType` and `value` where it is one of the kinds above, else `scopeString` and `scopeString2`) and a `note`. Changes also return `resultCode` (`INSERT`, `DELETE` or `NO_CHANGE`), `success`, and `removedCount` when scopes were removed.
 
 ### audit_get
 
@@ -533,10 +380,12 @@ Provide exactly one of `subjectId`, `subjectIdentifier`, or `searchString`.
 | `groupName` | string | No | Group name to filter subjects by group membership (e.g., `stem1:stem2:groupName`). Only subjects who are members of this group will be returned. |
 | `memberFilter` | string (enum) | No | Membership filter when `groupName` is specified. One of: `All` (default), `Immediate` (direct members only), `Effective` (indirect members only), `Composite`, `NonImmediate`. |
 | `privilegeListName` | string (enum) | No | Privilege list name to filter by instead of membership when `groupName` is specified. One of: `admins`, `updaters`, `readers`, `viewers`, `optins`, `optouts`, `groupAttrReaders`, `groupAttrUpdaters`. If omitted, filters by the standard membership list. |
-| `includeSubjectDetail` | boolean | No (default: false) | If true, return extended subject attributes |
-| `subjectAttributeNames` | array of strings | No | Specific attribute names to return. If `includeSubjectDetail` is true and this is empty, all configured attributes are returned. |
+| `includeSubjectDetail` | boolean | No (default: false) | If true, also return the configured detail attributes (by default name and description). |
+| `subjectAttributeNames` | array of strings | No | List any subject attributes you need by name. Grouper also returns its configured default attributes. Set `includeSubjectDetail` to true to add the configured detail attributes. Only populated values appear in the response. |
 
 * Exactly one of `subjectId`, `subjectIdentifier`, or `searchString` must be provided.
+
+Subject attributes are returned only when asked for, and only those the logged-in user may see: the subject customizer, attributes restricted to a viewer group, and data field privacy apply as in the UI and web services. `group_get_members`, `memberships_get` and `privilege_get` take the same two parameters (v7.11.0+).
 
 **Response:** Returns a JSON object (single result) or array (multiple results) with `subjectId`, `name`, `sourceId`, and optionally an `attributes` object with key-value pairs.
 
@@ -701,8 +550,10 @@ Get the members of a group with paging support. Defaults to returning 50 members
 | `sourceIds` | string | No | Comma-separated source IDs to filter by. |
 | `pageSize` | integer | No (default: 50) | Number of members per page. |
 | `pageNumber` | integer | No (default: 1) | Page number (1-based). |
+| `includeSubjectDetail` | boolean | No (default: false) | If true, also return the configured detail attributes of each member (by default name and description) (v7.11.0+). |
+| `subjectAttributeNames` | array of strings | No | Subject attributes to return for each member, by name. Saves looking each member up with `entity_get`. Only populated values appear in the response (v7.11.0+). |
 
-**Response:** Returns a JSON object with `pageSize`, `pageNumber`, and a `subjects` array. Each subject has `subjectId`, `name`, and `sourceId`.
+**Response:** Returns a JSON object with `pageSize`, `pageNumber`, and a `subjects` array. Each subject has `subjectId`, `name`, and `sourceId`, and an `attributes` object if `subjectAttributeNames` or `includeSubjectDetail` was given.
 
 ### group_get_permissions
 
@@ -974,6 +825,39 @@ Returns a JSON object with `entryCount`, `totalAttributeValues`, `truncated` (bo
 - Max 10,000 total attribute values across all entries. If exceeded, the response is truncated and `truncated` is set to `true`.
 - Max 1,000,000 characters in the response text.
 
+### membership_trace
+
+Explain why a subject is a member of a group, or has a privilege on a group, folder or attribute definition (v7.11.0+). Returns up to 50 paths from the subject, through nested groups and composite factors, each with its steps and a plain-language explanation. Use this instead of following memberships group by group.
+
+For the members of a group, it can also return the subject's former membership path and a timeline of when the subject joined or left. These read the point in time, audit and provisioning history and can be slow, so they are off unless asked for.
+
+Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted. Tracing members needs READ on the group. Tracing a privilege needs ADMIN on the group, STEM_ADMIN on the folder or ATTR_ADMIN on the attribute definition.
+
+| **Parameter** | **Type** | **Required** | **Description** |
+| --- | --- | --- | --- |
+| `groupName` | string | One of `groupName`, `stemName`, `attributeDefName` | The fully qualified group name to trace. |
+| `stemName` | string | One of `groupName`, `stemName`, `attributeDefName` | The fully qualified folder name, to trace a folder privilege. Needs `privilegeListName`. |
+| `attributeDefName` | string | One of `groupName`, `stemName`, `attributeDefName` | The fully qualified attribute definition name, to trace an attribute definition privilege. Needs `privilegeListName`. |
+| `subjectIdOrIdentifier` | string | Yes | The subject to trace. |
+| `subjectIdType` | string (enum) | No | How to read `subjectIdOrIdentifier`: `subjectIdOrIdentifier` (default), `subjectId` or `subjectIdentifier`. |
+| `sourceId` | string | No | The subject's source, if the subject is in more than one. |
+| `privilegeListName` | string (enum) | No | Trace a privilege instead of membership. Required with `stemName` or `attributeDefName`. Group: `admins`, `updaters`, `readers`, `viewers`, `optins`, `optouts`, `groupAttrReaders`, `groupAttrUpdaters`. Folder: `stemAdmins`, `creators`, `stemAttrReaders`, `stemAttrUpdaters`. Attribute definition: `attrAdmins`, `attrUpdaters`, `attrReaders`, `attrViewers`, `attrOptins`, `attrOptouts`, `attrDefAttrReaders`, `attrDefAttrUpdaters`. |
+| `includeFormer` | boolean | No | Default false. Members of a group only. When the subject has no current path, also return the path of their most recent membership that ended, with when each step ended. |
+| `includeTimeline` | boolean | No | Default false. Members of a group only. Also return a timeline, most recent first, of when the subject joined or left a group on the path: the events around each moment and whether the subject was in each group after it. |
+| `timelineUserAudit` | boolean | No | Default true. Only with `includeTimeline` (an error otherwise). Include who added, updated or removed a membership, and how (UI, MCP, loader...). |
+| `timelinePointInTime` | boolean | No | Default true. Only with `includeTimeline` (an error otherwise). Include when the subject's membership in each group started and ended, including indirect memberships. |
+| `timelineProvisioning` | boolean | No | Default true. Only with `includeTimeline` (an error otherwise). Include when the membership was put in or taken out of a provisioning target. Only shown when provisioning is turned on in the UI. |
+
+Response: `isMember` (or `hasPrivilege`), the visible `paths` with their steps and an explanation, `pathsHiddenCount` for paths through groups you cannot read, and `pathsNotTraceable` when Grouper says the subject is a member but no path can be shown. A privilege trace includes privileges granted to everyone (EveryEntity) and implied privileges.
+
+With `includeFormer`: `formerPath` with its steps (`groupName`, `endTime`) and an explanation. If the former path cannot be shown (for example, a group on it is one you cannot read, or was deleted), `formerPathNotShown` is true instead. Otherwise `formerPathNote` says why there is no former path (the subject is a member now, or no former membership was found).
+
+With `includeTimeline`: `timeline`, a list of moments. Each moment has its `events` (`time`, `source`, `action`, `groupName`, and for user audits the `member`, who made the change (`performedBy`) and the `engine`; for provisioning the `provisionerName`) and `statesAfter` (`groupName`, `isMember`). If there is nothing to show, `timeline` is empty and `timelineNote` says so.
+
+Events and states for groups you cannot read, and provisioning targets you cannot view, are left out. Groups are shown by their current name. A moment returns at most 50 events and 50 states; `eventsNotShownCount` and `statesNotShownCount` say how many more there were. The timeline has at most the 11 most recent moments; `olderMomentsNotShown` is true if there were more.
+
+Point in time events say `membershipPathStarted` or `membershipPathEnded`: point in time keeps a row per path, so one path can end while another keeps the subject a member. `statesAfter` says whether the subject is a member. The timeline does not include IP addresses, servers, audit descriptions or provisioning errors.
+
 ### memberships_get
 
 Get memberships and privileges from Grouper. Returns membership details including start date (`startTime`), end date (`endTime`), membership type, and list name. Can query by group names, subject IDs/identifiers, stem names, and/or attribute definition names. Supports point-in-time queries for historical membership data. Delegates to the existing Grouper WS `getMemberships` operation. Requires membership in the MCP readonly or readwrite group.
@@ -997,56 +881,54 @@ Get memberships and privileges from Grouper. Returns membership details includin
 | `pointInTimeTo` | string | No | End of point-in-time query range, in format `yyyy/MM/dd HH:mm:ss.SSS`. Used to query historical membership data. |
 | `pageSize` | integer | No | Number of memberships to return per page. Defaults to 50. |
 | `pageNumber` | integer | No | Page number to return (1-based). Defaults to 1. |
+| `includeSubjectDetail` | boolean | No (default: false) | If true, also return the subject name and the configured detail attributes (by default name and description) on each membership (v7.11.0+). |
+| `subjectAttributeNames` | array of strings | No | Subject attributes to return on each membership, by name. Only populated values appear in the response (v7.11.0+). |
 
 At least one of `groupNames`, `subjectIds`, `subjectIdentifiers`, `stemNames`, or `attributeDefNames` is required.
 
 #### Response
 
-Returns a JSON object with `totalMemberships` (count) and a `memberships` array. Each membership includes `membershipId`, `groupName` (or `ownerStemName` or `ownerAttributeDefName`), `subjectId`, `subjectSourceId`, `listName`, `listType`, `membershipType`, `enabled`, `startTime` (start date), `endTime` (end date), and `createTime`.
+Returns a JSON object with `totalMemberships` (count) and a `memberships` array. Each membership includes `membershipId`, `groupName` (or `ownerStemName` or `ownerAttributeDefName`), `subjectId`, `subjectSourceId`, `listName`, `listType`, `membershipType`, `enabled`, `startTime` (start date), `endTime` (end date), and `createTime`. If `subjectAttributeNames` or `includeSubjectDetail` was given, each membership also has `subjectName` and an `attributes` object.
 
 ### privilege_assign
 
-Assigns or revokes a privilege on a group, stem, or attribute definition for a subject. Group and stem privileges delegate to the existing Grouper WS `privilege_assign` operation. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted. Note: system groups and stems under the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders`, are protected and cannot be modified via MCP; this includes privileges on attribute definitions in those folders.
-
-**Attribute definition privileges:** pass `attributeDefName` with `privilegeType` `attrDef`. The caller needs ATTR_ADMIN on the attribute definition. For OAuth users the attribute definition's folder and the subject must be in the readwrite scope. For example, after creating an attribute definition with `attribute_def_save`, grant `attrRead` to let a group of readers see the attribute's values, or `attrUpdate` to let them assign it. A caller who cannot see the attribute definition is told only that access is denied.
+Assigns or revokes a privilege on a group or stem for a subject. Delegates to the existing Grouper WS `privilege_assign` operation. Requires membership in the MCP readwrite group. For OAuth users, the `readwrite` consent scope must also be granted. Note: system groups and stems under the Grouper built-in objects stem (default `etc`), and any folders an administrator lists in `grouper.mcp.protectedFolders`, are protected and cannot be modified via MCP.
 
 | **Parameter** | **Type** | **Required** | **Description** |
 | --- | --- | --- | --- |
 | `subjectId` | string | One of two* | The subject to grant/revoke privilege for. Mutually exclusive with `subjectIdentifier`. |
 | `subjectIdentifier` | string | One of two* | Subject identifier. Mutually exclusive with `subjectId`. |
 | `subjectSourceId` | string | No | Subject source ID to restrict the subject lookup. |
-| `groupName` | string | One of three** | Group to assign privilege on. |
-| `stemName` | string | One of three** | Stem to assign privilege on. |
-| `attributeDefName` | string | One of three** | Attribute definition to assign privilege on. |
-| `privilegeType` | string | Yes | `access` for group privileges, `naming` for stem privileges, `attrDef` for attribute definition privileges. |
-| `privilegeName` | string | Yes | The privilege name (e.g., `read`, `view`, `update`, `admin`, `optin`, `optout`, `groupAttrRead`, `groupAttrUpdate` for groups; `stem`, `create`, `stemAdmin`, `stemAttrRead`, `stemAttrUpdate` for stems; `attrAdmin`, `attrRead`, `attrUpdate`, `attrView`, `attrOptin`, `attrOptout`, `attrDefAttrRead`, `attrDefAttrUpdate` for attribute definitions). |
+| `groupName` | string | One of two** | Group to assign privilege on. Mutually exclusive with `stemName`. |
+| `stemName` | string | One of two** | Stem to assign privilege on. Mutually exclusive with `groupName`. |
+| `privilegeType` | string | Yes | `access` for group privileges, `naming` for stem privileges. |
+| `privilegeName` | string | Yes | The privilege name (e.g., `read`, `view`, `update`, `admin`, `optin`, `optout`, `groupAttrRead`, `groupAttrUpdate` for groups; `stem`, `create`, `stemAdmin`, `stemAttrRead`, `stemAttrUpdate` for stems). |
 | `allowed` | boolean | Yes | `true` to grant the privilege, `false` to revoke it. |
 
 * Must provide either `subjectId` or `subjectIdentifier`.  
-** Must provide exactly one of `groupName`, `stemName` or `attributeDefName`.
+** Must provide either `groupName` or `stemName`.
 
-**Response:** Returns a JSON object with `resultCode` and `success` (boolean). For an attribute definition, `resultCode` is `SUCCESS_ALLOWED`, `SUCCESS_ALLOWED_ALREADY_EXISTED`, `SUCCESS_NOT_ALLOWED` or `SUCCESS_NOT_ALLOWED_DIDNT_EXIST`, and the response also has `privilegeName`, `privilegeType`, `allowed`, `subjectId`, `sourceId` and `attributeDefName`.
+**Response:** Returns a JSON object with `resultCode` and `success` (boolean).
 
 ### privilege_get
 
-Get privileges on a group, stem, or attribute definition, optionally filtered by subject and/or privilege type. Group and stem privileges delegate to the existing Grouper WS `privilege_get` operation. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
-
-**Attribute definition privileges:** pass `attributeDefName` (`privilegeType` can be left out or set to `attrDef`). As for groups (ADMIN) and folders (STEM), the privileges on an attribute definition are only shown to its ATTR_ADMINs and to sysadmins and readonly sysadmins. With a subject, the subject's effective privileges are returned, including those through groups and through everyone; without one, everyone with a privilege is listed, with `assignType` saying whether it is immediate or effective.
+Get privileges on a group or stem, optionally filtered by subject and/or privilege type. Delegates to the existing Grouper WS `privilege_get` operation. Requires membership in the MCP readonly or readwrite group. For OAuth users, the `readonly` (or `readwrite`) consent scope must also be granted.
 
 | **Parameter** | **Type** | **Required** | **Description** |
 | --- | --- | --- | --- |
 | `subjectId` | string | No | Subject to check privileges for. Mutually exclusive with `subjectIdentifier`. |
 | `subjectIdentifier` | string | No | Subject identifier. Mutually exclusive with `subjectId`. |
 | `subjectSourceId` | string | No | Subject source ID to restrict the subject lookup. |
-| `groupName` | string | One of three* | Group to check privileges on. |
-| `stemName` | string | One of three* | Stem to check privileges on. |
-| `attributeDefName` | string | One of three* | Attribute definition to check privileges on. Not together with `groupName` or `stemName`. |
-| `privilegeType` | string (enum) | No | `access` for group privileges, `naming` for stem privileges, `attrDef` for attribute definition privileges. |
+| `groupName` | string | One of two* | Group to check privileges on. Mutually exclusive with `stemName`. |
+| `stemName` | string | One of two* | Stem to check privileges on. Mutually exclusive with `groupName`. |
+| `privilegeType` | string (enum) | No | `access` for group privileges, `naming` for stem privileges. |
 | `privilegeName` | string | No | Specific privilege name to filter by. |
+| `includeSubjectDetail` | boolean | No (default: false) | If true, also return the configured detail attributes (by default name and description) of each subject (v7.11.0+). |
+| `subjectAttributeNames` | array of strings | No | Subject attributes to return for each subject, by name. Only populated values appear in the response (v7.11.0+). |
 
-* At least one of `groupName` or `stemName`, or `attributeDefName` on its own, must be provided.
+* At least one of `groupName` or `stemName` must be provided.
 
-**Response:** Returns a JSON array of privilege results, each with `privilegeName`, `privilegeType`, `allowed`, `subjectId`, `subjectName`, and `groupName`, `stemName` or `attributeDefName`. Attribute definition results also have `sourceId`, and `assignType` when listing everyone.
+**Response:** Returns a JSON array of privilege results, each with `privilegeName`, `privilegeType`, `allowed`, `subjectId`, `subjectName`, and either `groupName` or `stemName`, and an `attributes` object if `subjectAttributeNames` or `includeSubjectDetail` was given.
 
 ### sql_get_schema
 

@@ -2,8 +2,8 @@
 title: "Grouper Google external system"
 space: Grouper
 pageId: 28548243
-version: 16
-lastUpdated: 2026-07-01T05:44:58.822Z
+version: 17
+lastUpdated: 2026-12-04T06:10:51.557Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28548243/Grouper+Google+external+system
 ---
 
@@ -13,6 +13,17 @@ The Google external system connects to your Google Cloud account, using your dom
 - https://www.googleapis.com/auth/admin.directory.group
 - https://www.googleapis.com/auth/admin.directory.group.member
 - https://www.googleapis.com/auth/apps.groups.settings
+
+### Read-only user scope
+
+v7.11.0+, v6.8.0+, v4.29.0+: if Grouper only manages groups and memberships, and the provisioner does not insert, update, or delete users, you can grant https://www.googleapis.com/auth/admin.directory.user.readonly instead of https://www.googleapis.com/auth/admin.directory.user. Set "Directory API scopes" on the external system to match:
+
+```
+https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member https://www.googleapis.com/auth/admin.directory.user.readonly
+```
+
+- Every scope Grouper requests must be in the domain-wide delegation grant, or the token request (and the external system "Test") fails with 401 unauthorized_client
+- With the read-only scope, a provisioner that changes users gets 403 errors from Google, and the configuration check shows a warning
 
 ## Configure external system
 
@@ -39,6 +50,8 @@ Other optional fields, which can generally be left as the defaults:
 - Token api url: Default value is 'https://oauth2.googleapis.com/token'.
 - Directory api base url: Default value is 'https://admin.googleapis.com/admin/directory/v1'.
 - Group settings api base url: Default value is 'https://www.googleapis.com/groups/v1/groups'.
+- Directory API scopes (v7.11.0+, v6.8.0+, v4.29.0+): space separated OAuth scopes for Directory API calls. Default is 'https://www.googleapis.com/auth/admin.directory.user https://www.googleapis.com/auth/admin.directory.group https://www.googleapis.com/auth/admin.directory.group.member'. See read-only user scope above.
+- Group settings API scopes (v7.11.0+, v6.8.0+, v4.29.0+): space separated OAuth scopes for Groups Settings API calls. Default is 'https://www.googleapis.com/auth/apps.groups.settings'.
 - Page size for groups: Page size for batched groups fetches. Default value is '200'.
 - Page size for users: page size for batched user fetches. Default value is '500'.
 - Page size for memberships: page size for batched membership fetches. Default value is '200'.

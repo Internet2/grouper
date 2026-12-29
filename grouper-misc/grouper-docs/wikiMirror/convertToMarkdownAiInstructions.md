@@ -33,7 +33,8 @@ is kept for change tracking.
 ## 2. Source and authentication
 
 - Confluence Cloud site: `https://grouper.atlassian.net/wiki`
-- REST API base (v1, storage format): `https://grouper.atlassian.net/wiki/rest/api`
+- REST API base (v2): `https://grouper.atlassian.net/wiki/api/v2`
+  (Confluence Cloud removed the v1 content endpoints; they return HTTP 410.)
 - Auth: HTTP Basic with an Atlassian account **email + API token**
   (create at https://id.atlassian.com/manage-profile/security/api-tokens).
   The same token reaches both spaces. **Never commit the token.**
@@ -48,8 +49,11 @@ is kept for change tracking.
   **Do NOT scrape rendered HTML** -- rendered image URLs are short-lived Media-API
   tokens that expire, and rendered HTML includes menus/chrome you do not want.
 - List pages per space, paginated:
-  `GET /rest/api/content?spaceKey=<KEY>&type=page&status=current&limit=50&start=<N>`
-  with `expand=body.storage,version,ancestors,history.lastUpdated,_links`.
+  `GET /api/v2/spaces?keys=<KEY>` for the space id, then
+  `GET /api/v2/spaces/<ID>/pages?status=current&limit=250`, following `_links.next`.
+  v2 gives only `parentId`, so walk up the parents to get the ancestors. The last
+  updated date is `version.createdAt`.
+- Fetch one page body: `GET /api/v2/pages/<pageId>?body-format=storage`.
 - The stable page URL is **pageId-based**:
   `https://grouper.atlassian.net/wiki/spaces/<SPACEKEY>/pages/<pageId>/<Title+Slug>`
   Resolution is by **pageId only** -- the title slug and even the space key in the

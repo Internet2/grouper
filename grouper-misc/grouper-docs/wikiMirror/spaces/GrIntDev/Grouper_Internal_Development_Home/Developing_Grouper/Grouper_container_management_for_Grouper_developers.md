@@ -2,12 +2,12 @@
 title: "Grouper container management for Grouper developers"
 space: GrIntDev
 pageId: 48793038
-version: 4
-lastUpdated: 2026-07-12T06:46:01.100Z
+version: 5
+lastUpdated: 2026-12-03T21:27:27.165Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48793038/Grouper+container+management+for+Grouper+developers
 ---
 
-The container config is in git: [https://github.internet2.edu/docker/grouper](https://github.internet2.edu/docker/grouper)
+The container config is in git: [https://github.com/Internet2-Grouper/grouper-container-build](https://github.com/Internet2-Grouper/grouper-container-build)
 
 Each commit will kick off a build, so do NOT push to existing branches which are released
 

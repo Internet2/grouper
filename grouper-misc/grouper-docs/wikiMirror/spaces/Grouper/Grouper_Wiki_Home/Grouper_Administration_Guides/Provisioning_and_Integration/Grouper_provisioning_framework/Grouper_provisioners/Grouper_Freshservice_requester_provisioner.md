@@ -2,8 +2,8 @@
 title: "Grouper Freshservice requester provisioner"
 space: Grouper
 pageId: 28554244
-version: 10
-lastUpdated: 2026-07-01T05:40:51.411Z
+version: 11
+lastUpdated: 2026-12-22T22:47:57.592Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554244/Grouper+Freshservice+requester+provisioner
 ---
 
@@ -31,7 +31,7 @@ The provisioning type is `membershipObjects`, meaning Grouper independently mana
 Because Freshservice assigns its own numeric IDs to users and groups, the provisioner uses **group and entity link** (target attribute value caches) to track the Freshservice-assigned IDs for each Grouper object.  
 The provisioner class is `edu.internet2.middleware.grouper.app.freshServiceRequester.FreshRequesterProvisioner`.
 
-You must track Freshservice agents in your Grouper registry and subtract them as provisionable from your requester provisioner.
+You must keep Freshservice agents out of the requester provisioner. See [Excluding agents](#Excluding-agents) for why and how.
 
 Freshservice has a SCIM app that as of Feb 2026 does not follow the SCIM spec and does not work. It is recommended to use this provisioner instead.
 
@@ -44,7 +44,7 @@ Advice
 
 #### Requester group attributes. [API](https://api.freshservice.com/#requester_groups)
 
-| Grouper Attribute Name | Type | Required? | Freshservice API Field | Description |
+| **Grouper Attribute Name** | **Type** | **Required?** | **Freshservice API Field** | **Description** |
 | --- | --- | --- | --- | --- |
 | `id` | String (though its numeric) | Yes | `id` | Freshservice-assigned group ID. **Read-only / select-only.** Do not translate this from Grouper. Configure it as a target attribute and cache it in an attribute value cache so the provisioner can look up the group by ID on subsequent runs. |
 | `name` | String | Yes | `name` | The display name of the requester group in Freshservice. Typically translated from the Grouper group `extension`, `displayExtension`, or a metadata string. Use a single provisionable folder to prevent name collisions. |
@@ -54,7 +54,7 @@ Advice
 
 The provisioner supports the following built-in entity attributes. These appear in the dropdown when configuring target entity attributes in the UI. Deleting an entity through the provisioner performs a soft-delete (deactivation), not a permanent removal.
 
-| Grouper Attribute Name | Type | Required? | Freshservice API Field | Description |
+| **Grouper Attribute Name** | **Type** | **Required?** | **Freshservice API Field** | **Description** |
 | --- | --- | --- | --- | --- |
 | `id` | String (though its numeric) | Yes | `id` | Freshservice-assigned user ID. **Read-only / select-only.** Do not translate from Grouper. Cache it in an attribute value cache for linking. |
 | `firstName` | String | Yes (for create) | `first_name` | First name of the requester in Freshservice. |
@@ -75,13 +75,13 @@ In Grouper, custom fields are represented as entity attributes with the prefix `
 
 #### Supported Custom Field Value Types
 
-| Type | Notes |
+| **Type** | **Notes** |
 | --- | --- |
 | `String` | Text values |
 | `Long` / `Integer` | Whole numbers (integral). Internally normalized to `Long`. |
 | `Boolean` | True/false values |
 
-**Decimal numbers (`Float`/`Double`) are not supported** as custom field values and will cause a runtime exception.
+**Decimal numbers (**`Float`**/**`Double`**) are not supported** as custom field values and will cause a runtime exception.
 
 #### Custom Field Configuration Example
 
@@ -92,8 +92,6 @@ ${'customField_theName'}
 ```
 
 It is easiest to just have "text" type field, but if you must have numeric, make sure the value type on the custom field in Grouper is Long (recommended)
-
-``
 
 #### Custom Fields as Search/Matching Attributes
 
@@ -109,7 +107,7 @@ Matching tells the provisioner how to find existing Freshservice objects that co
 
 Generally you should have id as the first search/match attribute. Then if you can have externalId or a customField with is opaque and unchanging, that is best to change email changes. Otherwise use id/email. The entity matching system supports searching by the following attribute names:
 
-| Searching/Matching Attribute | Freshservice Lookup Method | Notes |
+| **Searching/Matching Attribute** | **Freshservice Lookup Method** | **Notes** |
 | --- | --- | --- |
 | `id` | `GET /api/v2/requesters/{id}` | Direct lookup by Freshservice-assigned ID. Fastest method. |
 | `email` | `GET /api/v2/requesters?email=value` | Search by primary email address. Most common for initial matching. |
@@ -123,16 +121,16 @@ If multiple requesters match a query, the provisioner throws an exception. Ensur
 
 The provisioner supports the following operations. Use `customizeEntityCrud`, `customizeGroupCrud`, and `customizeMembershipCrud` to enable fine-grained control over which operations are allowed.
 
-| Object | Operation | Supported? | Notes |
+| **Object** | **Operation** | **Supported?** | **Notes** |
 | --- | --- | --- | --- |
 | Entity (User) | Retrieve all | Yes | Retrieves all active requesters (not agents) |
 | Retrieve one | Yes | By id, email, externalId, or customField_* |
-| Insert | Yes | Upsert behavior: reactivates and updates if email already exists |
+| Insert | Yes | Upsert behavior: reactivates and updates if email already exists. If the email belongs to an agent, the user is skipped (SKP) in v7.11.0+ |
 | Update | Yes | GET-then-PUT: only changed fields are sent |
 | Delete | Yes | **Soft delete** (deactivation), not permanent removal |
 | Group | Retrieve all | Yes | Excludes rule_based groups |
 | Retrieve one | Yes | By id (direct) or name (client-side filter) |
-| Insert | Yes | 409 = already exists |
+| Insert | Yes | 409 = already exists. If the name belongs to a rule_based group, the group is skipped (SKP) in v7.11.0+ |
 | Update | Yes | GET-then-PUT |
 | Delete | Yes | Permanent deletion |
 | Membership | Retrieve by group | Yes | Lists all members of a requester group |
@@ -171,9 +169,65 @@ This approach ensures that Freshservice attributes **not managed by Grouper** ar
 
 Freshservice distinguishes between **requesters** (users who submit tickets) and **agents** (IT staff who handle tickets). This provisioner only manages requesters. Users with `is_agent=true` are automatically filtered out of all retrieval and search operations.
 
+### Excluding agents
+
+Agents still have to be kept out of the provisionable population of this provisioner:
+
+- **Why:** agents and requesters share one email namespace in Freshservice. If an agent is provisionable, the requester lookup by email skips the agent, so Grouper tries to create a requester with that email and Freshservice rejects it with HTTP 409. Agents cannot be members of requester groups anyway.
+- **How:** load the agents into a Grouper group, and set `groupIdOfUsersNotToProvision` ("Group id of entities to exclude" in the advanced entity settings) on the requester provisioner to the ID or name of that group.
+
+In v7.11.0+ the sync-back data of the requester provisioner includes the agents, tagged `is_agent`, so a SQL loader group can read the agents from there and match them to subjects by email (`grouper_members.email0`). For this the requester provisioner needs `loadEntitiesToGenericGrouperTable` and `selectAllEntities` set to true. An excluded agent is still read by the full sync, so the agent stays in the sync-back data and in the loader group.
+
+Example SQL loader (type `SQL_SIMPLE`, database `grouper`). Replace `freshRequesterProvisioner` with the config ID of your requester provisioner:
+
+```sql
+select distinct gm.subject_id as SUBJECT_ID, gm.subject_source as SUBJECT_SOURCE_ID
+from grouper_prov_user_attr_v agent
+  join grouper_prov_user_attr_v email
+    on email.grouper_sync_id = agent.grouper_sync_id
+   and email.target_user_id = agent.target_user_id
+   and email.attribute_name = 'email'
+  join grouper_members gm on lower(gm.email0) = lower(email.value_string)
+where agent.provisioner_name = 'freshRequesterProvisioner'
+  and agent.attribute_name = 'is_agent'
+  and agent.value_integer = 1
+```
+
+The first full sync records the agents in the sync-back data, and skips any agent who is provisionable (see [When an agent or rule_based group blocks a create](#When-an-agent-or-rule_based-group-blocks-a-create)). Once the loader has run, the next full sync excludes them.
+
 ### Rule-Based Groups are Excluded
 
 Freshservice "rule-based" groups (identified by `type: "rule_based"` in the API response) cannot be managed via the API. These groups are automatically excluded from all group retrieval operations.
+
+If a Grouper group provisions to the same name as a rule_based group, the group lookup skips the rule_based group, so Grouper tries to create the group and Freshservice rejects it with HTTP 409 because group names are unique. The Grouper group will not provision until one of them is renamed or removed: change the name the Grouper group provisions to, or rename or remove the rule_based group in Freshservice. The members of the Grouper group are still provisioned as requesters.
+
+### When an agent or rule_based group blocks a create
+
+In v7.11.0+ the user or group is skipped: it gets the error code `SKP` and a message that names the conflicting agent or group, and its memberships are skipped too. SKP is not an error unless `errorHandlingSkipIfTargetGroupExistsIsAnError` ("Skipped object is error (SKP)") is true, so the daemon does not fail. The create is tried again on each full sync until the conflict is resolved. In earlier versions this is an `ERR` that fails the daemon on every run.
+
+Example messages:
+
+```
+Requester user already exists: jdoe@example.com. The email belongs to a Freshservice agent (id 5001, is_agent=true). Agents and requesters share one email namespace in Freshservice, and Grouper does not manage agents, so this requester cannot be created.  Remove the person from the provisionable population, or change the agent in Freshservice.
+
+Requester group already exists: IT Staff. It is a rule_based group in Freshservice (id 9001). Freshservice sets the membership of rule_based groups from rules, so Grouper does not manage them.  Change the name the Grouper group provisions to, or rename or remove the rule_based group in Freshservice.
+```
+
+### Sync-back captures agents, inactive requesters and rule_based groups
+
+In v7.11.0+, with sync-back on (`loadEntitiesToGenericGrouperTable`, `loadGroupsToGenericGrouperTable`), the sync-back tables show what is in Freshservice, including the agents, inactive requesters and rule_based groups that this provisioner does not manage. Users are tagged with `is_agent` and `active`, and groups with `type`. These tags are always captured, even when `nativeAttributesEntities` or `nativeAttributesGroups` is configured. These objects are not linked to Grouper members or groups, and the provisioner does not change them. In earlier versions only the managed objects were captured.
+
+For example, to see the agents and inactive requesters of a provisioner:
+
+```sql
+select target_user_id, attribute_name, value_string, value_integer
+from grouper_prov_user_attr_v
+where provisioner_name = 'freshRequesterProvisioner'
+  and attribute_name in ('email', 'is_agent', 'active')
+order by target_user_id, attribute_name
+```
+
+Booleans are stored in `value_integer` (1 is true, 0 is false).
 
 ### Department IDs
 
@@ -684,8 +738,6 @@ public class Test159bsdFreshServiceDepartmentSync {
 ### Pagination
 
 All list operations (retrieve all users, groups, memberships) use paginated API calls. The page size is controlled by the `pageSize` property on the external system. The Freshservice API maximum is 100 items per page and defaults to 100 so you shouldn't need to adjust it.
-
-  
 
 ## Example configuration
 

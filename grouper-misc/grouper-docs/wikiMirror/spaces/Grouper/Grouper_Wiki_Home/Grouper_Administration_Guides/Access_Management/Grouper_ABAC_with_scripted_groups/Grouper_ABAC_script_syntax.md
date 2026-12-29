@@ -2,8 +2,8 @@
 title: "Grouper ABAC script syntax"
 space: Grouper
 pageId: 397738094
-version: 1
-lastUpdated: 2026-11-20T20:28:25.191Z
+version: 3
+lastUpdated: 2026-12-29T12:52:36.881Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/397738094/Grouper+ABAC+script+syntax
 ---
 
@@ -34,18 +34,20 @@ A scripted group runs a JEXL script (not just an expression), so it can have mul
 
 | **Concept** | **Example** | **Description** |
 | --- | --- | --- |
-| has row with attribute assignment | entity.hasRow('affiliation', 'active') | Users that have an affiliation row with an attribute assigned or true for boolean, or any value for other types |
+| has row with attribute assignment | entity.hasRow('affiliation', 'active') | Users that have an affiliation row where the boolean column active is true. A bare column name only works for boolean columns. For other types, to check for any value use: column != null |
 | has row with attribute value | entity.hasRow('affiliation', 'affiliationCode==staff') | Users with a row of affiliation with a column value of attributeCode or value staff. "staff" is a string that does not start with an integer or have special characters in it. |
 | has row with attribute value | entity.hasRow('affiliation', "affiliationCode=='01234' ") | Users with a row of affiliation with a column value of attributeCode or value 01234. "01234" has quotes around it since it has special chars or starts with an integer |
 | does not have row with attribute value | entity.hasRow('affiliation',    "affiliationCode != '01234' ") | Users who do not have a row of affiliation with a column value of attributeCode or value 01234. "01234" has quotes around it since it has special chars or starts with an integer |
 | has row with attribute with integer value | entity.hasRow('affiliation', "affiliationCode == 1234 ") | Users with a row of affiliation with a column value of attributeCode or value 1234. In this case the affiliationCode is an integer type attribute. |
 | does not have row with attribute with integer value | entity.hasRow('affiliation', "affiliationCode != 1234 ") | Users who do not have a row of affiliation with a column value of attributeCode or value 1234. In this case the affiliationCode is an integer type attribute. |
-| has row with attribute value using comparison operator | entity.hasRow('affiliation', "affiliationCode > 1234 ") | Users with a row of affiliation with a column value of attributeCode greater than value 1234. Can use <, <=, >, >=. In Grouper v5.17.2+. |
+| has row with no value for an attribute | entity.hasRow('affiliation', "affiliationDeptNumber == null") | Users with an affiliation row that has no value for affiliationDeptNumber. A null source value is not stored, so == null means the row has no value for the column. Works for any data type. null is not quoted: it is the null keyword and does not match the string 'null'. In Grouper v6.8.0+, v7.11.0+ (in earlier versions use: !(affiliationDeptNumber != null) ) |
+| has row with any value for an attribute | entity.hasRow('affiliation', "affiliationDeptNumber != null") | Users with an affiliation row that has a value for affiliationDeptNumber. Works for any data type. |
+| has row with attribute value using comparison operator | entity.hasRow('affiliation', "affiliationCode > 1234 ") | Users with a row of affiliation with a column value of attributeCode greater than value 1234. Can use <, <=, >, >=. In Grouper v5.17.2+.   In v7.11.0+ string columns can be compared too, as text. This works for codes of the same width, such as term codes, but not for numbers of different widths. |
 | has row with attribute string in list | entity.hasRow('affiliation', 'affiliationCode =~ [staff, fac, alum]') | Users with row of affiliation and has column affiliation code in staff, fac, alum |
 | has row with attribute string not in list | entity.hasRow('affiliation', 'affiliationCode !~ [staff, fac, alum]') | Users with row of affiliation that does not have a column affiliation code in staff, fac, alum |
 | has row with attribute value SQL like string | entity.hasRow('affiliation', "hasAttributeLike(affiliationCode, '%f%') ") | Users with row affiliation where a value for column affiliationCode has an f in it. This is more efficient than regex. |
 | has row with attribute value that matches a regex | entity.hasRow('affiliation', "hasAttributeRegex(affiliationCode, '^.*f.*$' )" ) | Users with row affiliation where a value for column affiliationCode has an f in it. Users that have an attribute value that matches the regex. [Recommended regex site](https://regex101.com/) to build and test a regex. Escape quotes and slashes in jexl with backslash. Less efficient than SQL like string. |
-| compare two columns | entity.hasRow('affiliation', 'attributeCompare(affiliationDeptNumber < affiliationDeptNumberPrimary)') | Users with row affiliation where column affiliationDeptNumber is less than column affiliationDeptNumberPrimary. Operator can be < > == <= >= !=   In Grouper v6.1.2+, v7.1.0+ |
+| compare two columns | entity.hasRow('affiliation', 'attributeCompare(affiliationDeptNumber < affiliationDeptNumberPrimary)') | Users with row affiliation where column affiliationDeptNumber is less than column affiliationDeptNumberPrimary. Operator can be < > == <= >= !=   In Grouper v6.1.2+, v7.1.0+   In v7.11.0+ a column can have more than one value: the row matches if any pair of values matches. For != both columns need a value, and no value can be in both. |
 | compare two columns with addition or subtraction | entity.hasRow('affiliation', 'attributeCompare(affiliationDeptNumber + 5 < affiliationDeptNumberPrimary)') | Users with row affiliation where column affiliationDeptNumber (plus 5) is less than column affiliationDeptNumberPrimary. Operator can be < > == <= >= !=   Note: the math can be on the left or right or both of the operator. The scalar must be to the right of the column data field (i.e. 5 + affiliationDeptNumber is not allowed. Multiple math operations or parens or other things are not allowed.   In Grouper v6.1.2+, v7.1.0+ |
 | range of strings or ints | entity.hasRow('affiliation', "   hasAttributeBetween(    '0200' <= affiliationDeptNumber,     affiliationDeptNumber < '0248'   )") | Users with row affiliation where the affiliationDeptNumber between two numbers or strings, inclusive or exclusive. The same column must be used in both arguments, and the order of the scalars and the column must be as shown. Can only use < or <= to denote exclusive and inclusive.   In Grouper v6.1.2+, v7.1.0+ |
 | time from now | entity.hasRow('enrollment', "startDate <= timeFromNow('now') && endDate >= timeFromNow('now')") | Users with an enrollment row where the start date is on or before now, and the end date is on or after now, i.e. an enrollment that is currently in effect. timeFromNow can be used inside hasRow for row column comparisons (<, <=, >, >=, ==, !=) and inside hasAttributeBetween. |

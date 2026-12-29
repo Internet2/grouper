@@ -2,8 +2,8 @@
 title: "Grouper Training - MCP AI - Lesson 02: Configuring Grouper for MCP"
 space: Grouper
 pageId: 314933250
-version: 10
-lastUpdated: 2026-10-26T16:22:45.799Z
+version: 11
+lastUpdated: 2026-11-27T11:58:26.910Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/314933250/Grouper+Training+-+MCP+AI+-+Lesson+02+Configuring+Grouper+for+MCP
 ---
 
@@ -29,7 +29,7 @@ Before you start: your GTE is running with its SSH tunnel open, and Claude Code 
 > grouper.oauth.redrectUri.localhost.regex = ^http://localhost(:\\d+)?/.*$
 > ```
 > 
-> The redirect URI regex allows OAuth clients that receive the login on `http://localhost`, which is what Claude Code does. Without a regex, no OAuth client can register. Note the key is spelled `redrectUri`.
+> The redirect URI regex allows OAuth clients that receive the login on `http://localhost`, which is what Claude Code does. Without a regex, no OAuth client can register. Note the key is spelled `redrectUri`, which is what the training environment (Grouper 7.9.0) reads. In Grouper 7.10.0 and later the key is spelled correctly, `grouper.oauth.redirectUri.<configId>.regex`; the old spelling is still read, and upgrade task 47 renames it in database configs.
 
 Stay organized: name this lesson's conversations `Lesson 02: ...` and keep them in a sidebar section named `Lesson 02 Configuring`, as in Lesson 01.
 

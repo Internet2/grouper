@@ -2,8 +2,8 @@
 title: "Grouper AI assistant in the UI"
 space: Grouper
 pageId: 271908865
-version: 3
-lastUpdated: 2026-11-20T20:27:37.960Z
+version: 5
+lastUpdated: 2026-12-29T12:52:39.960Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/271908865/Grouper+AI+assistant+in+the+UI
 ---
 
@@ -66,6 +66,15 @@ For OpenAI:
 | `endpoint` | `https://api.openai.com/v1` |
 | `accessTokenPassword` | the API key |
 
+For Amazon Bedrock (v7.11.0+):
+
+| Property | Value |
+| --- | --- |
+| `endpoint` | the bedrock-runtime address of your region, e.g. `https://bedrock-runtime.us-east-1.amazonaws.com` |
+| `accessTokenPassword` | a Bedrock API key |
+
+Set `grouper.ai.agent.provider` to `bedrock`, and `grouper.ai.agent.model` to an inference profile id from the Bedrock model catalog, e.g. `us.anthropic.claude-opus-5-5`. The role or user behind the key needs `bedrock:CallWithBearerToken`, and `bedrock:InvokeModel` on the model and its inference profile.
+
 Through a gateway such as LiteLLM, use the gateway's address (e.g. `https://litellm.example.edu/v1`) as the `endpoint` and the gateway's key as `accessTokenPassword`, with the default `Authorization: Bearer` header. Set `grouper.ai.agent.provider` to `anthropic` for Claude models (the gateway's `/v1/messages`) or `openai` for GPT models (its `/v1/responses`), and `grouper.ai.agent.model` to the name the gateway gives the model. Check the gateway key's per-minute token limit (see Using it).
 
 ### 2. Turn the assistant on (grouper.properties)
@@ -73,7 +82,7 @@ Through a gateway such as LiteLLM, use the gateway's address (e.g. `https://lite
 | Property | Default | Meaning |
 | --- | --- | --- |
 | `grouper.ai.agent.enabled` | `false` | Turns the assistant on |
-| `grouper.ai.agent.provider` | `anthropic` | `anthropic` or `openai` |
+| `grouper.ai.agent.provider` | `anthropic` | `anthropic`, `openai`, or `bedrock` (v7.11.0+) |
 | `grouper.ai.agent.externalSystemConfigId` |  | The external system from step 1 |
 | `grouper.ai.agent.model` | none, required | The provider's id for the model, e.g. `claude-sonnet-5` (see below) |
 | `grouper.ai.agent.users` | `etc:aiAgent:aiAgentUsers` | Who can use the assistant |
@@ -324,6 +333,8 @@ Every setting the assistant adds, in one place. The sections above explain them 
 | `grouper.ai.agent.verbatimExchanges` | `6` | Latest exchanges kept word for word; older ones are summarized |
 | `grouper.ai.agent.rateLimitMaxWaitSeconds` | `90` | Most seconds to wait, for each call, for a provider's or gateway's rate limit to clear. `0` means don't wait |
 | `grouper.ai.agent.maxConcurrentTurnsPerNode` | `10` | Most requests worked on at once on one UI node. Needs a restart to change |
+| `grouper.ai.agent.toolDefinitions.compact` | `true` | v7.10.0+. Offer each tool to the model with a one line description and no parameters, and have the model call `tool_describe` for a tool's full definition before using it. This cuts the tokens sent on every model call. A call with a parameter the tool does not take is refused. `false` offers every tool in full. MCP clients always get full definitions |
+| `grouper.ai.agent.toolDefinitions.alwaysFull` | none | v7.10.0+. Comma separated tools offered in full even when compact is on, e.g. `group_find, group_get_members, entity_get`, so the most used tools need no describe step |
 
 **grouper.properties: rows from list tools**
 

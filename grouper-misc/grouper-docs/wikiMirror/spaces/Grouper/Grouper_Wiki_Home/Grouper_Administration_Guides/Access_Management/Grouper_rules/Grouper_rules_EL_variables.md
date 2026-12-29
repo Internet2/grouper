@@ -2,8 +2,8 @@
 title: "Grouper rules EL variables"
 space: Grouper
 pageId: 28549057
-version: 9
-lastUpdated: 2026-11-23T07:26:36.729Z
+version: 10
+lastUpdated: 2026-11-27T11:58:45.069Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28549057/Grouper+rules+EL+variables
 ---
 
@@ -139,6 +139,10 @@ Additional variables available for check types:
 | --- | --- |
 | groupId |  |
 | groupName |  |
+| groupDisplayName | 7.10.0 and later |
+| groupExtension | 7.10.0 and later |
+| groupDisplayExtension | 7.10.0 and later |
+| groupDescription | 7.10.0 and later |
 | *group |  |
 
 Additional variables available for check types:

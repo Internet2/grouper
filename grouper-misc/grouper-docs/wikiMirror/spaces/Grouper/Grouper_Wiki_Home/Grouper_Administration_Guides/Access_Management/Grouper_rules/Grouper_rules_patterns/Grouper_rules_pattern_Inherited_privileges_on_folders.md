@@ -2,8 +2,8 @@
 title: "Grouper rules pattern - Inherited privileges on folders"
 space: Grouper
 pageId: 28554708
-version: 14
-lastUpdated: 2026-07-01T05:39:49.840Z
+version: 15
+lastUpdated: 2026-12-04T15:10:19.334Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554708/Grouper+rules+pattern+-+Inherited+privileges+on+folders
 ---
 
@@ -48,7 +48,7 @@ You should use the inherited privileges screen to control this. This rule is on 
     attributeValueDelegate.assignValue(
         RuleUtils.ruleThenEnumArg0Name(), subjectToAssign.getSourceId() + " :::: " + subjectToAssign.getId());
 
-    //possible privileges are stem and create
+    //possible privileges are any folder privilege: stemAdmin (or stem), create, stemView, stemAttrRead, stemAttrUpdate
     attributeValueDelegate.assignValue(
         RuleUtils.ruleThenEnumArg1Name(), Privilege.stringValue(privileges));
 
