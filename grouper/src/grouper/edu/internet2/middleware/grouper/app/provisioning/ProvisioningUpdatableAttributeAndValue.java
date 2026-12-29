@@ -183,11 +183,17 @@ public class ProvisioningUpdatableAttributeAndValue implements GrouperCloneable 
   @Override
   public int hashCode() {
     if (this.hashCode == -1) {
-      this.hashCode = new HashCodeBuilder()
+      // the default multiplier (37) and MultiKey.hashCode() have many collisions if the keys are short numeric ids,
+      // which makes matching many memberships slow, so use a large one and append each key
+      HashCodeBuilder hashCodeBuilder = new HashCodeBuilder(17, 1000003)
           .append( this.attributeName)
-          .append( this.compareValue)
-          .append( this.compareMultiKey)
-          .toHashCode();
+          .append( this.compareValue);
+      if (this.compareMultiKey != null) {
+        for (int i = 0; i < this.compareMultiKey.size(); i++) {
+          hashCodeBuilder.append(this.compareMultiKey.getKey(i));
+        }
+      }
+      this.hashCode = hashCodeBuilder.toHashCode();
     }
     return this.hashCode;
   }

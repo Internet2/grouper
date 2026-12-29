@@ -74,6 +74,20 @@ public class ProvisioningUpdatableAttributeAndValueTest extends TestCase {
   }
 
   /**
+   * short numeric ids (e.g. from a SQL table) have few hash collisions, or matching many memberships is slow
+   */
+  public void testMembershipMultiKeyHashNumericIds() {
+    Set<Integer> hashCodes = new HashSet<Integer>();
+    for (int group = 0; group < 100; group++) {
+      for (int entity = 0; entity < 1000; entity++) {
+        hashCodes.add(membershipMatchingId(new MultiKey(String.valueOf(1000 + group), String.valueOf(10000 + entity))).hashCode());
+      }
+    }
+    // 100000 matching ids.  hashing the MultiKey as a whole gives far fewer
+    assertTrue("distinct hash codes: " + hashCodes.size(), hashCodes.size() > 90000);
+  }
+
+  /**
    * a key with ", " no longer matches a different split of the same joined string (it did before, by accident)
    */
   public void testMembershipMultiKeyCommaInKey() {
