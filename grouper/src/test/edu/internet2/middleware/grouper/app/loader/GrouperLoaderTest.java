@@ -3571,6 +3571,60 @@ public class GrouperLoaderTest extends GrouperTest {
 
 
   /**
+   * a previously managed group which cannot be deleted since it is a member of another group: the subjob log is a
+   * warning, and the job message (which the daemon logs screen shows) has the reason
+   * @throws Exception
+   */
+  @SuppressWarnings("deprecation")
+  public void testLoaderDeletePreviouslyManagedGroupsInUseReasonInJobMessage() throws Exception {
+
+    List<GrouperAPI> testDataList = new ArrayList<GrouperAPI>();
+    testDataList.add(new TestgrouperLoader("loader:group1", SubjectTestHelper.SUBJ0_ID, null));
+    testDataList.add(new TestgrouperLoader("loader:group2", SubjectTestHelper.SUBJ1_ID, null));
+    testDataList.add(new TestgrouperLoaderGroups("loader:group1", "loader:group1", null));
+    testDataList.add(new TestgrouperLoaderGroups("loader:group2", "loader:group2", null));
+    HibernateSession.byObjectStatic().saveOrUpdate(testDataList);
+
+    Group loaderGroup = Group.saveGroup(this.grouperSession, null, null, "loader:owner", null, null, null, true);
+    loaderGroup.addType(GroupTypeFinder.find("grouperLoader", true));
+    loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_TYPE, "SQL_GROUP_LIST");
+    loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_DB_NAME, "grouper");
+    loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_QUERY,
+        "select col1 as GROUP_NAME, col2 as SUBJECT_ID from testgrouper_loader");
+    loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_GROUP_QUERY,
+        "select group_name, group_display_name, group_description from testgrouper_loader_groups");
+    loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_DELETE_PREVIOUSLY_MANAGED_GROUPS, "true");
+    loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_SCHEDULE_TYPE, "CRON");
+    loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_QUARTZ_CRON, "0 0 4 * * ?");
+
+    GrouperLoader.runJobOnceForGroup(this.grouperSession, loaderGroup);
+
+    //group2 is used in another group
+    Group group2 = GroupFinder.findByName(this.grouperSession, "loader:group2", true);
+    Group usesGroup2 = Group.saveGroup(this.grouperSession, null, null, "loader:usesGroup2", null, null, null, true);
+    usesGroup2.addMember(group2.toSubject());
+
+    //drop group2 from both queries
+    HibernateSession.byHqlStatic().createQuery(
+        "delete from TestgrouperLoader where col1='loader:group2'").executeUpdate();
+    HibernateSession.byHqlStatic().createQuery(
+        "delete from TestgrouperLoaderGroups where groupName='loader:group2'").executeUpdate();
+
+    GrouperLoader.runJobOnceForGroup(this.grouperSession, loaderGroup);
+
+    GrouperCacheUtils.clearAllCaches();
+
+    assertNotNull(GroupFinder.findByName(this.grouperSession, "loader:group2", false));
+
+    Hib3GrouperLoaderLog hib3GrouperLoaderLog = Hib3GrouperLoaderLog.retrieveMostRecentLog("subjobFor_loader:group2");
+    String jobMessage = hib3GrouperLoaderLog.getJobMessage();
+    assertEquals(jobMessage, GrouperLoaderStatus.WARNING.name(), hib3GrouperLoaderLog.getStatus());
+    assertNotNull(jobMessage);
+    assertTrue(jobMessage, jobMessage.contains("Not deleting group: loader:group2 since used in 1 immediate memberships"));
+  }
+
+
+  /**
    * GRP-7074: without the grouperLoaderDeletePreviouslyManagedGroups attribute (and with the global
    * loader.deleteGroupsNoLongerInSource left at its default of false), a SQL_GROUP_LIST loader with no
    * groups like string must NOT delete a group that is no longer in the source.

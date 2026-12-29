@@ -6010,6 +6010,8 @@ public class SqlProvisionerTest extends GrouperProvisioningBaseTest {
     hib3GrouperLoaderLog = Hib3GrouperLoaderLog.retrieveMostRecentLog("OTHER_JOB_deleteOldSyncLogs");
 
     assertEquals(1, GrouperUtil.intValue(hib3GrouperLoaderLog.getDeleteCount(), 0));
+    // the daemon logs screen shows the job message
+    assertTrue(hib3GrouperLoaderLog.getJobMessage(), StringUtils.contains(hib3GrouperLoaderLog.getJobMessage(), "idsToDeleteSize: 1"));
     assertEquals(count-1, new GcDbAccess().sql("select count(1) from grouper_sync_log").select(int.class).intValue());
     
   }

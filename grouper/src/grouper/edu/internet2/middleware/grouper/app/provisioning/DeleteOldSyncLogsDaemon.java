@@ -48,11 +48,10 @@ public class DeleteOldSyncLogsDaemon extends OtherJobBase {
         otherJobInput.getHib3GrouperLoaderLog().setDeleteCount(deleted);
       }        
       
-    } catch (RuntimeException e) {
-      debugMap.put("exception", GrouperUtil.getFullStackTrace(e));
-      throw e;
     } finally {
-      otherJobInput.getHib3GrouperLoaderLog().setJobDescription(GrouperUtil.mapToString(debugMap));
+      // the daemon logs screen shows the job message, not the job description.  If there is an exception, the
+      // stack trace is appended to the message by OtherJobBase
+      otherJobInput.getHib3GrouperLoaderLog().setJobMessage(GrouperUtil.mapToString(debugMap));
     }
     return null;
   }

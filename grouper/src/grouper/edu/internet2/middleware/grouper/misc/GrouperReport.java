@@ -326,7 +326,8 @@ public class GrouperReport extends OtherJobBase {
               if (loaderLog.getUnresolvableSubjectCount() > 0) {
                 result.append("unresolv subjects: ").append(loaderLog.getUnresolvableSubjectCount()).append("\n");
               }
-              result.append("error:             ").append(loaderLog.getJobDescription()).append("\n");
+              // errors are in the job message, which could be long
+              result.append("error:             ").append(StringUtils.abbreviate(loaderLog.getJobMessage(), 4000)).append("\n");
             }
           }
     

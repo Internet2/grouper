@@ -19,6 +19,11 @@
  */
 package edu.internet2.middleware.grouper.misc;
 
+import java.sql.Timestamp;
+
+import edu.internet2.middleware.grouper.app.loader.GrouperLoaderStatus;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoaderType;
+import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 
 
@@ -40,6 +45,27 @@ public class GrouperReportTest extends GrouperTest {
   public void testReport() {
     @SuppressWarnings("unused")
     String report = GrouperReport.report();
+  }
+
+  /**
+   * the report has the job message of a daemon which ended in error
+   */
+  public void testReportHasErrorJobMessage() {
+    Timestamp now = new Timestamp(System.currentTimeMillis());
+    Hib3GrouperLoaderLog hib3GrouperLoaderLog = new Hib3GrouperLoaderLog();
+    hib3GrouperLoaderLog.setJobName("OTHER_JOB_junitGrouperReportTest");
+    hib3GrouperLoaderLog.setJobType(GrouperLoaderType.OTHER_JOB.name());
+    hib3GrouperLoaderLog.setStatus(GrouperLoaderStatus.ERROR.name());
+    hib3GrouperLoaderLog.setStartedTime(now);
+    hib3GrouperLoaderLog.setEndedTime(now);
+    hib3GrouperLoaderLog.setMillis(1);
+    hib3GrouperLoaderLog.setUnresolvableSubjectCount(0);
+    hib3GrouperLoaderLog.setJobMessage("junit reason the job failed");
+    hib3GrouperLoaderLog.store();
+
+    String report = GrouperReport.report();
+    assertTrue(report, report.contains("OTHER_JOB_junitGrouperReportTest"));
+    assertTrue(report, report.contains("error:             junit reason the job failed"));
   }
   
 }

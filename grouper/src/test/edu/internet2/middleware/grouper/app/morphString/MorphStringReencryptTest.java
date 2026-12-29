@@ -22,6 +22,9 @@ import java.util.Properties;
 
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.app.loader.GrouperLoaderConfig;
+import edu.internet2.middleware.grouper.app.loader.GrouperLoaderStatus;
+import edu.internet2.middleware.grouper.app.loader.OtherJobBase.OtherJobInput;
+import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
 import edu.internet2.middleware.grouper.authentication.GrouperPassword;
 import edu.internet2.middleware.grouper.authentication.GrouperPasswordSave;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringValueScanner.FileValueUse;
@@ -441,6 +444,45 @@ public class MorphStringReencryptTest extends GrouperTest {
     } finally {
       ConfigPropertiesCascadeBase.clearCache();
     }
+  }
+
+  /**
+   * the daemon log has the report in the job message (which the daemon logs screen shows), and ends in error if a
+   * value cannot be converted.  Once that value is gone the report does not list it
+   */
+  public void testDaemonReportInJobMessage() {
+    MorphTestKeys.assignNewKey(2, MorphTestKeys.daysAgo(1));
+    String foreign = Morph.encrypt("secretTwo");
+    MorphTestKeys.assignKey(2, MorphKeys.generateKey(), MorphTestKeys.daysAgo(1));
+    insertEncryptedRow("two", foreign);
+
+    Hib3GrouperLoaderLog hib3GrouperLoaderLog = runDaemon();
+    assertEquals(GrouperLoaderStatus.ERROR.name(), hib3GrouperLoaderLog.getStatus());
+    String jobMessage = hib3GrouperLoaderLog.getJobMessage();
+    assertNotNull(jobMessage);
+    assertTrue(jobMessage, jobMessage.contains("notDecryptable: "));
+    assertTrue(jobMessage, jobMessage.contains(KEY_PREFIX + "two"));
+    assertFalse(jobMessage, jobMessage.contains(foreign));
+
+    deleteRows();
+    hib3GrouperLoaderLog = runDaemon();
+    jobMessage = hib3GrouperLoaderLog.getJobMessage();
+    assertNotNull(jobMessage);
+    assertFalse(jobMessage, jobMessage.contains(KEY_PREFIX + "two"));
+    assertTrue(jobMessage, jobMessage.contains("Re-encrypted with key 2."));
+  }
+
+  /**
+   * run the daemon logic
+   * @return the daemon log, not stored
+   */
+  private static Hib3GrouperLoaderLog runDaemon() {
+    Hib3GrouperLoaderLog hib3GrouperLoaderLog = new Hib3GrouperLoaderLog();
+    OtherJobInput otherJobInput = new OtherJobInput();
+    otherJobInput.setJobName("OTHER_JOB_morphStringReencrypt");
+    otherJobInput.setHib3GrouperLoaderLog(hib3GrouperLoaderLog);
+    new MorphStringReencryptDaemon().run(otherJobInput);
+    return hib3GrouperLoaderLog;
   }
 
   /**

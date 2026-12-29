@@ -41,7 +41,8 @@ public class MorphStringReencryptDaemon extends OtherJobBase {
     MorphStringReencrypt morphStringReencrypt = new MorphStringReencrypt().assignDryRun(dryRun);
     String report = morphStringReencrypt.reencrypt();
 
-    otherJobInput.getHib3GrouperLoaderLog().setJobDescription(report);
+    // the daemon logs screen shows the job message, not the job description
+    otherJobInput.getHib3GrouperLoaderLog().setJobMessage(report);
     otherJobInput.getHib3GrouperLoaderLog().setUpdateCount(morphStringReencrypt.count("convertedFromOriginal")
         + morphStringReencrypt.count("convertedFromOldKey") + morphStringReencrypt.count("fileValuesMoved"));
     if (morphStringReencrypt.hasProblems()) {

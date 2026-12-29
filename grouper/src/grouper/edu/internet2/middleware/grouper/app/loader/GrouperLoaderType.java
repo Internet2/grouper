@@ -1153,7 +1153,7 @@ public enum GrouperLoaderType {
       
       long groupStartedMillis = System.currentTimeMillis();
       GrouperLoaderStatus status = GrouperLoaderStatus.SUCCESS;
-      StringBuilder jobDescription = new StringBuilder();
+      StringBuilder jobMessage = new StringBuilder();
       boolean didSomething = false;
       String groupName = group.getName();
       int memberCount = 0;
@@ -1188,6 +1188,7 @@ public enum GrouperLoaderType {
           StringBuilder theLog = new StringBuilder();
           int groupsDeleted = GroupTypeTupleIncludeExcludeHook.deleteGroupsIfNotUsed(grouperSession, 
               groupName, theLog, true);
+          GrouperUtil.append(jobMessage, "\n", theLog.toString());
           if (groupsDeleted == 0) {
             //this is a problem, something is being used...  warning
             status = GrouperLoaderStatus.WARNING;
@@ -1203,14 +1204,14 @@ public enum GrouperLoaderType {
         didSomething = true;
         status = GrouperLoaderStatus.ERROR;
         LOG.error("Error on group: " + groupName, e);
-        GrouperUtil.append(jobDescription, "\n", "Error: " + ExceptionUtils.getStackTrace(e));
+        GrouperUtil.append(jobMessage, "\n", "Error: " + ExceptionUtils.getStackTrace(e));
       } finally {
         GrouperLoaderLogger.doTheLogging("groupManagement");
       }
       
       //if we did something, log it
       if (didSomething) {
-        logPotentialGroupDelete(hib3GrouploaderLogOverall, groupStartedMillis, status, jobDescription,
+        logPotentialGroupDelete(hib3GrouploaderLogOverall, groupStartedMillis, status, jobMessage,
             groupName, memberCount, millisGetData, millisSetData);
       }
       
@@ -1223,14 +1224,14 @@ public enum GrouperLoaderType {
    * @param hib3GrouploaderLogOverall
    * @param groupStartedMillis
    * @param status
-   * @param jobDescription
+   * @param jobMessage
    * @param groupName
    * @param memberCount
    * @param millisGetData
    * @param millisSetData
    */
   private static void logPotentialGroupDelete(final Hib3GrouperLoaderLog hib3GrouploaderLogOverall,
-      long groupStartedMillis, GrouperLoaderStatus status, StringBuilder jobDescription,
+      long groupStartedMillis, GrouperLoaderStatus status, StringBuilder jobMessage,
       String groupName, int memberCount, long millisGetData, long millisSetData) {
     try {
       GrouperLoaderLogger.initializeThreadLocalMap("subjobLog");
@@ -1243,7 +1244,8 @@ public enum GrouperLoaderType {
       hib3GrouploaderLog.setStatus(status.name());
       hib3GrouploaderLog.setParentJobId(hib3GrouploaderLogOverall.getId());
       hib3GrouploaderLog.setParentJobName(hib3GrouploaderLogOverall.getJobName());
-      hib3GrouploaderLog.setJobDescription(jobDescription.toString());
+      // the daemon logs screen shows the job message, not the job description
+      hib3GrouploaderLog.setJobMessage(StringUtils.trimToNull(jobMessage.toString()));
       hib3GrouploaderLog.setDeleteCount(memberCount);
       long endTime = System.currentTimeMillis();
       hib3GrouploaderLog.setEndedTime(new Timestamp(endTime));
@@ -1595,7 +1597,7 @@ public enum GrouperLoaderType {
           long groupStartedMillis = System.currentTimeMillis();
           int memberCount = 0;
           GrouperLoaderStatus status = GrouperLoaderStatus.SUCCESS;
-          StringBuilder jobDescription = new StringBuilder();
+          StringBuilder jobMessage = new StringBuilder();
           boolean didSomething = false;
           long millisSetData = 0;
           
@@ -1617,7 +1619,7 @@ public enum GrouperLoaderType {
                   + memberCount + " members from " + groupEmpty.getName() + " (originalGroupSize: "
                   + memberCount + ") "
                   + " unless the failsafe is approved or settings are adjusted.";
-              jobDescription.append(error);
+              jobMessage.append(error);
               LOG.error("Failsafe error in loader job: '" + groupNameOverall + "', " + error);
               GrouperFailsafe.assignFailed("subjobFor_" + groupEmpty.getName());
               didSomething = true;
@@ -1644,7 +1646,7 @@ public enum GrouperLoaderType {
                 StringBuilder theLog = new StringBuilder();
                 int groupsDeleted = GroupTypeTupleIncludeExcludeHook.deleteGroupsIfNotUsed(grouperSession, 
                     groupNameEmpty, theLog, true);
-                GrouperUtil.append(jobDescription, "\n", theLog.toString());
+                GrouperUtil.append(jobMessage, "\n", theLog.toString());
   
                 if (groupsDeleted == 0) {
                   //this is a problem, something is being used...  warning
@@ -1661,7 +1663,7 @@ public enum GrouperLoaderType {
             didSomething = true;
             status = GrouperLoaderStatus.ERROR;
             LOG.error("Error on group: " + groupNameEmpty, e);
-            GrouperUtil.append(jobDescription, "\n", "Error: " + ExceptionUtils.getStackTrace(e));
+            GrouperUtil.append(jobMessage, "\n", "Error: " + ExceptionUtils.getStackTrace(e));
           } finally {
             GrouperLoaderLogger.doTheLogging("groupManagement");
           }
@@ -1669,7 +1671,7 @@ public enum GrouperLoaderType {
           //if we did something, log it
           if (didSomething) {
             
-            logPotentialGroupDelete(hib3GrouploaderLogOverall, groupStartedMillis, status, jobDescription,
+            logPotentialGroupDelete(hib3GrouploaderLogOverall, groupStartedMillis, status, jobMessage,
                 groupNameEmpty, memberCount, millisGetData, millisSetData);
               
           }
