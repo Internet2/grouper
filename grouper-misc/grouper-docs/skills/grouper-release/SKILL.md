@@ -375,6 +375,24 @@ bump:
   software mirror (`software.internet2.edu/grouper/downloads/tools/`), not Apache.
   Confirm `apache-tomcat-<version>.tar.gz` is present there (use a ranged GET --
   the mirror may 404 on HEAD but serve 206 on GET).
+- **v4 only: get the newest Shibboleth SP base image.** The v4 Dockerfile starts
+  with `FROM i2incommon/shibboleth_sp:<shib version>_<MMDDYYYY>_rocky9_multiarch`,
+  a dated tag, so OS, httpd and Shibboleth fixes only arrive when that line is
+  changed. (v6 and v7 build from Rocky directly and do not use it.) On every v4
+  release, list the tags and move to the newest one if it is newer than the pin:
+
+  ```bash
+  curl -s 'https://hub.docker.com/v2/repositories/i2incommon/shibboleth_sp/tags?page_size=100&ordering=last_updated' \
+    | python3 -c "import json,sys; [print(t['last_updated'][:10], t['name'], [i['architecture'] for i in t['images']]) for t in json.load(sys.stdin)['results']]" \
+    | grep rocky9_multiarch
+  ```
+
+  Use only final tags (no `rc`, `beta` or branch names), with both `amd64` and
+  `arm64`, on the same Rocky major and the same Shibboleth major as the pin. If
+  the only newer image is a new major of either (e.g. Shibboleth 3.x to 4.0.0,
+  first published 2026-12-21, or rocky9 to rocky10), stop and ask the user: it can
+  need config changes. If there is nothing newer, say so. After the build, confirm
+  the versions with the v4 command in step 7 (`httpd -v`, `shibd -v`).
 
 ## 3a. Third-party jar vulnerability scan (FIRST step of the release, before any tests and before the tag, MANDATORY every release)
 
