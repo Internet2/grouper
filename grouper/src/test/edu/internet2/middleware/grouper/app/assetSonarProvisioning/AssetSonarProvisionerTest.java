@@ -396,7 +396,7 @@ public class AssetSonarProvisionerTest extends GrouperProvisioningBaseTest {
 
   /**
    * Excluded non-person accounts survive deleteEntitiesIfNotExistInGrouper (an unexcluded stray is
-   * deactivated next to them) and are not captured into the sync-back cache.
+   * deactivated next to them).
    */
   public void testExcludedAccountsNeverDeactivatedOrCaptured() {
     if (!tomcatRunTests()) {
@@ -404,8 +404,7 @@ public class AssetSonarProvisionerTest extends GrouperProvisioningBaseTest {
     }
 
     GrouperSession grouperSession = setupProvisionerTest(new AssetSonarProvisionerTestConfigInput()
-        .addExtraConfig("assetSonarExcludeEmails", "biochem@x.edu,\n LabAccount@x.edu")
-        .addExtraConfig("loadEntitiesToGenericGrouperTable", "true"));
+        .addExtraConfig("assetSonarExcludeEmails", "biochem@x.edu,\n LabAccount@x.edu"));
 
     try {
       insertMockMember("720", "biochem@x.edu", AssetSonarProvisionerTestUtils.STAFF_USER_ROLE_ID, "1");
@@ -425,14 +424,6 @@ public class AssetSonarProvisionerTest extends GrouperProvisioningBaseTest {
       assertEquals("excluded (case-insensitive): untouched", "1", mockColumn("status", "labaccount@x.edu"));
       assertEquals("not excluded and not in Grouper: deactivated", "0", mockColumn("status", "stray@x.edu"));
       assertEquals("1", mockColumn("status", EMAIL0));
-
-      Long syncInternalId = GcGrouperSyncDao.retrieveByProvisionerName(null, defaultConfigId()).getInternalId();
-      List<String> cachedIds = new GcDbAccess().connectionName("grouper")
-          .sql("select target_user_id from grouper_prov_user where grouper_sync_internal_id = ?")
-          .addBindVar(syncInternalId).selectList(String.class);
-      assertFalse("excluded member not captured: " + cachedIds, cachedIds.contains("720"));
-      assertFalse("excluded member not captured: " + cachedIds, cachedIds.contains("721"));
-      assertTrue("normal member captured: " + cachedIds, cachedIds.contains("722"));
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }

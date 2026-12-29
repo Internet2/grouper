@@ -10,8 +10,6 @@ public class AllFreshAgentProvisionerTests extends TestCase {
     TestSuite suite = new TestSuite(AllFreshAgentProvisionerTests.class.getName());
     //$JUnit-BEGIN$
     suite.addTestSuite(FreshAgentProvisionerTest.class);
-    // native-sync (raw-JSON capture) unit test runs via AllProvisioningTargetNativeSyncTests
-    suite.addTestSuite(FreshAgentProvisioningTargetNativeSyncTest.class);
     //$JUnit-END$
     return suite;
   }

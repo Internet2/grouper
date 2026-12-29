@@ -581,11 +581,6 @@ public class FreshAgentApiCommands {
       }
       FreshAgentGroup grouperAgentGroup = FreshAgentGroup.fromJson(groupNode);
 
-      // generic provisioner sync-back: register the group from the raw inner JSON (full fidelity,
-      // not the lossy typed bean) while the node is in scope. No-op outside a FreshAgent
-      // provisioning cycle.
-      FreshAgentProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(groupNode);
-
       return grouperAgentGroup;
 
     } catch (RuntimeException re) {
@@ -625,10 +620,6 @@ public class FreshAgentApiCommands {
           JsonNode groupNode = groupsArray.get(i);
           FreshAgentGroup grouperAgentGroup = FreshAgentGroup.fromJson(groupNode);
           results.add(grouperAgentGroup);
-          // generic provisioner sync-back: register the group from the raw inner JSON (full
-          // fidelity, not the lossy typed bean) while the node is in scope. No-op outside a
-          // FreshAgent provisioning cycle.
-          FreshAgentProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(groupNode);
         }
 
         // live progress: pages groups over many slow WS calls with no total available, so report
@@ -831,11 +822,6 @@ public class FreshAgentApiCommands {
             continue;
           }
           results.add(grouperAgentUser);
-          // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-          // not the lossy typed bean) while the node is in scope. Captured after the inactive
-          // skips so the captured population matches what the DAO reconciles. No-op outside a
-          // FreshAgent provisioning cycle.
-          FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         }
 
         // live progress: pages users over many slow WS calls with no total available, so report
@@ -902,12 +888,6 @@ public class FreshAgentApiCommands {
         return null;
       }
 
-      // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-      // not the lossy typed bean) while the node is in scope. Captured only for users that survive
-      // the inactive skips, matching what the DAO reconciles. No-op outside a FreshAgent
-      // provisioning cycle.
-      FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
-
       return grouperAgentUser;
 
     } catch (RuntimeException re) {
@@ -960,11 +940,6 @@ public class FreshAgentApiCommands {
             && (grouperAgentUser.getActive() == null || !grouperAgentUser.getActive())) {
           return null;
         }
-        // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-        // not the lossy typed bean) while the node is in scope. Captured only for users that
-        // survive the inactive skips, matching what the DAO reconciles. No-op outside a
-        // FreshAgent provisioning cycle.
-        FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         return grouperAgentUser;
       }
 
@@ -1070,12 +1045,6 @@ public class FreshAgentApiCommands {
       if (agentUserArray.size() == 1) {
         JsonNode userNode = agentUserArray.get(0);
         FreshAgentUser grouperAgentUser = FreshAgentUser.fromJson(userNode);
-        // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-        // not the lossy typed bean) while the node is in scope. This branch handles the externalId /
-        // customField_ lookups; the id/email lookups return earlier via delegation to
-        // retrieveAgentUserById/retrieveAgentUserByEmail (which capture there), so there is
-        // no double capture. No-op outside a FreshAgent provisioning cycle.
-        FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         return grouperAgentUser;
       }
 
@@ -1266,9 +1235,6 @@ public class FreshAgentApiCommands {
         for (int i = 0; i < (rolesArray == null ? 0 : rolesArray.size()); i++) {
           JsonNode roleNode = rolesArray.get(i);
           results.add(FreshAgentRole.fromJson(roleNode));
-          // generic provisioner sync-back: register the role (as a group with a role_ target id) from
-          // the raw inner JSON while the node is in scope. No-op outside a FreshAgent provisioning cycle.
-          FreshAgentProvisioningTargetNativeSync.captureRoleJsonFromCurrentProvisioner(roleNode);
         }
 
         page++;
@@ -1318,9 +1284,6 @@ public class FreshAgentApiCommands {
       if (roleNode == null) {
         return null;
       }
-
-      // generic provisioner sync-back, see retrieveAgentRoles
-      FreshAgentProvisioningTargetNativeSync.captureRoleJsonFromCurrentProvisioner(roleNode);
 
       return FreshAgentRole.fromJson(roleNode);
 

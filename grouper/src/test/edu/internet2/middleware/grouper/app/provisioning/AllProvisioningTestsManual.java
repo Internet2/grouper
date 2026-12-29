@@ -29,6 +29,10 @@ import edu.internet2.middleware.grouper.app.usdu.UsduJobProvisionerSyncTest;
 import junit.framework.Test;
 import junit.framework.TestSuite;
 import junit.textui.TestRunner;
+import edu.internet2.middleware.grouper.app.assetSonarProvisioning.AllAssetSonarProvisionerTests;
+import edu.internet2.middleware.grouper.app.freshServiceAgent.AllFreshAgentProvisionerTests;
+import edu.internet2.middleware.grouper.app.libreChat.AllLibreChatProvisionerTests;
+import edu.internet2.middleware.grouper.app.smartsheet.AllSmartsheetProvisionerTests;
 
 /**
  * test suite
@@ -45,13 +49,17 @@ public class AllProvisioningTestsManual {
    */
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.loader.db");
+    suite.addTest(AllAssetSonarProvisionerTests.suite());
     suite.addTest(AllAzureProvisionerTests.suite());
     suite.addTest(AllDuoProvisionerTests.suite());
     suite.addTest(AllDuoRoleProvisionerTests.suite());
+    suite.addTest(AllFreshAgentProvisionerTests.suite());
     suite.addTest(AllGoogleProvisionerTests.suite());
 //    suite.addTest(AllLdapProvisioningTests.suite());
+    suite.addTest(AllLibreChatProvisionerTests.suite());
     suite.addTest(AllMessagingProvisioningTests.suite());
     suite.addTest(AllScimProvisionerTests.suite());
+    suite.addTest(AllSmartsheetProvisionerTests.suite());
 //    suite.addTest(AllSqlProvisioningTests.suite());
 //    suite.addTest(AllProvisioningTests.suite());
 

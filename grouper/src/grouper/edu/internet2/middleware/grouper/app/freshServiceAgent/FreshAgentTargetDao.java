@@ -168,9 +168,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
       for (FreshAgentGroup agentGroup : agentGroups) {
         ProvisioningGroup targetGroup = agentGroup.toProvisioningGroup();
         results.add(targetGroup);
-        // generic provisioner sync back: the native group is now captured from the raw JSON at the
-        // FreshAgentApiCommands read seam (full fidelity, not the lossy typed bean), so no
-        // capture is needed here.
       }
 
       // roles are groups too if a Grouper group can provision to a role.  The target ids are role_ prefixed
@@ -209,18 +206,12 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
         FreshAgentGroup agentGroup = FreshAgentApiCommands.retrieveAgentGroup(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(),
             GrouperUtil.longValue(targetDaoRetrieveGroupRequest.getSearchAttributeValue()));
         ProvisioningGroup targetGroup = agentGroup == null ? null : agentGroup.toProvisioningGroup();
-        // generic provisioner sync back: scoped retrieve path (used by !selectAllGroups and
-        // incremental). The native group is now captured from the raw JSON at the
-        // FreshAgentApiCommands read seam, so no capture is needed here.
         return new TargetDaoRetrieveGroupResponse(targetGroup);
       } else if (StringUtils.equals("name", targetDaoRetrieveGroupRequest.getSearchAttribute())) {
         List<FreshAgentGroup> agentGroups = FreshAgentApiCommands.retrieveAgentGroups(freshserviceConfiguration.getFreshserviceExternalSystemConfigId());
         for (FreshAgentGroup agentGroup : agentGroups) {
           if (StringUtils.equals(agentGroup.getName(), GrouperUtil.stringValue(targetDaoRetrieveGroupRequest.getSearchAttributeValue()))) {
             ProvisioningGroup targetGroup = agentGroup == null ? null : agentGroup.toProvisioningGroup();
-            // generic provisioner sync back: scoped retrieve path (used by !selectAllGroups and
-            // incremental). The native group is now captured from the raw JSON at the
-            // FreshAgentApiCommands read seam, so no capture is needed here.
             return new TargetDaoRetrieveGroupResponse(targetGroup);
           }
         }
@@ -313,13 +304,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
         provisioningObjectChange.setProvisioned(true);
       }
 
-      // sync-back: FreshAgent captures group OBJECTS on the read path only, so an attribute
-      // update does not refresh grouper_prov_group under groups-from-cache. Mark this updated group
-      // for the end-of-run sync-back drain re-read so the native mirror converges on the write pass.
-      // No-op internally when sync-back (isLoadGroupsToGenericGrouperTable) is off.
-      this.getGrouperProvisioner().retrieveGrouperProvisioningTargetNativeSync()
-          .recordTargetNativeGroupWrite(targetGroup.getId(), null);
-
       return new TargetDaoUpdateGroupResponse();
     } catch (Exception e) {
       targetGroup.setProvisioned(false);
@@ -383,9 +367,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
       for (FreshAgentUser agent : agents) {
         ProvisioningEntity targetEntity = agent.toProvisioningEntity();
         results.add(targetEntity);
-        // generic provisioner sync back: the native user is now captured from the raw JSON at the
-        // FreshAgentApiCommands read seam (full fidelity, not the lossy typed bean), so no
-        // capture is needed here.
       }
       return new TargetDaoRetrieveAllEntitiesResponse(results);
     }
@@ -410,10 +391,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
           targetDaoRetrieveEntityRequest.getSearchAttributeValue());
       
       ProvisioningEntity targetEntity = agent == null ? null : agent.toProvisioningEntity();
-
-      // generic provisioner sync back: scoped retrieve path (used by !selectAllEntities and
-      // incremental). The native user is now captured from the raw JSON at the
-      // FreshAgentApiCommands read seam, so no capture is needed here.
 
       TargetDaoRetrieveEntityResponse targetDaoRetrieveEntityResponse = new TargetDaoRetrieveEntityResponse(targetEntity);
       if (targetDaoRetrieveEntityRequest.isIncludeNativeEntity()) {
@@ -494,13 +471,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
         provisioningObjectChange.setProvisioned(true);
       }
 
-      // sync-back: FreshAgent captures user OBJECTS on the read path only, so an attribute
-      // update does not refresh grouper_prov_user under users-from-cache. Mark this updated user
-      // for the end-of-run sync-back drain re-read so the native mirror converges on the write pass.
-      // No-op internally when sync-back (isLoadEntitiesToGenericGrouperTable) is off.
-      this.getGrouperProvisioner().retrieveGrouperProvisioningTargetNativeSync()
-          .recordTargetNativeUserWrite(targetEntity.getId(), null);
-
       return new TargetDaoUpdateEntityResponse();
     } catch (Exception e) {
       targetEntity.setProvisioned(false);
@@ -568,11 +538,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
       }
 
       targetMembership.setProvisioned(true);
-      // sync-back: on success only, write-track the added membership into the native mirror so the
-      // end-of-run flush keeps grouper_prov_mship current (GRP-7048). Same group + user target ids
-      // just passed to the Freshservice add API above.
-      FreshAgentProvisioningTargetNativeSync.captureMembershipInsertFromCurrentProvisioner(
-          targetMembership.getProvisioningGroupId(), targetMembership.getProvisioningEntityId());
       return new TargetDaoInsertMembershipResponse();
     } catch(Exception e) {
       targetMembership.setProvisioned(false);
@@ -608,11 +573,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
       }
 
       targetMembership.setProvisioned(true);
-      // sync-back: on success only, drop the removed membership from the native mirror so the
-      // end-of-run flush deletes its grouper_prov_mship row (GRP-7048). Same group + user target ids
-      // just passed to the Freshservice remove API above.
-      FreshAgentProvisioningTargetNativeSync.captureMembershipDeleteFromCurrentProvisioner(
-          targetMembership.getProvisioningGroupId(), targetMembership.getProvisioningEntityId());
       return new TargetDaoDeleteMembershipResponse();
     } catch(Exception e) {
       targetMembership.setProvisioned(false);
@@ -661,12 +621,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
         provisioningMemberships.add(targetMembership);
       }
 
-      // generic provisioner sync back: capture memberships for this group while the typed
-      // user beans are in scope. memberships in FreshAgent come back per-group via the
-      // membership listing endpoint, so capture here is the natural seam.
-      FreshAgentProvisioningTargetNativeSync.captureMembershipsForGroupForCurrentProvisioner(
-          targetGroupId, agents);
-
       return new TargetDaoRetrieveMembershipsByGroupResponse(provisioningMemberships);
       
     } finally {
@@ -713,10 +667,6 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
     grouperProvisionerDaoCapabilities.setCanInsertMembership(true);
     grouperProvisionerDaoCapabilities.setCanDeleteMembership(true);
     grouperProvisionerDaoCapabilities.setCanRetrieveMembershipsAllByGroup(true);
-    // read path captures groups/users from the raw Freshservice JSON at the FreshAgentApiCommands
-    // read seams (full fidelity, not the lossy typed bean); memberships are captured group-centric
-    // from this DAO via FreshAgentProvisioningTargetNativeSync.captureMembershipsForGroup*
-    grouperProvisionerDaoCapabilities.setCanSyncBack(true);
 
   }
 
