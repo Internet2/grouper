@@ -561,9 +561,8 @@ public class GrouperOktaTargetDao extends GrouperProvisionerTargetDaoBase {
 
       // users/{id}/groups returns every group the user is in (Everyone, directory / app groups, okta groups
       // grouper does not manage).  Only keep the groups this provisioner tracks so the compare never sees the
-      // others (and so they are not captured into grouper_prov_mship)
+      // others
       Set<String> trackedOktaGroupIds = this.retrieveTrackedOktaGroupIds();
-      Set<String> trackedGroupIdsForUser = new HashSet<String>();
       int untrackedGroupCount = 0;
 
       for (String groupId : groupIds) {
@@ -571,7 +570,6 @@ public class GrouperOktaTargetDao extends GrouperProvisionerTargetDaoBase {
           untrackedGroupCount++;
           continue;
         }
-        trackedGroupIdsForUser.add(groupId);
         ProvisioningMembership targetMembership = new ProvisioningMembership(false);
         targetMembership.setProvisioningGroupId(groupId);
         targetMembership.setProvisioningEntityId(targetEntityId);
@@ -584,10 +582,6 @@ public class GrouperOktaTargetDao extends GrouperProvisionerTargetDaoBase {
           GrouperUtil.mapAddValue(debugMap, "oktaUserGroupsUntrackedSkipped", untrackedGroupCount);
         }
       }
-
-      // generic provisioner sync back: capture (groupId, userId) pairs for this user
-      GrouperOktaProvisioningTargetNativeSync.captureMembershipsForUserForCurrentProvisioner(
-          targetEntityId, trackedGroupIdsForUser);
 
       return new TargetDaoRetrieveMembershipsByEntityResponse(provisioningMemberships);
     } finally {
