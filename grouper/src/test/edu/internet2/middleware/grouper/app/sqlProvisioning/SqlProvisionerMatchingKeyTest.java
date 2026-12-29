@@ -1,6 +1,7 @@
 package edu.internet2.middleware.grouper.app.sqlProvisioning;
 
 import java.sql.Types;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -19,8 +20,10 @@ import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningAttr
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningBaseTest;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningFullSyncJob;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningService;
+import edu.internet2.middleware.grouper.app.provisioning.ProvisioningConsumer;
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningValidationIssue;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperDbConfig;
+import edu.internet2.middleware.grouper.changeLog.esb.consumer.EsbConsumer;
 import edu.internet2.middleware.grouper.ddl.DdlUtilsChangeDatabase;
 import edu.internet2.middleware.grouper.ddl.DdlVersionBean;
 import edu.internet2.middleware.grouper.ddl.GrouperDdlUtils;
@@ -28,6 +31,7 @@ import edu.internet2.middleware.grouper.ddl.GrouperTestDdl;
 import edu.internet2.middleware.grouper.ext.org.apache.ddlutils.model.Database;
 import edu.internet2.middleware.grouper.ext.org.apache.ddlutils.model.Table;
 import edu.internet2.middleware.grouper.helper.SubjectTestHelper;
+import edu.internet2.middleware.grouper.util.GrouperUtil;
 import edu.internet2.middleware.grouperClient.collections.MultiKey;
 import edu.internet2.middleware.grouperClient.jdbc.GcDbAccess;
 import junit.textui.TestRunner;
@@ -243,6 +247,64 @@ public class SqlProvisionerMatchingKeyTest extends GrouperProvisioningBaseTest {
     this.adminGroup.addMember(SubjectTestHelper.SUBJ0, false);
     fullProvision();
     assertEquals(expected(new MultiKey("admin", "a1", "F"), new MultiKey("member", "m1", "T")), rows());
+  }
+
+  /**
+   * an incremental sync of one role which selects the membership from the target does not touch the row of
+   * the other role, even if memberships not in Grouper are deleted and not only in tracked groups
+   */
+  public void testIncrementalOneRole() {
+    configure(false);
+    storeConfig("showAdvanced", "true");
+    storeConfig("recalculateAllOperations", "true");
+    storeConfig("deleteMembershipsOnlyInTrackedGroups", "false");
+    String consumerPrefix = "changeLog.consumer.provisioner_incremental_sqlProvTest.";
+    for (String[] suffixAndValue : new String[][] {
+        {"class", EsbConsumer.class.getName()},
+        {"quartzCron", "9 59 23 31 12 ? 2099"},
+        {"provisionerConfigId", "sqlProvTest"},
+        {"publisher.class", ProvisioningConsumer.class.getName()},
+        {"publisher.debug", "true"}}) {
+      new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName(consumerPrefix + suffixAndValue[0]).value(suffixAndValue[1]).store();
+    }
+    setUpGroups();
+
+    fullProvision();
+    incrementalProvision();
+    assertEquals(expected(new MultiKey("admin", "a1", null), new MultiKey("member", "m1", null)), rows());
+
+    this.adminGroup.deleteMember(SubjectTestHelper.SUBJ0, false);
+    incrementalProvision();
+    assertEquals(expected(new MultiKey("member", "m1", null)), rows());
+
+    this.adminGroup.addMember(SubjectTestHelper.SUBJ0, false);
+    incrementalProvision();
+    assertEquals(expected(new MultiKey("admin", "a1", null), new MultiKey("member", "m1", null)), rows());
+  }
+
+  /**
+   * more key values than fit in one query (900 bind vars, so 300 rows with three columns)
+   */
+  public void testSelectInBatches() {
+    List<Object> keys = new ArrayList<Object>();
+    for (int i=0; i<700; i++) {
+      keys.add(new Object[] {"app", "subject" + i, "admin"});
+    }
+    // one row in each of the three batches
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    for (int i : new int[] {0, 450, 699}) {
+      batchBindVars.add(GrouperUtil.toListObject("app", "subject" + i, "admin"));
+    }
+    new GcDbAccess().sql("insert into testgrouper_prov_mship4 (group_name, subject_id, role_name) values (?, ?, ?)")
+      .batchBindVars(batchBindVars).executeBatchSql();
+    List<Object[]> results = SqlProvisionerCommands.retrieveObjectsColumnFilter("grouper", GrouperUtil.toList("subject_id"),
+        "testgrouper_prov_mship4", null, null, GrouperUtil.toList("group_name", "subject_id", "role_name"), keys, null, false);
+    Set<Object> subjectIds = new HashSet<Object>();
+    for (Object[] row : results) {
+      subjectIds.add(row[0]);
+    }
+    assertEquals(3, results.size());
+    assertEquals(GrouperUtil.toSet("subject0", "subject450", "subject699"), subjectIds);
   }
 
   /**

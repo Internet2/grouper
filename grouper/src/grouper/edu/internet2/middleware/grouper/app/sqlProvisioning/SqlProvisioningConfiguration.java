@@ -526,7 +526,7 @@ public class SqlProvisioningConfiguration extends GrouperProvisioningConfigurati
   }
 
   /**
-   * columns which identify a row in the membership table for updates and deletes: the group column,
+   * columns which identify a row in the membership table for selects of some memberships, updates, and deletes: the group column,
    * the entity column, then any other attributes configured as matchingKey
    * @return the column names
    */

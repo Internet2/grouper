@@ -132,7 +132,7 @@ public class SqlProvisionerCommands {
       GcDbAccess gcDbAccess = new GcDbAccess().connectionName(dbExternalSystemConfigId);
 
 
-      List<Object> currentBatchFilterValues1large = GrouperUtil.batchList(filterValuesByColumn1large, 900, i);
+      List<Object> currentBatchFilterValues1large = GrouperUtil.batchList(filterValuesByColumn1large, batchSize, i);
       StringBuilder sql = new StringBuilder(sqlInitial);
       
       boolean first = true;

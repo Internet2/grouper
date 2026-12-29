@@ -285,14 +285,20 @@ public class SqlProvisioningDao extends GrouperProvisionerTargetDaoBase {
     GrouperUtil.assertion(membershipColumnNames.contains(membershipEntityColumn), "Entity id col in membership table is not selectable!  Configure as select true! " + entityTableIdColumn);
     GrouperUtil.assertion(membershipColumnNames.contains(membershipGroupColumn), "Group id col in membership table is not selectable!  Configure as select true! " + groupTableIdColumn);
 
+    // include the matchingKey columns, or this would also find the rows of sibling memberships (e.g. another
+    // role for the same group and entity), which look like they are not in Grouper and could be deleted
+    List<String> keyColumns = sqlProvisioningConfiguration.retrieveMembershipKeyColumns();
+
     List<Object> grouperTargetMemberships = new ArrayList<Object>();
 
     for (Object grouperTargetMembershipMultiKey : GrouperUtil.nonNull(grouperTargetMembershipsInput)) {
       ProvisioningMembership grouperTargetMembership = (ProvisioningMembership)grouperTargetMembershipMultiKey;
       if (grouperTargetMembership != null) {
-        Object groupId = grouperTargetMembership.retrieveAttributeValue(membershipGroupColumn);
-        Object entityId = grouperTargetMembership.retrieveAttributeValue(membershipEntityColumn);
-        grouperTargetMemberships.add(new Object[] {groupId, entityId});
+        Object[] keyValues = new Object[keyColumns.size()];
+        for (int i=0; i<keyColumns.size(); i++) {
+          keyValues[i] = grouperTargetMembership.retrieveAttributeValue(keyColumns.get(i));
+        }
+        grouperTargetMemberships.add(keyValues);
       }
     }
     
@@ -301,7 +307,7 @@ public class SqlProvisioningDao extends GrouperProvisionerTargetDaoBase {
       if (GrouperUtil.length(grouperTargetMemberships) > 0) {
         List<Object[]> membershipAttributeValues = SqlProvisionerCommands.retrieveObjectsColumnFilter(
             dbExternalSystemConfigId, membershipColumnNames, membershipTableName, null, null, 
-            GrouperUtil.toList(membershipGroupColumn, membershipEntityColumn), grouperTargetMemberships, 
+            keyColumns, grouperTargetMemberships,
             sqlProvisioningConfiguration.getSqlDeletedColumnName(), false);
         
         retrieveMembershipsAddRecord(overallResult, membershipAttributeValues, membershipColumnNames);
