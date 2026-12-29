@@ -291,6 +291,33 @@ public class GrouperOAuthSigningKeyRotateTest extends GrouperTest {
   }
 
   /**
+   * a key removed on another JVM is refused here as soon as the config change notification arrives,
+   * without waiting for the key cache to expire
+   */
+  public void testRemovedKeyRefusedAfterConfigChange() {
+    String token = signToken();
+    SigningKeySet keySet = GrouperOAuthSigningKey.retrieveKeySet();
+    assertNotNull(GrouperOAuthSigningKey.verifyAndDecodeJwt(token));
+
+    // the keys are cached while the config does not change
+    assertSame(GrouperOAuthSigningKey.retrieveKeySet(), GrouperOAuthSigningKey.retrieveKeySet());
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+    try {
+      GrouperOAuthSigningKey.createKey(System.currentTimeMillis());
+      GrouperOAuthSigningKey.deleteKey(keySet.findByKid(JWT.decode(token).getKeyId()));
+    } finally {
+      GrouperSession.stopQuietly(grouperSession);
+    }
+
+    // what the other JVMs do when they are notified.  the key cache itself is not cleared
+    new GrouperConfigHibernate().clear(null);
+
+    assertNull("removed key is refused", GrouperOAuthSigningKey.verifyAndDecodeJwt(token));
+    assertNotNull("new key signs and verifies", GrouperOAuthSigningKey.verifyAndDecodeJwt(signToken()));
+  }
+
+  /**
    * without any key (OAuth never used) the daemon does nothing, and removing old keys needs an
    * immediately active new key
    */

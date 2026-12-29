@@ -202,10 +202,15 @@ public class GrouperOAuthSigningKey {
     /** sorted oldest activation first */
     private final List<SigningKey> keys;
 
+    /** the config object these keys were read from.  a config change replaces the config object */
+    private final GrouperConfig loadedFromConfig;
+
     /**
      * @param keys1 any order
+     * @param loadedFromConfig1 the config object the keys were read from
      */
-    SigningKeySet(List<SigningKey> keys1) {
+    SigningKeySet(List<SigningKey> keys1, GrouperConfig loadedFromConfig1) {
+      this.loadedFromConfig = loadedFromConfig1;
       List<SigningKey> sorted = new ArrayList<SigningKey>(keys1);
       Collections.sort(sorted, new Comparator<SigningKey>() {
 
@@ -279,8 +284,8 @@ public class GrouperOAuthSigningKey {
   }
 
   /**
-   * cache so keys are re-read from config every 5 minutes,
-   * allowing key changes to propagate across containers without a restart
+   * cache so keys are not parsed for every token.  The keys are read again when the config object
+   * they came from has been replaced, see {@link #retrieveCachedKeySet()}, or after 5 minutes
    */
   private static ExpirableCache<Boolean, SigningKeySet> keySetCache = new ExpirableCache<Boolean, SigningKeySet>(5);
 
@@ -289,18 +294,19 @@ public class GrouperOAuthSigningKey {
 
   /**
    * Retrieve the current key set, loading from config, and generating a first key if there is none.
-   * Thread-safe.  Keys are re-read from config every 5 minutes so that key changes
-   * propagate across containers without a restart.
+   * Thread-safe.  Keys are re-read as soon as this JVM has reloaded its config, so a key created or
+   * removed on another container is seen here once the config change notification arrives
+   * (grouper.cache.database.checkIncrementalAfterSeconds, 5 seconds by default).
    * @return the key set (never empty)
    */
   static SigningKeySet retrieveKeySet() {
-    SigningKeySet keySet = keySetCache.get(Boolean.TRUE);
+    SigningKeySet keySet = retrieveCachedKeySet();
     if (keySet != null) {
       return keySet;
     }
     synchronized (GrouperOAuthSigningKey.class) {
       // double-check after acquiring lock
-      keySet = keySetCache.get(Boolean.TRUE);
+      keySet = retrieveCachedKeySet();
       if (keySet != null) {
         return keySet;
       }
@@ -311,6 +317,20 @@ public class GrouperOAuthSigningKey {
       keySetCache.put(Boolean.TRUE, keySet);
       return keySet;
     }
+  }
+
+  /**
+   * the cached keys, unless the config was reloaded since they were read.  Comparing the config object
+   * (rather than clearing this cache on a config change) also covers a reload which happens while the
+   * keys are being read, which could otherwise leave a removed key in the cache.
+   * @return the key set or null if it needs to be loaded
+   */
+  private static SigningKeySet retrieveCachedKeySet() {
+    SigningKeySet keySet = keySetCache.get(Boolean.TRUE);
+    if (keySet == null || keySet.loadedFromConfig != GrouperConfig.retrieveConfig()) {
+      return null;
+    }
+    return keySet;
   }
 
   /**
@@ -399,7 +419,7 @@ public class GrouperOAuthSigningKey {
       }
     }
 
-    SigningKeySet keySet = new SigningKeySet(keys);
+    SigningKeySet keySet = new SigningKeySet(keys, grouperConfig);
 
     if (GrouperConfig.retrieveConfig().propertyValueBoolean("grouper.oauth.logAuthDebug", false)) {
       StringBuilder message = new StringBuilder("OAuth signing keys loaded from config:");

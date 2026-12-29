@@ -232,8 +232,8 @@ public class GrouperOAuthSigningKeyRotate {
       LOG.info("Removed OAuth signing key " + key.label());
     }
 
-    // ---- this JVM uses the new keys right away; others pick them up from the config change notification
-    // and their key cache (5 minutes), well within the publish delay
+    // ---- this JVM uses the new keys right away; others pick them up when the config change notification
+    // reaches them (seconds), well within the publish delay
     GrouperConfigHibernate.clearConfigsInMemory(CONFIG_FILE_NAME);
     GrouperOAuthSigningKey.clearKeySetCache();
 
