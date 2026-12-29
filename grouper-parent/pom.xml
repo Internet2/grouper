@@ -204,6 +204,10 @@
         <pac4j.version>6.5.9</pac4j.version>
         <!-- keep on the release that is built for pac4j.version -->
         <javaee-pac4j.version>8.0.4</javaee-pac4j.version>
+        <!-- GRP-7726: transitive from pac4j-saml and opensaml, used by the authentication plugin.  These need to match: use the
+             httpcore.version from the httpclient5-parent pom -->
+        <httpclient5.version>5.6.4</httpclient5.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
         <slf4j2.version>2.0.17</slf4j2.version>
     </properties>
 
@@ -849,6 +853,29 @@
               <groupId>org.apache.qpid</groupId>
               <artifactId>proton-j</artifactId>
               <version>${proton-j.version}</version>
+            </dependency>
+
+            <!-- GRP-7726: opensaml brings in httpcore5 5.2.5 and httpclient5-cache 5.3.1, pinned for security (CVE-2026-54399) and
+                 so they match httpclient5 -->
+            <dependency>
+              <groupId>org.apache.httpcomponents.client5</groupId>
+              <artifactId>httpclient5</artifactId>
+              <version>${httpclient5.version}</version>
+            </dependency>
+            <dependency>
+              <groupId>org.apache.httpcomponents.client5</groupId>
+              <artifactId>httpclient5-cache</artifactId>
+              <version>${httpclient5.version}</version>
+            </dependency>
+            <dependency>
+              <groupId>org.apache.httpcomponents.core5</groupId>
+              <artifactId>httpcore5</artifactId>
+              <version>${httpcore5.version}</version>
+            </dependency>
+            <dependency>
+              <groupId>org.apache.httpcomponents.core5</groupId>
+              <artifactId>httpcore5-h2</artifactId>
+              <version>${httpcore5.version}</version>
             </dependency>
 
             <!-- GRP-7635: transitive from cglib 3.3.0 (asm 7.1), pinned for security (CVE-2026-110257 and others) -->
