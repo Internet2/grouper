@@ -31,7 +31,6 @@ import junit.framework.TestSuite;
 import junit.textui.TestRunner;
 import edu.internet2.middleware.grouper.app.assetSonarProvisioning.AllAssetSonarProvisionerTests;
 import edu.internet2.middleware.grouper.app.freshServiceAgent.AllFreshAgentProvisionerTests;
-import edu.internet2.middleware.grouper.app.libreChat.AllLibreChatProvisionerTests;
 import edu.internet2.middleware.grouper.app.smartsheet.AllSmartsheetProvisionerTests;
 
 /**
@@ -56,7 +55,6 @@ public class AllProvisioningTestsManual {
     suite.addTest(AllFreshAgentProvisionerTests.suite());
     suite.addTest(AllGoogleProvisionerTests.suite());
 //    suite.addTest(AllLdapProvisioningTests.suite());
-    suite.addTest(AllLibreChatProvisionerTests.suite());
     suite.addTest(AllMessagingProvisioningTests.suite());
     suite.addTest(AllScimProvisionerTests.suite());
     suite.addTest(AllSmartsheetProvisionerTests.suite());
