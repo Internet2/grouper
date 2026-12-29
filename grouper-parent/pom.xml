@@ -177,6 +177,9 @@
         <!-- GRP-7635: asm comes in transitively from cglib (7.1), pinned for security.  Keep in sync with asm.version in the
              grouper-container poms -->
         <asm.version>9.11.1</asm.version>
+        <!-- GRP-7724: json-smart and accessors-smart come in transitively from oauth2-oidc-sdk (2.5.2), pinned for security.
+             Keep in sync with json-smart.version in the grouper-container poms -->
+        <json-smart.version>2.6.1</json-smart.version>
         <amqp-client.version>5.37.0</amqp-client.version>
         
         <jackson.version>2.23.1</jackson.version>
@@ -824,6 +827,17 @@
               <groupId>org.ow2.asm</groupId>
               <artifactId>asm</artifactId>
               <version>${asm.version}</version>
+            </dependency>
+            <!-- GRP-7724: transitive from oauth2-oidc-sdk (2.5.2), pinned for security (CVE-2026-113602) -->
+            <dependency>
+              <groupId>net.minidev</groupId>
+              <artifactId>json-smart</artifactId>
+              <version>${json-smart.version}</version>
+            </dependency>
+            <dependency>
+              <groupId>net.minidev</groupId>
+              <artifactId>accessors-smart</artifactId>
+              <version>${json-smart.version}</version>
             </dependency>
             
             <dependency>
