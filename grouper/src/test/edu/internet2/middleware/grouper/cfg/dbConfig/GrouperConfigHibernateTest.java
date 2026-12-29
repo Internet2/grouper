@@ -462,10 +462,10 @@ public class GrouperConfigHibernateTest extends GrouperTest {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // GRP-7395 / GRP-7346: cross JVM config cache notifications.
+  // GRP-7395: cross JVM config cache notifications.
   //
-  // A config change on one JVM writes a row to grouper_cache_instance (scoped to the config file,
-  // e.g. "...databaseConfigs____grouper.properties") and bumps grouper_cache_overall. Every other
+  // A config change on one JVM writes a row to grouper_cache_instance (one row for all config files,
+  // since GRP-7346, one row per config file, is not in v6) and bumps grouper_cache_overall. Every other
   // JVM polls those tables and drops its in memory config when a row moved. Two things have to
   // hold for that to work:
   //
@@ -499,7 +499,7 @@ public class GrouperConfigHibernateTest extends GrouperTest {
   public void testDeleteCommittedBeforeCacheNotification() {
 
     final GrouperConfigHibernate grouperConfigHibernate = saveTestConfig(ConfigFileName.GROUPER_PROPERTIES, TEST_KEY_PREFIX + "Delete.value", "before");
-    final String cacheName = scopedCacheName(ConfigFileName.GROUPER_PROPERTIES);
+    final String cacheName = unscopedCacheName();
     final Long nanosBefore = cacheInstanceNanos(cacheName);
     assertNotNull(nanosBefore);
 
@@ -528,7 +528,7 @@ public class GrouperConfigHibernateTest extends GrouperTest {
   public void testUpdateCommittedBeforeCacheNotification() {
 
     final GrouperConfigHibernate grouperConfigHibernate = saveTestConfig(ConfigFileName.GROUPER_PROPERTIES, TEST_KEY_PREFIX + "Update.value", "before");
-    final String cacheName = scopedCacheName(ConfigFileName.GROUPER_PROPERTIES);
+    final String cacheName = unscopedCacheName();
     final Long nanosBefore = cacheInstanceNanos(cacheName);
 
     HibernateSession.callbackHibernateSession(GrouperTransactionType.READ_WRITE_NEW, AuditControl.WILL_AUDIT, new HibernateHandler() {
@@ -551,7 +551,7 @@ public class GrouperConfigHibernateTest extends GrouperTest {
    */
   public void testInsertCommittedBeforeCacheNotification() {
 
-    final String cacheName = scopedCacheName(ConfigFileName.GROUPER_PROPERTIES);
+    final String cacheName = unscopedCacheName();
     final Long nanosBefore = cacheInstanceNanos(cacheName);
     final GrouperConfigHibernate[] inserted = new GrouperConfigHibernate[1];
 
@@ -593,29 +593,6 @@ public class GrouperConfigHibernateTest extends GrouperTest {
     }
 
     assertEquals(0, configRowCount(grouperConfigHibernate.getId()));
-  }
-
-  /**
-   * GRP-7346: a change to one config file notifies under that file's name only, so the other JVMs
-   * do not throw away the config for files that did not change.
-   */
-  public void testDeleteNotifiesOnlyItsOwnConfigFile() {
-
-    GrouperConfigHibernate grouperConfigHibernate = saveTestConfig(ConfigFileName.GROUPER_LOADER_PROPERTIES, TEST_KEY_PREFIX + "Loader.value", "before");
-
-    String loaderCacheName = scopedCacheName(ConfigFileName.GROUPER_LOADER_PROPERTIES);
-    String grouperCacheName = scopedCacheName(ConfigFileName.GROUPER_PROPERTIES);
-    String unscopedCacheName = unscopedCacheName();
-
-    Long loaderNanosBefore = cacheInstanceNanos(loaderCacheName);
-    Long grouperNanosBefore = cacheInstanceNanos(grouperCacheName);
-    Long unscopedNanosBefore = cacheInstanceNanos(unscopedCacheName);
-
-    grouperConfigHibernate.delete();
-
-    assertNotified("delete should notify its own config file", loaderCacheName, loaderNanosBefore);
-    assertEquals("delete should not notify other config files", grouperNanosBefore, cacheInstanceNanos(grouperCacheName));
-    assertEquals("delete should not send an all config notification", unscopedNanosBefore, cacheInstanceNanos(unscopedCacheName));
   }
 
   /**
@@ -686,28 +663,6 @@ public class GrouperConfigHibernateTest extends GrouperTest {
   }
 
   /**
-   * GRP-7346: a scoped notification for a different config file leaves grouper.properties alone.
-   * Then the notification for the right file picks the change up, which shows it was only the
-   * scoping that kept the old value.
-   */
-  public void testOtherJvmScopedNotificationForOtherFileKeepsConfig() {
-
-    String configKey = TEST_KEY_PREFIX + "RemoteOtherFile.value";
-    GrouperConfigHibernate grouperConfigHibernate = saveTestConfigAndPrimePoll(configKey, "before");
-
-    updateConfigRowAsOtherJvm(grouperConfigHibernate.getId(), "after");
-
-    notifyAsOtherJvm(scopedCacheName(ConfigFileName.GROUPER_LOADER_PROPERTIES));
-    GrouperCacheDatabase.retrieveIncremental();
-    assertEquals("a grouper-loader.properties notification should not reload grouper.properties",
-        "before", GrouperConfig.retrieveConfig().propertyValueString(configKey));
-
-    notifyAsOtherJvm(scopedCacheName(ConfigFileName.GROUPER_PROPERTIES));
-    GrouperCacheDatabase.retrieveIncremental();
-    assertEquals("after", GrouperConfig.retrieveConfig().propertyValueString(configKey));
-  }
-
-  /**
    * save a test key through the normal API so the row has every column it needs
    * @param configFileName file the key goes in
    * @param configKey must start with TEST_KEY_PREFIX so tearDown removes it
@@ -760,7 +715,7 @@ public class GrouperConfigHibernateTest extends GrouperTest {
 
   /**
    * @param configFileName config file
-   * @return the full cache name a change to that file notifies under
+   * @return the full cache name for one config file.  v6 does not send these, but does clear config if it gets one
    */
   private static String scopedCacheName(ConfigFileName configFileName) {
     return unscopedCacheName() + "____" + configFileName.getConfigFileName();
