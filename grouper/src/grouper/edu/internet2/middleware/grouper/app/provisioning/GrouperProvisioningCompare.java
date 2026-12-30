@@ -1491,6 +1491,54 @@ public class GrouperProvisioningCompare {
     
   }
 
+  /**
+   * GRP-7727: see if a target object has one of the matching ids
+   * @param targetProvisioningUpdatable
+   * @param matchingIds
+   * @return true if so
+   */
+  private static boolean hasMatchingId(ProvisioningUpdatable targetProvisioningUpdatable, Set<ProvisioningUpdatableAttributeAndValue> matchingIds) {
+    if (matchingIds.size() == 0) {
+      return false;
+    }
+    for (ProvisioningUpdatableAttributeAndValue matchingId : GrouperUtil.nonNull(targetProvisioningUpdatable.getMatchingIdAttributeNameToValues())) {
+      if (matchingIds.contains(matchingId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * GRP-7727: matching ids of active entities in grouper which have a match error and are not linked to a target entity, e.g. two
+   * target entities have the same matching id.  The target entities with these matching ids are not linked to anything, 
+   * but they are not unknown to grouper, so they should not be deleted
+   * @return the matching ids
+   */
+  private Set<ProvisioningUpdatableAttributeAndValue> collectMatchErrorMatchingIdsEntities() {
+    
+    Set<ProvisioningUpdatableAttributeAndValue> result = new HashSet<ProvisioningUpdatableAttributeAndValue>();
+    
+    for (ProvisioningEntityWrapper provisioningEntityWrapper : GrouperUtil.nonNull(
+        this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningEntityWrappers())) {
+      
+      if (provisioningEntityWrapper.getErrorCode() != GcGrouperSyncErrorCode.MAT || provisioningEntityWrapper.getGrouperTargetEntity() == null 
+          || provisioningEntityWrapper.getTargetProvisioningEntity() != null) {
+        continue;
+      }
+      
+      // if it is not in grouper anymore then it is ok to delete what it matches
+      GcGrouperSyncMember gcGrouperSyncMember = provisioningEntityWrapper.getGcGrouperSyncMember();
+      if (provisioningEntityWrapper.getProvisioningStateEntity().isDelete() 
+          || (gcGrouperSyncMember != null && !gcGrouperSyncMember.isProvisionable())) {
+        continue;
+      }
+      
+      result.addAll(GrouperUtil.nonNull(provisioningEntityWrapper.getGrouperTargetEntity().getMatchingIdAttributeNameToValues()));
+    }
+    return result;
+  }
+
   public void compareTargetEntities(Collection<ProvisioningEntityWrapper> provisioningEntityWrappers) { 
 
     if (GrouperUtil.length(provisioningEntityWrappers) == 0) {
@@ -1521,6 +1569,8 @@ public class GrouperProvisioningCompare {
     Set<ProvisioningEntityWrapper> provisioningEntityWrappersForDelete = new HashSet<ProvisioningEntityWrapper>();
     
     List<ProvisioningEntity> provisioningEntitiesToUpdate = new ArrayList<ProvisioningEntity>();
+    
+    Set<ProvisioningUpdatableAttributeAndValue> matchErrorMatchingIds = collectMatchErrorMatchingIdsEntities();
     
     for (ProvisioningEntityWrapper provisioningEntityWrapper: GrouperUtil.nonNull(provisioningEntityWrappers)) {
       
@@ -1569,6 +1619,13 @@ public class GrouperProvisioningCompare {
             // we dont have a grouper representation or we know its a delete, and the entity exists in target
             if ( (provisioningEntityWrapper.getGrouperTargetEntity() == null || provisioningEntityWrapper.getProvisioningStateEntity().isDelete()
                 || !provisioningEntityWrapper.getProvisioningStateEntity().isInGrouper()) && provisioningEntityWrapper.getTargetProvisioningEntity() != null) { 
+              
+              // GRP-7727: only in the target, but matches something in grouper which has a match error.  Leave it alone
+              if (provisioningEntityWrapper.getGrouperTargetEntity() == null 
+                  && hasMatchingId(provisioningEntityWrapper.getTargetProvisioningEntity(), matchErrorMatchingIds)) {
+                GrouperUtil.mapAddValue(this.getGrouperProvisioner().getDebugMap(), "targetEntitiesKeptDueToMatchError", 1);
+                continue;
+              }
               
               // if we are deleting entities, delete it
               if (this.grouperProvisioner.retrieveGrouperProvisioningBehavior().isDeleteEntities()) {
@@ -1712,6 +1769,36 @@ public class GrouperProvisioningCompare {
 
   }
   
+  /**
+   * GRP-7727: matching ids of active groups in grouper which have a match error and are not linked to a target group, e.g. two
+   * target groups have the same matching id.  The target groups with these matching ids are not linked to anything, 
+   * but they are not unknown to grouper, so they should not be deleted
+   * @return the matching ids
+   */
+  private Set<ProvisioningUpdatableAttributeAndValue> collectMatchErrorMatchingIdsGroups() {
+    
+    Set<ProvisioningUpdatableAttributeAndValue> result = new HashSet<ProvisioningUpdatableAttributeAndValue>();
+    
+    for (ProvisioningGroupWrapper provisioningGroupWrapper : GrouperUtil.nonNull(
+        this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningGroupWrappers())) {
+      
+      if (provisioningGroupWrapper.getErrorCode() != GcGrouperSyncErrorCode.MAT || provisioningGroupWrapper.getGrouperTargetGroup() == null 
+          || provisioningGroupWrapper.getTargetProvisioningGroup() != null) {
+        continue;
+      }
+      
+      // if it is not in grouper anymore then it is ok to delete what it matches
+      GcGrouperSyncGroup gcGrouperSyncGroup = provisioningGroupWrapper.getGcGrouperSyncGroup();
+      if (provisioningGroupWrapper.getProvisioningStateGroup().isDelete() 
+          || (gcGrouperSyncGroup != null && !gcGrouperSyncGroup.isProvisionable())) {
+        continue;
+      }
+      
+      result.addAll(GrouperUtil.nonNull(provisioningGroupWrapper.getGrouperTargetGroup().getMatchingIdAttributeNameToValues()));
+    }
+    return result;
+  }
+
   public void compareTargetGroups(Collection<ProvisioningGroupWrapper> provisioningGroupWrappers) { 
 
     if (GrouperUtil.length(provisioningGroupWrappers) == 0) {
@@ -1741,6 +1828,8 @@ public class GrouperProvisioningCompare {
     Set<ProvisioningGroupWrapper> provisioningGroupWrappersForDelete = new HashSet<ProvisioningGroupWrapper>();
     
     List<ProvisioningGroup> provisioningGroupsToUpdate = new ArrayList<>();
+    
+    Set<ProvisioningUpdatableAttributeAndValue> matchErrorMatchingIds = collectMatchErrorMatchingIdsGroups();
     
     for (ProvisioningGroupWrapper provisioningGroupWrapper: GrouperUtil.nonNull(provisioningGroupWrappers)) {
       
@@ -1783,6 +1872,13 @@ public class GrouperProvisioningCompare {
           if (provisioningGroupWrapper.getProvisioningStateGroup().isSelectResultProcessed()) {
             
             if ( (provisioningGroupWrapper.getGrouperTargetGroup() == null || provisioningGroupWrapper.getProvisioningStateGroup().isDelete()) && provisioningGroupWrapper.getTargetProvisioningGroup() != null) { 
+              
+              // GRP-7727: only in the target, but matches something in grouper which has a match error.  Leave it alone
+              if (provisioningGroupWrapper.getGrouperTargetGroup() == null 
+                  && hasMatchingId(provisioningGroupWrapper.getTargetProvisioningGroup(), matchErrorMatchingIds)) {
+                GrouperUtil.mapAddValue(this.getGrouperProvisioner().getDebugMap(), "targetGroupsKeptDueToMatchError", 1);
+                continue;
+              }
               
               if (this.grouperProvisioner.retrieveGrouperProvisioningBehavior().isDeleteGroups()) {
                 provisioningGroupWrappersForDelete.add(provisioningGroupWrapper);
