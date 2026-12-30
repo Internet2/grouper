@@ -129,7 +129,8 @@
         <dependency>
             <groupId>org.apache.tomcat</groupId>
             <artifactId>tomcat-catalina</artifactId>
-            <version>9.0.111</version>
+            <!-- only used to compile, not shipped.  Keep in sync with TOMCAT_VERSION in the grouper container Dockerfile -->
+            <version>9.0.125</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
