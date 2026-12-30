@@ -48,7 +48,8 @@ or skipped with the user's yes:
 - [ ] 1. Refresh the grouper-docs mirrors (after all Jira and wiki edits)
 - [ ] --- PRE-TAG GATE (see below) ---
 - [ ] 2. Push everything, then tag
-- [ ] 2a. Build the jars
+- [ ] 2a. Build the jars (dry run, publish, release in the Central Portal)
+- [ ] 2b. Build the container image
 - [ ] 7. Smoke-test the published image
 - [ ] 8. Release-notes row (sha256 after the image publishes)
 - [ ] 9. Verify
@@ -85,7 +86,7 @@ not the build that shipped.
 - New version, e.g. `7.3.2` (Grouper API version == container tag).
 - Container base versions for the `Versions` cell: OS (e.g. Rocky 9.8), Tomcat
   (e.g. 9.0.120), Java Corretto (e.g. 17.0.19.10.1).
-- The built image `sha256:` digest (from the container build/push pipeline).
+- The built image `sha256:` digest (from the container workflow, step 2b).
   Not needed up front -- the row goes in with it blank (step 0).
 - Release date (YYYY/MM/DD).
 - Status for the new row: always `RELEASED` (see Status values). Promotion to
@@ -312,42 +313,78 @@ head is an ancestor of the tagged commit. Never force-push or move the tag to
 Remember the OTHER repos too. The container lives in a separate repo with a branch
 per version, and the same split applies there.
 
-## 2a. Build the jars (grouper-build Jenkinsfile)
+## 2a. Build the jars (GitHub workflow)
 
-The jars are built and deployed to Maven Central by a separate repo,
-`grouperContainer/grouper-build_v7` (v6: `grouper-build_v6`), with one branch per
-release like the container repo. **The user creates the release branch and
-commits/pushes; the AI edits the Jenkinsfile on it.** Check
-`git branch --show-current` shows the new version first.
+The jars are built, signed and deployed to Maven Central by the **Release Grouper
+jars** workflow in https://github.com/Internet2-Grouper/grouper-maven-build. One
+workflow on `main` covers v4, v6 and v7. There is no branch to create and no file
+to edit: the version is typed in, and it builds the `GROUPER_RELEASE_<version>`
+tag, so the tag must already be pushed (step 2). (Until December 2026 this was a
+Jenkinsfile on one branch per release; those branches and the `Jenkinsfile` still
+in the repo are history only.)
 
-Edit two things in `Jenkinsfile`:
+The user runs it:
 
-- **Version:** `def git_tag = '<version>'` (e.g. `'7.5.1'`). It builds the
-  `GROUPER_RELEASE_<version>` tag, so the tag must already be pushed (step 2).
-- **Java:** the `JAVA_HOME='.../amazon-corretto-<ver>-linux-x64'` line inside
-  `environment {}` -- set it to the current latest Corretto 17. Get it from the
-  redirect the Jenkins JDK tool itself downloads:
+1. **Actions -> Release Grouper jars -> Run workflow**, branch `main`, version
+   `<version>`, **publish unchecked**. This is the dry run: it builds and signs
+   but uploads nothing.
+2. If the dry run passes, run it again with **publish checked**. Publishing to
+   Maven Central cannot be undone, so never skip the dry run.
+3. The publish run only stages the release. The user then releases it in the
+   Sonatype Central Portal.
 
-  ```bash
-  curl -sI https://corretto.aws/downloads/latest/amazon-corretto-17-x64-linux-jdk.tar.gz | grep -i '^location'
-  ```
+Each run takes about 4 to 8 minutes, and the start and result post to Slack
+(`#trusted-access-platform-build-log` by default). To look at a run:
 
-  (`.../resources/17.0.20.12.1/...` -> `17.0.20.12.1`). That line is
-  informational; the mvn steps do not depend on it.
+```bash
+gh run list -R Internet2-Grouper/grouper-maven-build --limit 5
+gh run view <run id> -R Internet2-Grouper/grouper-maven-build --log-failed
+```
 
-**How the mvn steps get JAVA_HOME, and why it must not be resolved up front.**
-The `Corretto-JDK17` tool installs from the corretto "latest" URL, so
-`withMaven(jdk: ...)` re-unpacks it whenever Corretto releases, deleting the old
-nested `amazon-corretto-*` directory. On 7.5.1 the Jenkinsfile ran a `find` at
-node start, got `17.0.20.10.1`, then the tool unpacked `17.0.20.12.1` over it and
-maven failed with `The JAVA_HOME environment variable is not defined correctly`.
-The fix (in the Jenkinsfile since 7.5.1): `java_home` is a single-quoted
-`$(find ... -name "amazon-corretto-*" | sort -V | tail -1)` string that each `sh`
-step expands AFTER the tool is installed. If you see that error again, check that
-nothing reintroduced an up-front `sh(returnStdout: true)` lookup.
+Before the container build, confirm the jars are on Maven Central. Every line
+must say 200 (on 6.7.0 it was the same seven artifacts as 6.6.0):
 
-Note: this Corretto is only the BUILD JDK. The Corretto in the release notes
-`Versions` cell is the container's, read from the running image (step 7).
+```bash
+for a in grouper grouperClient grouper-ui grouper-ws grouper-ws-parent grouper-parent grouper-authentication-logic; do
+  curl -s -o /dev/null -w "%{http_code} $a\n" -I \
+    "https://repo1.maven.org/maven2/edu/internet2/middleware/grouper/$a/<version>/$a-<version>.pom"
+done
+```
+
+Note: the workflow uses the latest Corretto 17, but that is only the BUILD JDK.
+The Corretto in the release notes `Versions` cell is the container's, read from
+the running image (step 7).
+
+## 2b. Build the container image (GitHub workflow)
+
+The image is built and pushed to Docker Hub by the **Build Grouper container**
+workflow in https://github.com/Internet2-Grouper/grouper-container-build. Unlike
+the jars, this repo DOES have one branch per release (step 3), and the branch name
+is the image tag. GitHub runs the copy of the workflow that is on that branch.
+
+**Pushing the branch does not start a build.** Someone has to run it, and only
+after the jars are on Maven Central (step 2a), because the Dockerfile downloads
+them.
+
+1. Check that `.github/workflows/build-container.yml` is on the release branch. A
+   branch cut from a release older than the workflow does not have it (6.7.0 did
+   not); copy it from the newest release branch, for the user to commit and push.
+2. Check that the pushed branch has the final container commit.
+3. **Actions -> Build Grouper container -> Run workflow**, pick the `<version>`
+   branch (never `main`, which is refused). Leave **overwrite** unchecked: the
+   build then stops if that tag is already on Docker Hub. Replacing a published
+   tag needs the user's explicit yes, since sites may already have pulled it.
+
+The user can click it, or the AI starts it when the user asks for the container
+build (this publishes a public image, so not without being asked):
+
+```bash
+gh workflow run build-container.yml -R Internet2-Grouper/grouper-container-build --ref <version>
+gh run list -R Internet2-Grouper/grouper-container-build --branch <version> --limit 1
+```
+
+It builds amd64 and arm64 and takes about 13 to 17 minutes. The digest is in the
+run summary and in the Slack message.
 
 ## 3. Container prep (Dockerfile)
 
@@ -355,7 +392,9 @@ The container repo has one branch per release, named for the version (`7.4.0`,
 `7.5.0`, `7.5.1`), each cut from the previous release's branch. **The user
 creates the new release branch themselves** -- do not create or switch branches
 in the container repo. Check `git branch --show-current` shows the new version,
-then edit the files on it; the user commits and pushes.
+then edit the files on it; the user commits and pushes, the first time with
+`git push -u origin <version>` (a plain `git push` fails on a new branch that still
+tracks the previous release's branch).
 
 The container Dockerfile pins `ARG GROUPER_CONTAINER_VERSION`,
 `ARG GROUPER_VERSION`, `ARG TOMCAT_VERSION`, and the OS/Java base. Bump both
@@ -558,9 +597,14 @@ and the announcement.
 
 ### Wait for the image to actually publish
 
-Pushing the container branch only triggers the Jenkins build; the tag 404s for a
-while afterwards. Do not conclude the build failed from one early check. Poll the
-registry without pulling anything:
+The tag 404s until the container workflow (step 2b) finishes. Wait for the run in
+the background, so the session is notified when it ends:
+
+```bash
+gh run watch <run id> -R Internet2-Grouper/grouper-container-build --exit-status --interval 30
+```
+
+Then confirm the tag is in the registry, without pulling anything:
 
 ```bash
 TOKEN=$(curl -s "https://auth.docker.io/token?service=registry.docker.io&scope=repository:i2incommon/grouper:pull" \
@@ -579,11 +623,7 @@ curl -s -o /dev/null -w 'HTTP %{http_code}  digest: %header{docker-content-diges
   -I "https://registry-1.docker.io/v2/i2incommon/grouper/manifests/<version>"
 ```
 
-Rather than checking by hand, run that manifest HEAD in a background loop (a new
-token each pass, `sleep 60`, stop on HTTP 200, give up after ~90 minutes) so the
-session is notified when it lands. The 7.8.0 image took about 22 minutes after
-the container branch was pushed. The jars publish separately: Maven Central has
-`.../grouper/<version>/grouper-<version>.pom` well before the image.
+It should match the digest in the workflow run summary.
 
 ### Compose file
 
@@ -711,7 +751,7 @@ The v7 quickstart runs UI, WS and daemon in ONE webapp, so everything is under
 
 The Rocky minor can not be read off the Dockerfile or the image labels: the base
 is pinned to a **floating major** (`ARG ROCKY_VERSION=9`), and the label reports
-only `version: 9`. But both values are whatever is newest when Jenkins builds, so
+only `version: 9`. But both values are whatever is newest when the image builds, so
 read them from the same sources the build pulls from:
 
 - **Rocky:** the minor tag whose digest equals the floating `9` tag (the newest
@@ -761,7 +801,7 @@ docker run --rm i2incommon/grouper:<version> bash -c "java -version && httpd -v 
 The `Status:` / `Digest:` lines of the pull also give the sha256 for the row.
 Read Corretto from the `Corretto-17.0.20.12.1` token, not the `openjdk version`
 line (that reads `17.0.20.1`). If any value differs from the row (a release
-landed between step 0 and the Jenkins build), fix the row. The user may run this
+landed between step 0 and the container build), fix the row. The user may run this
 on the demo server right after upgrading it -- that counts; the quickstart above
 remains the functional test.
 
