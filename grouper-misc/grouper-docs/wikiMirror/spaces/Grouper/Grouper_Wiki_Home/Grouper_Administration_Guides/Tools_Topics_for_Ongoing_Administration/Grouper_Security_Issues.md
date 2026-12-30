@@ -2,8 +2,8 @@
 title: "Grouper Security Issues"
 space: Grouper
 pageId: 28544332
-version: 47
-lastUpdated: 2026-11-18T20:08:05.736Z
+version: 49
+lastUpdated: 2026-12-30T02:03:46.965Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28544332/Grouper+Security+Issues
 ---
 
@@ -14,7 +14,7 @@ You can determine the exact version you're running based on the process log duri
 IconIf you would like to report an issue you believe is security related, you can:
 
 - Slack mchyzer (Chris Hyzer) in Internet2's Slack
-- (or) e-mail [chubing@internet2.edu](mailto:chubing@internet2.edu)
+- (or) e-mail [chubing@example.com](mailto:chubing@example.com)
 
 As always, sites are advised to use the latest stable release of any Grouper product. Refer to the Grouper Downloads page for information about our support and versioning policies. The Security Advisories page identifies the specific versions recommended at a given point in time
 
@@ -28,6 +28,7 @@ Advisories noted for "All" versions should be reviewed by all deployers for rele
 
 | Date fixed | Affects versions | Fixed in versions | **Jira** | Description |
 | --- | --- | --- | --- | --- |
+| 29-Dec-2026 | All versions before v7.11.0, and v7.11.0+ until key 2 is added | v7.11.0 (after key 2 is added) | [GRP-7654](https://grouper.atlassian.net/browse/GRP-7654) | [Hardening: stronger encryption of stored passwords and secrets, with key rotation](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/469532739/Grouper+GRP-7654+-+Stronger+encryption+of+stored+passwords+and+secrets) |
 | 18-Nov-2026 | All versions before v4.26.1, v6.5.1 and v7.9.1 | v4.26.1, v6.5.1, v7.9.1 | [GRP-7572](https://grouper.atlassian.net/browse/GRP-7572), [GRP-7573](https://grouper.atlassian.net/browse/GRP-7573), [GRP-7574](https://grouper.atlassian.net/browse/GRP-7574), [GRP-7575](https://grouper.atlassian.net/browse/GRP-7575), [GRP-7576](https://grouper.atlassian.net/browse/GRP-7576), [GRP-7577](https://grouper.atlassian.net/browse/GRP-7577), [GRP-7578](https://grouper.atlassian.net/browse/GRP-7578), [GRP-7579](https://grouper.atlassian.net/browse/GRP-7579), [GRP-7580](https://grouper.atlassian.net/browse/GRP-7580), [GRP-7581](https://grouper.atlassian.net/browse/GRP-7581), [GRP-7582](https://grouper.atlassian.net/browse/GRP-7582), [GRP-7583](https://grouper.atlassian.net/browse/GRP-7583), [GRP-7584](https://grouper.atlassian.net/browse/GRP-7584), [GRP-7585](https://grouper.atlassian.net/browse/GRP-7585), [GRP-7586](https://grouper.atlassian.net/browse/GRP-7586) | [2026-Nov security review: 19 advisories (3 critical, 8 high, 7 medium, 1 low) plus MCP](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/392593432/Grouper+2026-Nov+security+review) |
 | 26-Sep-2026 (disclosed 23-Sep-2026) | v5.8.3 - v5.22.x, v6.0.0 - v6.4.0, v7.0.0 - v7.5.0 | v6.4.1, v7.5.1 | [GRP-7359](https://grouper.atlassian.net/browse/GRP-7359) | [Non-sysadmins can create a UI rule that runs as GrouperSystem (privilege escalation)](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/240549893/Grouper+bug+GRP-7359+-+Grouper+UI+rules+privilege+escalation) |
 | 25-Aug-2025 | v5.17.1 - v5.20.2 | v5.20.5 | [GRP-6311](https://grouper.atlassian.net/browse/GRP-6311) | [Non-Grouper-admins can add harmless loader attributes](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28548493/Grouper+bug+-+GRP-6311+-+non-Grouper-admins+can+configure+loader+jobs) |
@@ -52,4 +53,4 @@ Advisories noted for "All" versions should be reviewed by all deployers for rele
 
 [Grouper Versioning and Support Policy](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28544481/Versioning+Support+Policy) for earlier Grouper releases.
 
-[Externalize and encrypt grouper passwords morphString morph](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28549242/Externalize+and+encrypt+grouper+passwords+morphString+morph)
+[Grouper password and secret encryption (morphString)](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28549242/Grouper+password+and+secret+encryption+morphString)

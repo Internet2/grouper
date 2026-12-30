@@ -2,8 +2,8 @@
 title: "Grouper AssetSonar external system"
 space: Grouper
 pageId: 269582340
-version: 2
-lastUpdated: 2026-10-04T03:25:16.870Z
+version: 3
+lastUpdated: 2026-12-29T23:13:59.314Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/269582340/Grouper+AssetSonar+external+system
 ---
 
@@ -47,4 +47,4 @@ In AssetSonar: "Settings" -> "Add Ons" -> "API Integration". Enable it and gener
 
 ## History
 
-Before GRP-7433 (v7) this was a custom AssetSonar external system (`grouper.assetSonarConnector.<id>.*`) with an `apiToken` property. To migrate: create the WsBearerToken external system above with the same id, move the three role ids to the provisioner, run the test button, and delete the old `grouper.assetSonarConnector.*` properties.
+Before GRP-7433 (v6.7.0+, v7.7.0+) this was a custom AssetSonar external system (`grouper.assetSonarConnector.<id>.*`) with an `apiToken` property. To migrate: create the WsBearerToken external system above with the same id, move the three role ids to the provisioner, run the test button, and delete the old `grouper.assetSonarConnector.*` properties.

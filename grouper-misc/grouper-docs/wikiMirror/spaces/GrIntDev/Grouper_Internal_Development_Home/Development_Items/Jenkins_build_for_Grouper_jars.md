@@ -2,8 +2,8 @@
 title: "Jenkins build for Grouper jars"
 space: GrIntDev
 pageId: 48792653
-version: 3
-lastUpdated: 2026-07-12T07:01:10.608Z
+version: 4
+lastUpdated: 2026-12-03T21:27:26.323Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48792653/Jenkins+build+for+Grouper+jars
 ---
 
@@ -11,7 +11,7 @@ Grouper project jar files are built from the Internet2 Jenkins server. This is n
 
 ## Building a Grouper Version
 
-The Git repository controlling builds is [https://github.internet2.edu/internet2/grouper](https://github.internet2.edu/internet2/grouper) . To start a new build, create a new branch corresponding to the release number, add a simple commit (edit file temp.txt, or possibly an empty commit will work) and push back to the remote repository. The branch number (a.b.c) must match a corresponding tag in the Grouper source repository (GROUPER_RELEASE_a.b.c). Jenkins will detect the new commit, and start a build. To watch the build, go to [https://jenkins.testbed.tier.internet2.edu/job/internet2/job/grouper/](https://jenkins.testbed.tier.internet2.edu/job/internet2/job/grouper/) and look for the latest build for the target branch. Console output will be updated dynamically, so you can watch as it's building.
+The Git repository controlling builds is [https://github.com/Internet2-Grouper/grouper-maven-build](https://github.com/Internet2-Grouper/grouper-maven-build) . To start a new build, create a new branch corresponding to the release number, add a simple commit (edit file temp.txt, or possibly an empty commit will work) and push back to the remote repository. The branch number (a.b.c) must match a corresponding tag in the Grouper source repository (GROUPER_RELEASE_a.b.c). Jenkins will detect the new commit, and start a build. To watch the build, go to [https://jenkins.testbed.tier.internet2.edu/job/internet2/job/grouper/](https://jenkins.testbed.tier.internet2.edu/job/internet2/job/grouper/) and look for the latest build for the target branch. Console output will be updated dynamically, so you can watch as it's building.
 
 Once the build completes successfully, the end result will be PGP-signed jar files that are uploaded to our staging repository on the Sonatype Maven repository. See the [separate page for how to release the jars from the staging folder](https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/48793408/Grouper+Sonatype+repository).
 

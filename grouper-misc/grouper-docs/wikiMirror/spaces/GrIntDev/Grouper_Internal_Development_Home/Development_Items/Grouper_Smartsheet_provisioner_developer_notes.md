@@ -2,12 +2,12 @@
 title: "Grouper Smartsheet provisioner developer notes"
 space: GrIntDev
 pageId: 297041929
-version: 1
-lastUpdated: 2026-10-14T05:04:28.426Z
+version: 2
+lastUpdated: 2026-12-29T23:14:01.154Z
 url: https://grouper.atlassian.net/wiki/spaces/GrIntDev/pages/297041929/Grouper+Smartsheet+provisioner+developer+notes
 ---
 
-Developer notes for the [Grouper Smartsheet provisioner](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/297533449/Grouper+Smartsheet+provisioner) (v4.27.0+, v6.6.0+, v7.9.0+; sync-back and the MCP lookup v7.9.0+ only). Package `edu.internet2.middleware.grouper.app.smartsheet`.
+Developer notes for the [Grouper Smartsheet provisioner](https://grouper.atlassian.net/wiki/spaces/Grouper/pages/297533449/Grouper+Smartsheet+provisioner) (v6.7.0+, v7.9.0+; sync-back and the MCP lookup v7.9.0+ only). Package `edu.internet2.middleware.grouper.app.smartsheet`.
 
 ## Links
 
@@ -26,7 +26,7 @@ Developer notes for the [Grouper Smartsheet provisioner](https://grouper.atlassi
 | GRP-7490 | Framework: target DAO can filter objects reconstructed from the sync-back cache |
 | GRP-7489 | Sync-back |
 
-GRP-7485 through GRP-7487 are in v4.27.0+, v6.6.0+ and v7.9.0+; GRP-7488 through GRP-7490 are v7.9.0+ only.
+GRP-7485 through GRP-7487 are in v6.7.0+ and v7.9.0+; GRP-7488 through GRP-7490 are v7.9.0+ only.
 
 ## Classes
 

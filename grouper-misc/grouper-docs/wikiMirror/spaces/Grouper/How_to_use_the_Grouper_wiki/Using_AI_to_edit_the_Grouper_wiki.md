@@ -2,8 +2,8 @@
 title: "Using AI to edit the Grouper wiki"
 space: Grouper
 pageId: 63143938
-version: 11
-lastUpdated: 2026-07-19T22:06:23.211Z
+version: 12
+lastUpdated: 2026-12-30T02:12:01.005Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/63143938/Using+AI+to+edit+the+Grouper+wiki
 ---
 
@@ -69,34 +69,37 @@ Basic auth = Atlassian email + API token. Keep them in a file outside git,
 chmod 600, never echoed:
 
   # ~/.secrets/grouper_confluence.env
-  ATLASSIAN_EMAIL=you@example.edu
+  ATLASSIAN_EMAIL=you@example.com
   ATLASSIAN_API_TOKEN=xxxxxxxxxxxxxxxx
 
 Load before a curl, then auth with -u "$ATLASSIAN_EMAIL:$ATLASSIAN_API_TOKEN":
   set -a; . ~/.secrets/grouper_confluence.env; set +a
-REST base: https://grouper.atlassian.net/wiki/rest/api
+REST base: https://grouper.atlassian.net/wiki/api/v2
+The v1 page endpoints (/wiki/rest/api/content/<id>) were removed and return HTTP 410.
+CQL search is still v1: /wiki/rest/api/content/search?cql=...
 
 ## Navigation include (must be the first node of every page)
 <p><ac:structured-macro ac:name="include" ac:schema-version="1"><ac:parameter ac:name=""><ac:link><ri:page ri:content-title="Navigation" /></ac:link></ac:parameter></ac:structured-macro></p>
 
 ## Edit an existing page
+grpWiki.py in the git copy of this skill does the get, put and create below.
 1. GET the current storage body and version:
    curl -s -u "$ATLASSIAN_EMAIL:$ATLASSIAN_API_TOKEN" \
-     ".../rest/api/content/<PAGEID>?expand=body.storage,version,space"
+     ".../api/v2/pages/<PAGEID>?body-format=storage"
 2. Edit body.storage.value as text. Change only what you need; preserve every
    other macro/tag byte-for-byte; keep the Navigation include first. Write the
    new body to a file.
 3. PUT with version = current + 1 (use jq so the XHTML body is escaped):
-   jq -n --arg t "<TITLE>" --arg b "$(cat new_body.xhtml)" --argjson v <NEWVER> \
-     '{type:"page",title:$t,space:{key:"Grouper"},version:{number:$v},
-       body:{storage:{value:$b,representation:"storage"}}}' > payload.json
+   jq -n --arg id "<PAGEID>" --arg t "<TITLE>" --arg b "$(cat new_body.xhtml)" --argjson v <NEWVER> \
+     '{id:$id,status:"current",title:$t,version:{number:$v},
+       body:{representation:"storage",value:$b}}' > payload.json
    curl -s -u "$ATLASSIAN_EMAIL:$ATLASSIAN_API_TOKEN" -X PUT \
      -H "Content-Type: application/json" --data @payload.json \
-     ".../rest/api/content/<PAGEID>"
+     ".../api/v2/pages/<PAGEID>"
 4. Re-GET and confirm the version incremented and the Navigation include is first.
 
 ## Create a new page
-POST to .../rest/api/content with ancestors:[{id:"<PARENTID>"}], no version, and
+POST to .../api/v2/pages with spaceId, parentId, title, status "current" and body, and
 the Navigation include as the first node of the body. Confirm the parent with a
 human first.
 ```
@@ -110,7 +113,7 @@ human first.
  
 ```bash
 # ~/.secrets/grouper_confluence.env  (never commit)
-ATLASSIAN_EMAIL=you@example.edu
+ATLASSIAN_EMAIL=you@example.com
 ATLASSIAN_API_TOKEN=xxxxxxxxxxxxxxxxxxxx
 ```
 

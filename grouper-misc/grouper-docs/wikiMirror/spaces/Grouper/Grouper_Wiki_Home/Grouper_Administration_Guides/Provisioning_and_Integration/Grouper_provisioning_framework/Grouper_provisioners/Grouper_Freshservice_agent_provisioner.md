@@ -2,12 +2,12 @@
 title: "Grouper Freshservice agent provisioner"
 space: Grouper
 pageId: 341966857
-version: 8
-lastUpdated: 2026-10-31T03:34:03.929Z
+version: 9
+lastUpdated: 2026-12-30T18:54:25.505Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/341966857/Grouper+Freshservice+agent+provisioner
 ---
 
-> The info on this page applies to Grouper v4.28.0+, v6.7.0+, and v7.10.0+. The provisioner was contributed by North Dakota State University.
+> The info on this page applies to Grouper v6.7.0+ and v7.10.0+. The provisioner was contributed by North Dakota State University.
 
 ## External system
 

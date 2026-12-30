@@ -2,8 +2,8 @@
 title: "Grouper automatically delete old data"
 space: Grouper
 pageId: 28548887
-version: 28
-lastUpdated: 2026-07-01T05:43:19.442Z
+version: 29
+lastUpdated: 2026-12-29T12:52:35.694Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28548887/Grouper+automatically+delete+old+data
 ---
 
@@ -17,7 +17,7 @@ Grouper can automatically purge old data that accumulates over time – audit en
 
 ## How cleanup runs
 
- The `MAINTENANCE_cleanLogs` daemon job applies the retention settings below on its schedule. Nothing is deleted unless you set a retention period – every setting defaults to `-1` (keep forever). To run the job once on demand:
+ The `MAINTENANCE_cleanLogs` daemon job applies the retention settings below on its schedule. Most settings default to `-1` (keep forever), so nothing is deleted unless you set a retention period. The two in “Delete old secrets” below default to 60 days (v7.11.0+). To run the job once on demand:
 
  
 ```
@@ -109,6 +109,18 @@ edu.internet2.middleware.grouper.app.loader.GrouperDaemonDeleteOldRecords.delete
 ```
 
  
+
+## Delete old secrets (v7.11.0+)
+
+Old values of encrypted settings, and old OAuth signing keys, are deleted from the config history after 60 days. Current values are not touched. Configure in `grouper-loader.properties`:
+
+```text
+# number of days to retain old values of encrypted settings in config history.  -1 is forever.  Default is 60
+loader.retain.db.encrypted_config_history.days = 60
+
+# number of days to retain history of OAuth signing keys.  -1 is forever.  Default is 60
+loader.retain.db.oauth_signing_key_history.days = 60
+```
 
 ## Obliterate old folders
 

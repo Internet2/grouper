@@ -2,8 +2,8 @@
 title: "Grouper log4j 2x conversion"
 space: Grouper
 pageId: 28554504
-version: 9
-lastUpdated: 2026-07-01T05:40:18.753Z
+version: 10
+lastUpdated: 2026-12-03T21:27:24.468Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28554504/Grouper+log4j+2x+conversion
 ---
 
@@ -219,7 +219,7 @@ log4j.logger.edu.internet2.middleware.grouper.util.PerformanceLogger = INFO
 
 ## New log4j2.xml
 
-This is in the container: [https://github.internet2.edu/docker/grouper/tree/2.6.7.1/container_files/api](https://github.internet2.edu/docker/grouper/tree/2.6.7.1/container_files/api)
+This is in the container: [https://github.com/Internet2-Grouper/grouper-container-build/tree/2.6.7.1/container_files/api](https://github.com/Internet2-Grouper/grouper-container-build/tree/2.6.7.1/container_files/api)
 
 ```
 <?xml version="1.0" encoding="utf-8"?>

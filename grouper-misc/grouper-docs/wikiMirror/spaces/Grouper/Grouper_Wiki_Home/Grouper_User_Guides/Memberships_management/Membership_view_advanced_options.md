@@ -2,8 +2,8 @@
 title: "Membership view advanced options"
 space: Grouper
 pageId: 28545447
-version: 13
-lastUpdated: 2026-11-27T12:01:45.828Z
+version: 14
+lastUpdated: 2026-12-03T12:15:24.549Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28545447/Membership+view+advanced+options
 ---
 
@@ -54,6 +54,8 @@ A Grouper sysadmin (wheel group or root) can add, edit and delete custom composi
 - "Group": the group the members are compared with.
 
 This saves the `grouper.membership.customComposite.*` keys above and the label to the database configuration, so changes are audited, kept in the configuration history, and picked up by the other servers when they next refresh their configuration. Custom composites set in a configuration file on disk are listed but cannot be changed or deleted on this screen. Users see a filter only if they can read its group.
+
+The indexes (the number at the end of each key) no longer need to be consecutive. Deleting a custom composite removes only its own keys and label, and the others keep their index. Before 7.10.0 the members screen stopped at the first missing or incomplete index, so a custom composite after a gap was not shown; it is shown now. A custom composite with only some of its three keys is not shown, is marked on the screen, and is a warning in Configure > Configuration review, as is one whose group does not exist or whose type is not complement or intersection.
 
 ### Enabled/disabled dates
 

@@ -2,8 +2,8 @@
 title: "Grouper Duo Administrator Role Provisioner"
 space: Grouper
 pageId: 28555002
-version: 9
-lastUpdated: 2026-10-18T04:43:21.098Z
+version: 10
+lastUpdated: 2026-12-30T18:54:24.855Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28555002/Grouper+Duo+Administrator+Role+Provisioner
 ---
 
@@ -25,8 +25,8 @@ Note the credential on the Duo side needs "Grant administrators" and "Grant read
 - Note, if a user is an admin of another Duo env (e.g. not at your institution) using their eppn, then they need to change that login id
 - Example at Penn:
   
-  - Prod: users use their EPPN with SSO: [loginid@upenn.edu](mailto:loginid@upenn.edu)
-  - Non-prod: users use their IT email address without SSO: [login@isc.upenn.edu](mailto:login@isc.upenn.edu)
+  - Prod: users use their EPPN with SSO: [loginid@example.com](mailto:loginid@example.com)
+  - Non-prod: users use their IT email address without SSO: [login@example.com](mailto:login@example.com)
 - Its possible if you do not have a standard email address to set that with entity metadata (i.e. set it in the provisioning settings for a subject in grouper)
 - The role can be the display extension of the group, or could be metadata. It can be a Duo role name (case insensitive) or role id, including custom admin roles. See roles and custom roles
 - If someone is in multiple roles in Grouper, the provisioner will select the highest priority role and use that (since they can only have one)
@@ -36,7 +36,7 @@ Manage administrators in Duo
 
 ## Roles and custom roles
 
-v7.9.0+, v6.7.0+, v4.28.0+ (GRP-7497): the provisioner sends Duo the role_id, not the legacy role name which Duo is deprecating. This allows custom admin roles. It is backwards compatible: existing role names keep working, no config change is needed.
+v4.27.0+, v6.6.0+, v7.9.0+ (GRP-7497): the provisioner sends Duo the role_id, not the legacy role name which Duo is deprecating. This allows custom admin roles. It is backwards compatible: existing role names keep working, no config change is needed.
 
 - The role attribute value can be a role name (case insensitive) or a role id
 - Custom role names are looked up with GET /admin/v1/admin_roles, which needs "Grant read resource" on the Duo credential. Without it, built-in role names and any role id (including a custom role id) still work

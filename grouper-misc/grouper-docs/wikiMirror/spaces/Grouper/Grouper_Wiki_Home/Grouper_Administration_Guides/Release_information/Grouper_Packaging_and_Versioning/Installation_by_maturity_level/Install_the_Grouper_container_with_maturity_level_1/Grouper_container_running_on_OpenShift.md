@@ -2,8 +2,8 @@
 title: "Grouper container running on OpenShift"
 space: Grouper
 pageId: 28560325
-version: 10
-lastUpdated: 2026-07-01T05:35:49.811Z
+version: 11
+lastUpdated: 2026-12-03T21:27:25.417Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28560325/Grouper+container+running+on+OpenShift
 ---
 
@@ -92,7 +92,7 @@ Schema of
 
 ## Changes to startup scripts (prior to 2.5.40)
 
-The following changes to the Grouper library scripts in /usr/local/bin fix some issues with temporary files, running `rm` as a non-owner, and the non-existent userid. Until the changes are made to the base Grouper container, they should be copied from the Grouper container [Git project](https://github.internet2.edu/docker/grouper), patched locally, and then included in the new Docker build.
+The following changes to the Grouper library scripts in /usr/local/bin fix some issues with temporary files, running `rm` as a non-owner, and the non-existent userid. Until the changes are made to the base Grouper container, they should be copied from the Grouper container [Git project](https://github.com/Internet2-Grouper/grouper-container-build), patched locally, and then included in the new Docker build.
 
 container_files/usr-local-bin/gsh
 

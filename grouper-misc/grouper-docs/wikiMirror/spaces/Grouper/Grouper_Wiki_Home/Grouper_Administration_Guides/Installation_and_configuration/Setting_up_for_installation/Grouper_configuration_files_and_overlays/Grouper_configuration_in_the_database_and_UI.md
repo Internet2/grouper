@@ -2,8 +2,8 @@
 title: "Grouper configuration in the database and UI"
 space: Grouper
 pageId: 28555638
-version: 47
-lastUpdated: 2026-11-20T20:59:19.562Z
+version: 48
+lastUpdated: 2026-12-29T23:14:03.370Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28555638/Grouper+configuration+in+the+database+and+UI
 ---
 
@@ -221,7 +221,7 @@ grouper.tableIndex.groupWhoCanAssignIdIndex = $$grouper.rootStemForBuiltinObject
 
 ## Configuration caching
 
-Each Grouper server (UI, WS, daemon) caches configuration in memory. As of v7.6.0, v6.7.0 and v4.27.0:
+Each Grouper server (UI, WS, daemon) caches configuration in memory. As of v7.6.0+:
 
 - A change to database configuration clears only the cache of that config file (e.g. `grouper-loader.properties`) on each server, not all configuration. Changes to text config (`grouper.text.*`) also reach the other servers.
 - Other servers pick up a database configuration change within about `grouper.cache.database.checkIncrementalAfterSeconds` (default 5 seconds).

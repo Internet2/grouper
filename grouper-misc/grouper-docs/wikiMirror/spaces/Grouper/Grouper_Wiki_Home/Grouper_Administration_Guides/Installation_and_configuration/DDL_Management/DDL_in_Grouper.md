@@ -2,8 +2,8 @@
 title: "DDL in Grouper"
 space: Grouper
 pageId: 28548570
-version: 56
-lastUpdated: 2026-10-05T07:03:50.617Z
+version: 57
+lastUpdated: 2026-12-04T13:33:08.012Z
 url: https://grouper.atlassian.net/wiki/spaces/Grouper/pages/28548570/DDL+in+Grouper
 ---
 
@@ -118,6 +118,8 @@ Note: if upgrading from Grouper prior to v2.3, you need to upgrade to 2.3 first,
 ## Check your DDL
 
 In the UI in Grouper v7.3+ you can check DDL in the UI in **Miscellaneous → Configuration → Database DDL deep check**
+
+*v7.11.0+*: the check runs in the background and the screen shows its progress, so it no longer times out on a large database. Only one check runs at a time on each UI server.
 
 ****
 
