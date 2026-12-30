@@ -33,7 +33,8 @@ def curl_json(url, auth=None):
     return json.loads(out.stdout)
 
 
-def list_pages(api, space, auth, page_size):
+def list_pages_server(api, space, auth, page_size):
+    """List pages of a Confluence Server wiki (v1 API)."""
     pages, start = [], 0
     while True:
         d = curl_json(f"{api}/rest/api/content?spaceKey={space}&type=page"
@@ -47,6 +48,25 @@ def list_pages(api, space, auth, page_size):
     return pages
 
 
+def list_pages_cloud(api, space, auth, page_size):
+    """List pages of a Confluence Cloud wiki (v2 API: Cloud removed the v1 content endpoints)."""
+    # v2 lists pages by numeric space id, so look it up by key
+    spaces = curl_json(f"{api}/api/v2/spaces?keys={space}", auth)["results"]
+    if len(spaces) != 1:
+        raise RuntimeError(f"found {len(spaces)} spaces with key {space}, expected 1")
+    pages = []
+    url = f"{api}/api/v2/spaces/{spaces[0]['id']}/pages?status=current&limit={page_size}"
+    while url:
+        d = curl_json(url, auth)
+        for r in d["results"]:
+            pages.append({"id": r["id"], "title": r["title"],
+                          "webui": r["_links"]["webui"]})
+        # the next link carries a cursor and starts with /wiki, which is also the end of api
+        next_path = d.get("_links", {}).get("next")
+        url = api[:-len("/wiki")] + next_path if next_path else None
+    return pages
+
+
 def main():
     email = os.environ.get("ATLASSIAN_EMAIL")
     token = os.environ.get("ATLASSIAN_API_TOKEN")
@@ -55,10 +75,10 @@ def main():
     new_auth = f"{email}:{token}"
 
     sys.stderr.write("listing OLD (spaces.at.internet2.edu) ...\n")
-    old = list_pages(OLD, "Grouper", None, 200)          # anonymous, browser UA
+    old = list_pages_server(OLD, "Grouper", None, 200)          # anonymous, browser UA
     sys.stderr.write(f"  old pages: {len(old)}\n")
     sys.stderr.write("listing NEW (grouper.atlassian.net) ...\n")
-    new = list_pages(NEW_API, "Grouper", new_auth, 250)  # basic auth
+    new = list_pages_cloud(NEW_API, "Grouper", new_auth, 250)  # basic auth
     sys.stderr.write(f"  new pages: {len(new)}\n")
 
     # index new pages by title (report collisions)
