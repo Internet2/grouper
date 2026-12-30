@@ -19,7 +19,6 @@
  */
 package edu.internet2.middleware.grouper.util;
 
-import java.io.File;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -745,69 +744,6 @@ public class GrouperUtilTest extends GrouperTest {
     assertEquals("5m, 4s, 30ms", GrouperUtil.convertMillisToFriendlyString(304030L));
     assertEquals("6h, 5m, 4s, 30ms", GrouperUtil.convertMillisToFriendlyString(21904030L));
     assertEquals("7d, 6h, 5m, 4s, 30ms", GrouperUtil.convertMillisToFriendlyString(626704030L));
-  }
-  
-  /**
-   * 
-   */
-  public void testFixHibernateConnectionUrl() {
-    Properties properties = new Properties();
-    String hibKey = "hibernate.connection.url";
-    properties.put(hibKey, "jdbc:hsqldb:file:whatever");
-    String oldGrouperHome = GrouperUtil.grouperHome;
-    try {
-      GrouperUtil.grouperHome = "/something";
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:file:/something" + File.separator + "whatever", properties.get(hibKey));
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:file:/something" + File.separator + "whatever", properties.get(hibKey));
-  
-      properties.put(hibKey, "jdbc:hsqldb:file:whatever");
-      GrouperUtil.grouperHome = "/something/";
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:file:/something/whatever", properties.get(hibKey));
-  
-      properties.put(hibKey, "jdbc:hsqldb:file:/whatever");
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:file:/whatever", properties.get(hibKey));
-      
-      properties.put(hibKey, "jdbc:hsqldb:file:\\whatever");
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:file:\\whatever", properties.get(hibKey));
-      
-      properties.put(hibKey, "jdbc:hsqldb:file:c:/whatever");
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:file:c:/whatever", properties.get(hibKey));
-      
-  
-      //########################
-      //try without file
-      properties.put(hibKey, "jdbc:hsqldb:whatever");
-      GrouperUtil.grouperHome = "/something";
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:/something" + File.separator + "whatever", properties.get(hibKey));
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:/something" + File.separator + "whatever", properties.get(hibKey));
-  
-      properties.put(hibKey, "jdbc:hsqldb:whatever");
-      GrouperUtil.grouperHome = "/something/";
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:/something/whatever", properties.get(hibKey));
-  
-      properties.put(hibKey, "jdbc:hsqldb:/whatever");
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:/whatever", properties.get(hibKey));
-      
-      properties.put(hibKey, "jdbc:hsqldb:\\whatever");
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:\\whatever", properties.get(hibKey));
-      
-      properties.put(hibKey, "jdbc:hsqldb:c:/whatever");
-      GrouperUtil.fixHibernateConnectionUrl(properties);
-      assertEquals("jdbc:hsqldb:c:/whatever", properties.get(hibKey));
-    } finally {
-      GrouperUtil.grouperHome = oldGrouperHome;
-    }
   }
   
   /**

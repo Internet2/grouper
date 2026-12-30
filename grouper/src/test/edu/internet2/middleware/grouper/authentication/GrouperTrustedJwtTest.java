@@ -2,6 +2,7 @@ package edu.internet2.middleware.grouper.authentication;
 
 import org.junit.Assert;
 
+import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.cfg.dbConfig.GrouperDbConfig;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.subject.Subject;
@@ -30,6 +31,13 @@ public class GrouperTrustedJwtTest extends GrouperTest {
   }
   
   
+  @Override
+  protected void setUp() {
+    super.setUp();
+    // storing configs needs a session
+    GrouperSession.startRootSession();
+  }
+
   public void testDecode() {
     
     new GrouperDbConfig().configFileName("grouper.properties").propertyName("grouper.jwt.trusted.testConfigId.enabled").value("true").store();

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.cache.GrouperCacheDatabase;
 import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
@@ -45,6 +46,13 @@ public class GrouperConfigHibernateTest extends GrouperTest {
     TestRunner.run(new GrouperConfigHibernateTest("testDeleteCommittedBeforeCacheNotification"));
   }
   
+  @Override
+  protected void setUp() {
+    super.setUp();
+    // saving and deleting configs is audited, which needs a session
+    GrouperSession.startRootSession();
+  }
+
   @Override
   protected void setupConfigs() {
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("audit.maxLengthTruncateTextFieldsIndexed", "2675");
@@ -102,7 +110,8 @@ public class GrouperConfigHibernateTest extends GrouperTest {
     grouperConfigHibernate.setConfigFileName(ConfigFileName.GROUPER_PROPERTIES);
     grouperConfigHibernate.setConfigKey("some.key");
     
-    String randomValue = RandomStringUtils.randomAscii(2999);
+    // not starting or ending with a space: the config trims values when it reads them
+    String randomValue = "a" + RandomStringUtils.randomAscii(2997) + "a";
     
     grouperConfigHibernate.setValueToSave(randomValue);
     grouperConfigHibernate.saveOrUpdate(true);
@@ -147,7 +156,8 @@ public class GrouperConfigHibernateTest extends GrouperTest {
     grouperConfigHibernate.setConfigFileName(ConfigFileName.GROUPER_PROPERTIES);
     grouperConfigHibernate.setConfigKey("some.key.1");
     
-    String randomValue = RandomStringUtils.randomAscii(3001);
+    // not starting or ending with a space: the config trims values when it reads them
+    String randomValue = "a" + RandomStringUtils.randomAscii(2999) + "a";
     
     grouperConfigHibernate.setValueToSave(randomValue);
     grouperConfigHibernate.saveOrUpdate(true);
