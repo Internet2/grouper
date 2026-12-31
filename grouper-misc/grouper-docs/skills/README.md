@@ -50,6 +50,10 @@ the individual skill for the expected path. Never commit tokens.
   rejects outright and cannot be clicked past. Covers regenerating the cert inside
   the container, trusting it on macOS and Windows, and the one-line base/Dockerfile
   change that would stop it recurring on every fresh container.
+- **grouper-gte-upgrade** -- upgrade the Grouper Training Environment for a new
+  training: branch and Grouper version, local build, Playwright tests, Docker Hub
+  build in GitHub Actions, pointing AWS at the branch, smoke test, and lesson dates.
+  Holds the build problems seen before and how to test a GTE over an ssh tunnel.
 - **grouper-release** -- cut and record a Grouper container release: bump the
   container Tomcat/base versions, confirm no DDL/upgrade-task or server.xml-patch
   surprises since the last release, resolve the shipped GRP issues and tag them
