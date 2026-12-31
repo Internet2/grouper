@@ -67,9 +67,7 @@ Lessons build on each other: run it in order with one worker.
   does not work with Docker Desktop on a Mac or on Windows.
 - Mac, or testing a GTE on EC2: run Playwright on the workstation against
   https://localhost:8443 (local container, or an ssh tunnel with -L 8443:localhost:8443).
-  Copy ui-test/playwright to a scratch directory, install the Playwright version in
-  files/package.json and its chromium there, and run `npx playwright test` in runtime/.
-  The config accepts the self signed cert, no port 8080 is needed.
+  The config accepts the self signed cert, no port 8080 is needed. See the commands below.
 - To get a new container on a GTE: `gte --ldap 101.1.1`. This deletes the data, ask first.
 - Wait for the **UI** to respond, not only grouper-ws/status. Web services are up first, and
   tests started too early fail on timeouts.
@@ -77,7 +75,39 @@ Lessons build on each other: run it in order with one worker.
   screen. Sort failures into: Grouper bug, changed Grouper behavior (does a lesson need to
   change?), outdated test, timing. Do not rerun until green without a reason.
 
+- The full suite takes about 10 minutes, plus the time for Grouper to start. Run it in the
+  background. Nobody should use that GTE while it runs.
+
 Known failure: 401.3 "check reminder email" (the test has a KNOWN ISSUE comment).
+
+### Commands to run it on a workstation
+
+Ask before downloading. Use a scratch directory, so node_modules and results stay out of git:
+
+    unset NODE_TLS_REJECT_UNAUTHORIZED
+    cp -R <grouper-training>/ui-test/playwright <scratch>/playwright
+    cd <scratch>/playwright && cp files/package.json . && npm install
+    npx playwright install chromium
+    cd runtime && npx playwright test --output ../results
+
+- If NODE_TLS_REJECT_UNAUTHORIZED is 0 in the shell, node downloads without checking
+  certificates. Unset it first, the tests do not need it.
+- Playwright keeps its browsers in a shared cache, not in the scratch directory.
+- Fix tests in the repo, then copy runtime/ again. Do not edit only the copy.
+
+### Rerun one lesson
+
+    npx playwright test 0900 -g 'create provisioner|set group' --output ../results2
+
+The first argument matches the file name, -g matches the test name. This is for checking a fix.
+The container has data from the first run, so some failures are not real:
+
+- "Create new folder" or "Create new group" fails if the first run already made it
+- Counts can be off by one after 401.4, which deprovisions a user (1014 instead of 1015)
+- "Provisioning" also matches "Deprovisioning" once 401.4 turns it on
+- "Enable job" is not in the menu if the job is already enabled
+
+If the result is not clear, use a new container and run the full suite.
 
 ### Which GTE is on 8443
 
