@@ -2,6 +2,7 @@ package edu.internet2.middleware.grouper.app.freshServiceAgent;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -772,7 +773,8 @@ public class FreshAgentApiCommands {
     long startTime = System.nanoTime();
 
     try {
-      JsonNode jsonToSend = grouperAgentUser.toJson(null);
+      ObjectNode jsonToSend = grouperAgentUser.toJson(null);
+      addRoleWorkspaces(jsonToSend, null);
 
       String jsonStringToSend = GrouperUtil.jsonJacksonToString(jsonToSend);
 
@@ -1345,13 +1347,25 @@ public class FreshAgentApiCommands {
    * @return the agents with the role
    */
   public static List<FreshAgentUser> retrieveMembershipsByRole(String configId, Long roleId, List<FreshAgentUser> agents) {
+    return retrieveMembershipsByRole(configId, roleId, agents, null);
+  }
+
+  /**
+   * Retrieve the agents who have a role in a workspace
+   * @param configId the id of the external system
+   * @param roleId the Freshservice role id
+   * @param agents all agents if already retrieved, or null to retrieve them
+   * @param workspaceId only agents with the role in this workspace, or null for any workspace
+   * @return the agents with the role
+   */
+  public static List<FreshAgentUser> retrieveMembershipsByRole(String configId, Long roleId, List<FreshAgentUser> agents, Long workspaceId) {
 
     if (agents == null) {
       agents = retrieveAgentUsers(configId, false);
     }
     List<FreshAgentUser> results = new ArrayList<FreshAgentUser>();
     for (FreshAgentUser agent : GrouperUtil.nonNull(agents)) {
-      if (agent.hasRoleId(roleId)) {
+      if (agent.hasRoleId(roleId, workspaceId)) {
         results.add(agent);
       }
     }
@@ -1366,7 +1380,21 @@ public class FreshAgentApiCommands {
    * @param assignmentScope assignment_scope of the role, e.g. entire_helpdesk
    */
   public static void addAgentRole(String configId, Long userId, Long roleId, String assignmentScope) {
-    updateAgentRolesInternal(configId, userId, roleId, assignmentScope, true, null, null);
+    addAgentRole(configId, userId, roleId, assignmentScope, null, null);
+  }
+
+  /**
+   * Add a role to an agent in a workspace: GET the agent, add the role to its current roles, and PUT the roles back
+   * @param configId the id of the external system
+   * @param userId the agent id
+   * @param roleId the Freshservice role id
+   * @param assignmentScope assignment_scope of the role, e.g. entire_helpdesk
+   * @param assignWorkspaceId workspace to assign the role in, or null to not send it (Freshservice uses workspace 1)
+   * @param matchWorkspaceId the agent already has the role if it is in this workspace, or null for any workspace
+   */
+  public static void addAgentRole(String configId, Long userId, Long roleId, String assignmentScope,
+      Long assignWorkspaceId, Long matchWorkspaceId) {
+    updateAgentRolesInternal(configId, userId, roleId, assignmentScope, true, null, null, assignWorkspaceId, matchWorkspaceId);
   }
 
   /**
@@ -1380,7 +1408,95 @@ public class FreshAgentApiCommands {
    * @param fallbackAssignmentScope assignment_scope of the fallback role
    */
   public static void removeAgentRole(String configId, Long userId, Long roleId, Long fallbackRoleId, String fallbackAssignmentScope) {
-    updateAgentRolesInternal(configId, userId, roleId, null, false, fallbackRoleId, fallbackAssignmentScope);
+    removeAgentRole(configId, userId, roleId, fallbackRoleId, fallbackAssignmentScope, null, null);
+  }
+
+  /**
+   * Remove a role from an agent in a workspace, see the other removeAgentRole
+   * @param configId the id of the external system
+   * @param userId the agent id
+   * @param roleId the Freshservice role id
+   * @param fallbackRoleId role to assign if the agent would have no roles, or null
+   * @param fallbackAssignmentScope assignment_scope of the fallback role
+   * @param fallbackWorkspaceId workspace to assign the fallback role in, or null to not send it (Freshservice uses workspace 1)
+   * @param matchWorkspaceId only remove the role in this workspace, or null for any workspace
+   */
+  public static void removeAgentRole(String configId, Long userId, Long roleId, Long fallbackRoleId, String fallbackAssignmentScope,
+      Long fallbackWorkspaceId, Long matchWorkspaceId) {
+    updateAgentRolesInternal(configId, userId, roleId, null, false, fallbackRoleId, fallbackAssignmentScope, fallbackWorkspaceId, matchWorkspaceId);
+  }
+
+  /**
+   * Retrieve the id of the primary workspace.  If a role is assigned without a workspace_id then Freshservice assigns
+   * it in workspace 1, which might not be a workspace that agents use
+   * @param configId the id of the external system
+   * @return the workspace id, or null if Freshservice does not return a primary workspace
+   */
+  public static Long retrievePrimaryWorkspaceId(String configId) {
+    Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
+
+    debugMap.put("method", "retrievePrimaryWorkspaceId");
+
+    long startTime = System.nanoTime();
+
+    try {
+      // 403 or 404 if the account does not have workspaces, or the api key cannot see them
+      int[] returnCode = new int[] { -1 };
+      JsonNode jsonNode = executeMethod(debugMap, "retrieveWorkspaces", "GET", configId, "api/v2/workspaces",
+          GrouperUtil.toSet(200, 403, 404), returnCode, null, null, false, null);
+      Long workspaceId = returnCode[0] == 200 ? primaryWorkspaceIdFromJson(jsonNode) : null;
+      debugMap.put("primaryWorkspaceId", workspaceId);
+      return workspaceId;
+    } catch (RuntimeException re) {
+      debugMap.put("exception", GrouperClientUtils.getFullStackTrace(re));
+      throw re;
+    } finally {
+      FreshAgentLog.freshserviceLog(debugMap, startTime);
+    }
+  }
+
+  /**
+   * @param jsonNode response of GET /api/v2/workspaces
+   * @return the id of the primary workspace or null if there is not one
+   */
+  static Long primaryWorkspaceIdFromJson(JsonNode jsonNode) {
+    JsonNode workspacesNode = jsonNode == null ? null : jsonNode.get("workspaces");
+    for (int i = 0; i < (workspacesNode == null || !workspacesNode.isArray() ? 0 : workspacesNode.size()); i++) {
+      if (GrouperUtil.booleanValue(GrouperUtil.jsonJacksonGetBoolean(workspacesNode.get(i), "primary"), false)) {
+        return GrouperUtil.jsonJacksonGetLong(workspacesNode.get(i), "id");
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Freshservice gives an error if a role is assigned in a workspace that the agent is not in: Agent not part of the workspace 3.
+   * If the agent is not in the workspaces of its roles, then send workspace_ids to add the agent to them
+   * @param jsonToSend agent json, with the roles to be sent
+   * @param currentWorkspaceIds workspace_ids of the agent in Freshservice, or null if there are none.  These are kept,
+   * since the list which is sent replaces the current one
+   */
+  private static void addRoleWorkspaces(ObjectNode jsonToSend, JsonNode currentWorkspaceIds) {
+    Set<Long> workspaceIds = new LinkedHashSet<Long>();
+    for (int i = 0; i < (currentWorkspaceIds == null || !currentWorkspaceIds.isArray() ? 0 : currentWorkspaceIds.size()); i++) {
+      workspaceIds.add(currentWorkspaceIds.get(i).asLong());
+    }
+    boolean added = false;
+    JsonNode rolesNode = jsonToSend.get("roles");
+    for (int i = 0; i < (rolesNode == null || !rolesNode.isArray() ? 0 : rolesNode.size()); i++) {
+      Long workspaceId = GrouperUtil.jsonJacksonGetLong(rolesNode.get(i), "workspace_id");
+      // roles can be in workspace 1 if the agent is not in it, and it is not in the list of workspaces
+      if (workspaceId != null && workspaceId.longValue() != 1L && workspaceIds.add(workspaceId)) {
+        added = true;
+      }
+    }
+    if (added) {
+      ArrayNode workspaceIdsNode = GrouperUtil.jsonJacksonArrayNode();
+      for (Long workspaceId : workspaceIds) {
+        workspaceIdsNode.add(workspaceId);
+      }
+      jsonToSend.set("workspace_ids", workspaceIdsNode);
+    }
   }
 
   /**
@@ -1389,13 +1505,15 @@ public class FreshAgentApiCommands {
    * are kept as-is (e.g. their assignment_scope), except groups is only sent for the specified_groups scope
    */
   private static void updateAgentRolesInternal(String configId, Long userId, Long roleId, String assignmentScope,
-      boolean add, Long fallbackRoleId, String fallbackAssignmentScope) {
+      boolean add, Long fallbackRoleId, String fallbackAssignmentScope, Long assignWorkspaceId, Long matchWorkspaceId) {
     Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
 
     debugMap.put("method", "updateAgentRoles");
     debugMap.put("add", add);
     debugMap.put("userId", userId);
     debugMap.put("roleId", roleId);
+    debugMap.put("assignWorkspaceId", assignWorkspaceId);
+    debugMap.put("matchWorkspaceId", matchWorkspaceId);
 
     long startTime = System.nanoTime();
 
@@ -1425,8 +1543,7 @@ public class FreshAgentApiCommands {
       JsonNode rolesNode = GrouperUtil.jsonJacksonGetNode(userNode, "roles");
       for (int i = 0; i < (rolesNode == null || !rolesNode.isArray() ? 0 : rolesNode.size()); i++) {
         JsonNode roleNode = rolesNode.get(i);
-        Long currentRoleId = GrouperUtil.jsonJacksonGetLong(roleNode, "role_id");
-        if (currentRoleId != null && currentRoleId.longValue() == roleId.longValue()) {
+        if (FreshAgentUser.roleMatches(roleNode, roleId, matchWorkspaceId)) {
           hadRole = true;
           continue;
         }
@@ -1446,10 +1563,7 @@ public class FreshAgentApiCommands {
       }
 
       if (add) {
-        ObjectNode roleNode = GrouperUtil.jsonJacksonNode();
-        roleNode.put("role_id", roleId.longValue());
-        roleNode.put("assignment_scope", StringUtils.defaultIfBlank(assignmentScope, "entire_helpdesk"));
-        currentRoles.add(roleNode);
+        currentRoles.add(FreshAgentUser.buildRoleNode(roleId, StringUtils.defaultIfBlank(assignmentScope, "entire_helpdesk"), assignWorkspaceId));
       } else if (currentRoles.size() == 0) {
         // Freshservice requires at least one role on an agent
         if (fallbackRoleId == null || fallbackRoleId.longValue() == roleId.longValue()) {
@@ -1457,14 +1571,12 @@ public class FreshAgentApiCommands {
               + ", Freshservice agents need at least one role.  Configure a defaultAgentRoleId that is not this role, or deactivate the agent");
         }
         debugMap.put("assignedFallbackRoleId", fallbackRoleId);
-        ObjectNode roleNode = GrouperUtil.jsonJacksonNode();
-        roleNode.put("role_id", fallbackRoleId.longValue());
-        roleNode.put("assignment_scope", StringUtils.defaultIfBlank(fallbackAssignmentScope, "entire_helpdesk"));
-        currentRoles.add(roleNode);
+        currentRoles.add(FreshAgentUser.buildRoleNode(fallbackRoleId, StringUtils.defaultIfBlank(fallbackAssignmentScope, "entire_helpdesk"), assignWorkspaceId));
       }
 
       ObjectNode jsonToSend = GrouperUtil.jsonJacksonNode();
       jsonToSend.set("roles", currentRoles);
+      addRoleWorkspaces(jsonToSend, userNode.get("workspace_ids"));
 
       executeMethod(debugMap, "updateAgentRoles", "PUT", configId, "api/v2/agents/" + String.valueOf(userId),
           GrouperUtil.toSet(200), new int[] { -1 }, GrouperUtil.jsonJacksonToString(jsonToSend), null, false, null);

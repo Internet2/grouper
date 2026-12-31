@@ -1,6 +1,7 @@
 package edu.internet2.middleware.grouper.app.freshServiceAgent;
 
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningConfiguration;
+import edu.internet2.middleware.grouper.util.GrouperUtil;
 
 public class FreshAgentConfiguration extends GrouperProvisioningConfiguration {
 
@@ -27,6 +28,28 @@ public class FreshAgentConfiguration extends GrouperProvisioningConfiguration {
    */
   private boolean provisionRoles;
 
+  /**
+   * workspace id to assign roles in, if the group does not have the workspace id metadata.  If null then roles are
+   * assigned in the primary workspace
+   */
+  private Long defaultAgentRoleWorkspaceId;
+
+  /**
+   * workspace id to assign roles in, if the group does not have the workspace id metadata
+   * @return the workspace id or null if not configured
+   */
+  public Long getDefaultAgentRoleWorkspaceId() {
+    return defaultAgentRoleWorkspaceId;
+  }
+
+  /**
+   * workspace id to assign roles in, if the group does not have the workspace id metadata
+   * @param defaultAgentRoleWorkspaceId
+   */
+  public void setDefaultAgentRoleWorkspaceId(Long defaultAgentRoleWorkspaceId) {
+    this.defaultAgentRoleWorkspaceId = defaultAgentRoleWorkspaceId;
+  }
+
   @Override
   public void configureSpecificSettings() {
     this.freshserviceExternalSystemConfigId = this.retrieveConfigString("freshserviceExternalSystemConfigId", true);
@@ -40,6 +63,7 @@ public class FreshAgentConfiguration extends GrouperProvisioningConfiguration {
     this.reactivateAsFullTime = reactivateAsFullTimeBoolean == null ? true : reactivateAsFullTimeBoolean;
     Boolean provisionRolesBoolean = this.retrieveConfigBoolean("provisionRoles", false);
     this.provisionRoles = provisionRolesBoolean == null ? false : provisionRolesBoolean;
+    this.defaultAgentRoleWorkspaceId = GrouperUtil.longObjectValue(this.retrieveConfigString("defaultAgentRoleWorkspaceId", false), true);
   }
 
   /**

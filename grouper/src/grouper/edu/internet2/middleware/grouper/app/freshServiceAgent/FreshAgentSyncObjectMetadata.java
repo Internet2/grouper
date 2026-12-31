@@ -23,6 +23,11 @@ public class FreshAgentSyncObjectMetadata extends GrouperProvisioningObjectMetad
    */
   public static final String METADATA_GROUP_TYPE = "md_grouper_freshserviceGroupType";
 
+  /**
+   * metadata name of the workspace id that a role is assigned in
+   */
+  public static final String METADATA_WORKSPACE_ID = "md_grouper_freshserviceWorkspaceId";
+
   public FreshAgentSyncObjectMetadata() {
   }
 
@@ -52,6 +57,25 @@ public class FreshAgentSyncObjectMetadata extends GrouperProvisioningObjectMetad
       valuesAndLabels.add(new MultiKey(FreshAgentRole.GROUP_TYPE_GROUP, GrouperTextContainer.textOrNull("config.freshserviceGroupTypeGroup")));
       valuesAndLabels.add(new MultiKey(FreshAgentRole.GROUP_TYPE_ROLE, GrouperTextContainer.textOrNull("config.freshserviceGroupTypeRole")));
       grouperProvisioningObjectMetadataItem.setKeysAndLabelsForDropdown(valuesAndLabels);
+
+      this.getGrouperProvisioningObjectMetadataItems().add(grouperProvisioningObjectMetadataItem);
+    }
+
+    if (((FreshAgentConfiguration) this.getGrouperProvisioner().retrieveGrouperProvisioningConfiguration()).isProvisionRoles()
+        && !this.containsMetadataItemByName(METADATA_WORKSPACE_ID)) {
+
+      GrouperProvisioningObjectMetadataItem grouperProvisioningObjectMetadataItem = new GrouperProvisioningObjectMetadataItem();
+
+      grouperProvisioningObjectMetadataItem.setDescriptionKey("grouperProvisioningMetadataFreshserviceWorkspaceIdDescription");
+      grouperProvisioningObjectMetadataItem.setLabelKey("grouperProvisioningMetadataFreshserviceWorkspaceIdLabel");
+      grouperProvisioningObjectMetadataItem.setName(METADATA_WORKSPACE_ID);
+      grouperProvisioningObjectMetadataItem.setShowForGroup(true);
+      grouperProvisioningObjectMetadataItem.setShowForFolder(true);
+      // can be set on groups which were provisioned before this metadata existed
+      grouperProvisioningObjectMetadataItem.setCanUpdate(true);
+
+      grouperProvisioningObjectMetadataItem.setValueType(GrouperProvisioningObjectMetadataItemValueType.INTEGER);
+      grouperProvisioningObjectMetadataItem.setFormElementType(GrouperProvisioningObjectMetadataItemFormElementType.TEXT);
 
       this.getGrouperProvisioningObjectMetadataItems().add(grouperProvisioningObjectMetadataItem);
     }

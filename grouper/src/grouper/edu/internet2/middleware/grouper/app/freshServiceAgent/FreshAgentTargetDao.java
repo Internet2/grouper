@@ -117,6 +117,97 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
   }
 
   /**
+   * if the memberships of roles should not be retrieved yet since the workspaces of the roles are not known
+   */
+  private boolean deferRoleMemberships = false;
+
+  /**
+   * target roles where the memberships were not retrieved yet
+   */
+  private List<ProvisioningGroup> deferredRoles = new ArrayList<ProvisioningGroup>();
+
+  /**
+   * if the memberships of roles should not be retrieved yet since the workspaces of the roles are not known
+   * @param theDeferRoleMemberships
+   */
+  public void setDeferRoleMemberships(boolean theDeferRoleMemberships) {
+    this.deferRoleMemberships = theDeferRoleMemberships;
+  }
+
+  /**
+   * target roles where the memberships were not retrieved yet
+   * @return the roles
+   */
+  public synchronized List<ProvisioningGroup> retrieveAndClearDeferredRoles() {
+    List<ProvisioningGroup> result = this.deferredRoles;
+    this.deferredRoles = new ArrayList<ProvisioningGroup>();
+    return result;
+  }
+
+  /**
+   * @param targetRole
+   */
+  private synchronized void addDeferredRole(ProvisioningGroup targetRole) {
+    this.deferredRoles.add(targetRole);
+  }
+
+  /**
+   * primary workspace id, retrieved once per provisioning run if needed
+   */
+  private Long primaryWorkspaceId = null;
+
+  /**
+   * if the primary workspace id was retrieved (it could be null)
+   */
+  private boolean primaryWorkspaceIdRetrieved = false;
+
+  /**
+   * workspace id configured for a role: the metadata of the Grouper group, else defaultAgentRoleWorkspaceId.
+   * An agent only has the role if it is in this workspace
+   * @param targetGroupId role_ prefixed target id
+   * @return the workspace id or null if not configured, then the role in any workspace counts
+   */
+  private Long configuredWorkspaceId(String targetGroupId) {
+    for (ProvisioningGroupWrapper provisioningGroupWrapper : this.getGrouperProvisioner().retrieveGrouperProvisioningData().getProvisioningGroupWrappers()) {
+      ProvisioningGroup targetProvisioningGroup = provisioningGroupWrapper.getTargetProvisioningGroup();
+      ProvisioningGroup grouperTargetGroup = provisioningGroupWrapper.getGrouperTargetGroup();
+      if (!(targetProvisioningGroup != null && StringUtils.equals(targetGroupId, targetProvisioningGroup.getId()))
+          && !(grouperTargetGroup != null && StringUtils.equals(targetGroupId, grouperTargetGroup.getId()))) {
+        continue;
+      }
+      ProvisioningGroup grouperProvisioningGroup = provisioningGroupWrapper.getGrouperProvisioningGroup();
+      Long workspaceId = grouperProvisioningGroup == null ? null : GrouperUtil.longObjectValue(
+          grouperProvisioningGroup.retrieveAttributeValue(FreshAgentSyncObjectMetadata.METADATA_WORKSPACE_ID), true);
+      // if the group was deleted or is no longer provisionable, then the metadata is only on the sync group
+      if (workspaceId == null && provisioningGroupWrapper.getGcGrouperSyncGroup() != null
+          && StringUtils.isNotBlank(provisioningGroupWrapper.getGcGrouperSyncGroup().getMetadataJson())) {
+        workspaceId = GrouperUtil.jsonJacksonGetLong(
+            GrouperUtil.jsonJacksonNode(provisioningGroupWrapper.getGcGrouperSyncGroup().getMetadataJson()),
+            FreshAgentSyncObjectMetadata.METADATA_WORKSPACE_ID);
+      }
+      if (workspaceId != null) {
+        return workspaceId;
+      }
+    }
+    return this.freshAgentConfiguration().getDefaultAgentRoleWorkspaceId();
+  }
+
+  /**
+   * workspace id to assign a role in if the group does not have one: defaultAgentRoleWorkspaceId, else the primary workspace
+   * @return the workspace id or null if not configured and there is no primary workspace
+   */
+  private synchronized Long defaultWorkspaceId() {
+    if (this.freshAgentConfiguration().getDefaultAgentRoleWorkspaceId() != null) {
+      return this.freshAgentConfiguration().getDefaultAgentRoleWorkspaceId();
+    }
+    if (!this.primaryWorkspaceIdRetrieved) {
+      this.primaryWorkspaceId = FreshAgentApiCommands.retrievePrimaryWorkspaceId(this.freshAgentConfiguration().getFreshserviceExternalSystemConfigId());
+      this.primaryWorkspaceIdRetrieved = true;
+    }
+    return this.primaryWorkspaceId;
+  }
+
+  /**
    * find an existing role that matches a Grouper group: by id if the target group has one, else by name
    * @param targetGroup
    * @return the role or null if not found
@@ -439,7 +530,7 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
       // Freshservice requires a role when an agent is created, so use the configured default role
       if (freshserviceConfiguration.getDefaultAgentRoleId() != null) {
         grouperAgentUser.assignRole(freshserviceConfiguration.getDefaultAgentRoleId(),
-            freshserviceConfiguration.getDefaultAgentRoleAssignmentScope());
+            freshserviceConfiguration.getDefaultAgentRoleAssignmentScope(), this.defaultWorkspaceId());
       }
 
       FreshAgentUser createdUser = FreshAgentApiCommands.createAgentUser(
@@ -558,10 +649,12 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
       if (FreshAgentRole.isRoleTargetId(targetMembership.getProvisioningGroupId())) {
         // role membership: add the role to the roles array of the agent
         this.agentsForRoleMembershipsCache = null;
+        Long workspaceId = this.configuredWorkspaceId(targetMembership.getProvisioningGroupId());
         FreshAgentApiCommands.addAgentRole(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(),
             GrouperUtil.longValue(targetMembership.getProvisioningEntityId()),
             FreshAgentRole.roleIdFromTargetId(targetMembership.getProvisioningGroupId()),
-            freshserviceConfiguration.getDefaultAgentRoleAssignmentScope());
+            freshserviceConfiguration.getDefaultAgentRoleAssignmentScope(),
+            workspaceId != null ? workspaceId : this.defaultWorkspaceId(), workspaceId);
       } else {
         FreshAgentApiCommands.addGroupMembership(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(), 
             GrouperUtil.longValue(targetMembership.getProvisioningGroupId()),GrouperUtil.longValue(targetMembership.getProvisioningEntityId()));
@@ -601,7 +694,9 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
         FreshAgentApiCommands.removeAgentRole(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(),
             GrouperUtil.longValue(targetMembership.getProvisioningEntityId()),
             FreshAgentRole.roleIdFromTargetId(targetMembership.getProvisioningGroupId()),
-            freshserviceConfiguration.getDefaultAgentRoleId(), freshserviceConfiguration.getDefaultAgentRoleAssignmentScope());
+            freshserviceConfiguration.getDefaultAgentRoleId(), freshserviceConfiguration.getDefaultAgentRoleAssignmentScope(),
+            freshserviceConfiguration.getDefaultAgentRoleId() == null ? null : this.defaultWorkspaceId(),
+            this.configuredWorkspaceId(targetMembership.getProvisioningGroupId()));
       } else {
         FreshAgentApiCommands.removeGroupMembership(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(), 
             GrouperUtil.longValue(targetMembership.getProvisioningGroupId()),GrouperUtil.longValue(targetMembership.getProvisioningEntityId()));
@@ -647,8 +742,13 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
         if (this.agentsForRoleMembershipsCache == null) {
           this.agentsForRoleMembershipsCache = FreshAgentApiCommands.retrieveAgentUsers(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(), false);
         }
+        if (this.deferRoleMemberships) {
+          this.addDeferredRole(targetGroup);
+          return new TargetDaoRetrieveMembershipsByGroupResponse(provisioningMemberships);
+        }
         agents = FreshAgentApiCommands.retrieveMembershipsByRole(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(),
-            FreshAgentRole.roleIdFromTargetId(targetGroupId), this.agentsForRoleMembershipsCache);
+            FreshAgentRole.roleIdFromTargetId(targetGroupId), this.agentsForRoleMembershipsCache,
+            this.configuredWorkspaceId(targetGroupId));
       } else {
         agents = FreshAgentApiCommands.retrieveMembershipsByGroup(freshserviceConfiguration.getFreshserviceExternalSystemConfigId(),
             GrouperUtil.longValue(targetGroupId));

@@ -3,6 +3,7 @@ package edu.internet2.middleware.grouper.app.freshServiceAgent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -75,6 +76,7 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
       new GcDbAccess().sql("select count(*) from mock_freshagent_user").select(int.class);
       new GcDbAccess().sql("select count(*) from mock_freshagent_membership").select(int.class);
       new GcDbAccess().sql("select count(*) from mock_freshagent_role").select(int.class);
+      new GcDbAccess().sql("select count(*) from mock_freshagent_user_ws").select(int.class);
     } catch (Exception e) {
 
       //we need to delete the test table if it is there, and create a new one
@@ -89,6 +91,7 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
           FreshAgentUser.createTableFreshUser(ddlVersionBean, database);
           FreshAgentMembership.createTableFreshMembership(ddlVersionBean, database);
           FreshAgentRole.createTableFreshRole(ddlVersionBean, database);
+          FreshAgentUser.createTableFreshUserWorkspace(ddlVersionBean, database);
 
         }
       });
@@ -151,6 +154,84 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
       "auto_assign_tickets", "scoreboard_points", "workspace_info");
 
   /**
+   * if a role is assigned without a workspace_id, Freshservice assigns it in workspace 1
+   * @param rolesNode
+   */
+  private static void assignDefaultRoleWorkspace(JsonNode rolesNode) {
+    for (int i = 0; i < rolesNode.size(); i++) {
+      ObjectNode roleNode = (ObjectNode) rolesNode.get(i);
+      if (GrouperUtil.jsonJacksonGetLong(roleNode, "workspace_id") == null) {
+        roleNode.put("workspace_id", 1);
+      }
+    }
+  }
+
+  /**
+   * workspaces that an agent is in
+   * @param userId
+   * @return the workspace ids, sorted
+   */
+  private static Set<Long> retrieveUserWorkspaceIds(Long userId) {
+    return new TreeSet<Long>(new GcDbAccess().sql("select workspace_id from mock_freshagent_user_ws where user_id = ?")
+        .addBindVar(userId).selectList(Long.class));
+  }
+
+  /**
+   * replace the workspaces that an agent is in
+   * @param userId
+   * @param workspaceIds
+   */
+  private static void saveUserWorkspaceIds(Long userId, Set<Long> workspaceIds) {
+    new GcDbAccess().sql("delete from mock_freshagent_user_ws where user_id = ?").addBindVar(userId).executeSql();
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    for (Long workspaceId : workspaceIds) {
+      batchBindVars.add(GrouperUtil.toList((Object) userId, workspaceId));
+    }
+    if (batchBindVars.size() > 0) {
+      new GcDbAccess().sql("insert into mock_freshagent_user_ws (user_id, workspace_id) values (?, ?)")
+          .batchBindVars(batchBindVars).executeBatchSql();
+    }
+  }
+
+  /**
+   * workspace_ids in the request
+   * @param agentNode
+   * @return the workspace ids, or null if not sent
+   */
+  private static Set<Long> workspaceIdsFromJson(JsonNode agentNode) {
+    JsonNode workspaceIdsNode = agentNode.get("workspace_ids");
+    if (workspaceIdsNode == null || !workspaceIdsNode.isArray()) {
+      return null;
+    }
+    Set<Long> result = new TreeSet<Long>();
+    for (int i = 0; i < workspaceIdsNode.size(); i++) {
+      result.add(workspaceIdsNode.get(i).asLong());
+    }
+    return result;
+  }
+
+  /**
+   * Freshservice gives an error if a role is assigned in a workspace that the agent is not in, except workspace 1
+   * @param rolesNode
+   * @param workspaceIds workspaces of the agent
+   * @param mockServiceResponse
+   * @return true if ok, false if the error response was set
+   */
+  private static boolean checkRoleWorkspaces(JsonNode rolesNode, Set<Long> workspaceIds, MockServiceResponse mockServiceResponse) {
+    for (int i = 0; i < rolesNode.size(); i++) {
+      Long workspaceId = GrouperUtil.jsonJacksonGetLong(rolesNode.get(i), "workspace_id");
+      if (workspaceId != null && workspaceId != 1L && !workspaceIds.contains(workspaceId)) {
+        mockServiceResponse.setResponseCode(400);
+        mockServiceResponse.setContentType("application/json");
+        mockServiceResponse.setResponseBody("{\"description\":\"Validation failed\",\"errors\":[{\"field\":\"roles\",\"message\":\"Agent not part of the workspace "
+            + workspaceId + "\",\"code\":\"invalid_value\",\"nested_field\":\"roles.workspaces\"}]}");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
    * agent json like Freshservice, includes the id, active (which the agent bean does not send),
    * and the read-only fields a real agent GET returns
    * @param freshAgentUser
@@ -175,12 +256,17 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
     objectNode.putNull("auto_assign_status_changed_at");
     objectNode.put("auto_assign_tickets", false);
     objectNode.putNull("scoreboard_points");
-    ObjectNode workspaceNode = GrouperUtil.jsonJacksonNode();
-    workspaceNode.put("workspace_id", 2);
-    workspaceNode.putNull("scoreboard_level_id");
-    workspaceNode.putNull("points");
+    ArrayNode workspaceIdsNode = GrouperUtil.jsonJacksonArrayNode();
     ArrayNode workspaceInfoNode = GrouperUtil.jsonJacksonArrayNode();
-    workspaceInfoNode.add(workspaceNode);
+    for (Long workspaceId : retrieveUserWorkspaceIds(freshAgentUser.getId())) {
+      workspaceIdsNode.add(workspaceId);
+      ObjectNode workspaceNode = GrouperUtil.jsonJacksonNode();
+      workspaceNode.put("workspace_id", workspaceId);
+      workspaceNode.putNull("scoreboard_level_id");
+      workspaceNode.putNull("points");
+      workspaceInfoNode.add(workspaceNode);
+    }
+    objectNode.set("workspace_ids", workspaceIdsNode);
     objectNode.set("workspace_info", workspaceInfoNode);
 
     // Freshservice returns a groups array on every role, it is empty unless the scope is specified_groups
@@ -229,6 +315,22 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
     objectNode.put("default", false);
     objectNode.put("role_type", 2);
     return objectNode;
+  }
+
+  /**
+   * GET /workspaces - retrieve all workspaces, 2 is the primary.  Workspace 1 is not returned, but roles can be in it
+   */
+  public void getWorkspaces(MockServiceRequest mockServiceRequest, MockServiceResponse mockServiceResponse) {
+    try {
+      checkAuthorization(mockServiceRequest);
+    } catch (RuntimeException e) {
+      mockServiceResponse.setResponseCode(401);
+      throw e;
+    }
+    mockServiceResponse.setResponseCode(200);
+    mockServiceResponse.setContentType("application/json");
+    mockServiceResponse.setResponseBody("{\"workspaces\":[{\"id\":3,\"name\":\"Security\",\"primary\":false,\"state\":\"active\"},"
+        + "{\"id\":2,\"name\":\"HelpDesk\",\"primary\":true,\"state\":\"active\"}]}");
   }
 
   /**
@@ -707,6 +809,16 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
       return;
     }
 
+    JsonNode rolesNode = GrouperUtil.jsonJacksonNode(freshReqUser.getRolesJson());
+    assignDefaultRoleWorkspace(rolesNode);
+    freshReqUser.setRolesJson(GrouperUtil.jsonJacksonToString(rolesNode));
+
+    // a new agent is not in any workspace unless workspace_ids is sent
+    Set<Long> workspaceIds = GrouperUtil.nonNull(workspaceIdsFromJson(GrouperUtil.jsonJacksonNode(mockServiceRequest.getRequestBody())));
+    if (!checkRoleWorkspaces(rolesNode, workspaceIds, mockServiceResponse)) {
+      return;
+    }
+
     // Freshservice has one unique email across agents and requesters
     if (StringUtils.isNotBlank(freshReqUser.getEmail())) {
       List<FreshRequesterUser> existingRequesters = HibernateSession.byHqlStatic()
@@ -744,6 +856,8 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
 
       }
     }
+
+    saveUserWorkspaceIds(freshReqUser.getId(), workspaceIds);
 
     ObjectNode resultNode = GrouperUtil.jsonJacksonNode();
     ObjectNode objectNode = userToJson(freshReqUser);
@@ -829,6 +943,11 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
           return;
         }
       }
+      assignDefaultRoleWorkspace(rolesNode);
+      Set<Long> workspaceIds = workspaceIdsFromJson(userJsonNode);
+      if (!checkRoleWorkspaces(rolesNode, workspaceIds != null ? workspaceIds : retrieveUserWorkspaceIds(userId), mockServiceResponse)) {
+        return;
+      }
       freshAgentUser.setRolesJson(GrouperUtil.jsonJacksonToString(rolesNode));
     }
 
@@ -875,6 +994,12 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
         mockServiceResponse.setResponseBody("{\"description\":\"Validation failed\",\"errors\":[{\"field\":\"" + readOnlyJsonField + "\",\"message\":\"Unexpected/invalid field in request\",\"code\":\"invalid_field\"}]}");
         return;
       }
+    }
+
+    // the list which is sent replaces the current one
+    Set<Long> workspaceIdsSent = workspaceIdsFromJson(userJsonNode);
+    if (workspaceIdsSent != null) {
+      saveUserWorkspaceIds(userId, workspaceIdsSent);
     }
 
     // custom_fields
@@ -1191,6 +1316,11 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
       // GET /groups/{id}
       if ("groups".equals(mockNamePaths.get(0)) && 2 == mockNamePaths.size()) {
         getGroup(mockServiceRequest, mockServiceResponse);
+        return;
+      }
+      // GET /workspaces
+      if ("workspaces".equals(mockNamePaths.get(0)) && 1 == mockNamePaths.size()) {
+        getWorkspaces(mockServiceRequest, mockServiceResponse);
         return;
       }
       // GET /roles

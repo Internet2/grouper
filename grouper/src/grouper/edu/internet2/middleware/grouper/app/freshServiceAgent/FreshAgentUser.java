@@ -50,6 +50,26 @@ public class FreshAgentUser {
     
   }
   
+  /**
+   * mock table of the workspaces that agents are in
+   * @param ddlVersionBean
+   * @param database
+   */
+  public static void createTableFreshUserWorkspace(DdlVersionBean ddlVersionBean, Database database) {
+
+    final String tableName = "mock_freshagent_user_ws";
+
+    try {
+      new GcDbAccess().sql("select count(*) from " + tableName).select(int.class);
+    } catch (Exception e) {
+
+      Table table = GrouperDdlUtils.ddlutilsFindOrCreateTable(database, tableName);
+
+      GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "user_id", Types.BIGINT, "20", true, true);
+      GrouperDdlUtils.ddlutilsFindOrCreateColumn(table, "workspace_id", Types.BIGINT, "20", true, true);
+    }
+  }
+
   private Long id;
   private String firstName;
   private String lastName;
@@ -171,17 +191,59 @@ public class FreshAgentUser {
    * @return true if the agent has the role
    */
   public boolean hasRoleId(long roleId) {
+    return this.hasRoleId(roleId, null);
+  }
+
+  /**
+   * see if this agent has a role in its roles array, in a workspace
+   * @param roleId Freshservice role id
+   * @param workspaceId Freshservice workspace id, or null for any workspace
+   * @return true if the agent has the role
+   */
+  public boolean hasRoleId(long roleId, Long workspaceId) {
     if (GrouperUtil.isBlank(this.rolesJson)) {
       return false;
     }
     JsonNode rolesNode = GrouperUtil.jsonJacksonNode(this.rolesJson);
     for (int i = 0; i < (rolesNode == null || !rolesNode.isArray() ? 0 : rolesNode.size()); i++) {
-      Long currentRoleId = GrouperUtil.jsonJacksonGetLong(rolesNode.get(i), "role_id");
-      if (currentRoleId != null && currentRoleId == roleId) {
+      if (roleMatches(rolesNode.get(i), roleId, workspaceId)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * see if an element of the roles array is a role in a workspace
+   * @param roleNode element of the roles array
+   * @param roleId Freshservice role id
+   * @param workspaceId Freshservice workspace id, or null for any workspace
+   * @return true if it is the role.  If Freshservice does not return a workspace_id then only the role id is compared
+   */
+  public static boolean roleMatches(JsonNode roleNode, long roleId, Long workspaceId) {
+    Long currentRoleId = GrouperUtil.jsonJacksonGetLong(roleNode, "role_id");
+    if (currentRoleId == null || currentRoleId.longValue() != roleId) {
+      return false;
+    }
+    Long currentWorkspaceId = GrouperUtil.jsonJacksonGetLong(roleNode, "workspace_id");
+    return workspaceId == null || currentWorkspaceId == null || currentWorkspaceId.longValue() == workspaceId.longValue();
+  }
+
+  /**
+   * build an element of the roles array
+   * @param roleId Freshservice role id
+   * @param assignmentScope e.g. entire_helpdesk
+   * @param workspaceId Freshservice workspace id, or null to not send it (Freshservice uses workspace 1)
+   * @return the json
+   */
+  public static ObjectNode buildRoleNode(long roleId, String assignmentScope, Long workspaceId) {
+    ObjectNode roleNode = GrouperUtil.jsonJacksonNode();
+    roleNode.put("role_id", roleId);
+    roleNode.put("assignment_scope", assignmentScope);
+    if (workspaceId != null) {
+      roleNode.put("workspace_id", workspaceId.longValue());
+    }
+    return roleNode;
   }
 
   /**
@@ -191,11 +253,18 @@ public class FreshAgentUser {
    * @param assignmentScope e.g. entire_helpdesk
    */
   public void assignRole(long roleId, String assignmentScope) {
-    ObjectNode roleNode = GrouperUtil.jsonJacksonNode();
-    roleNode.put("role_id", roleId);
-    roleNode.put("assignment_scope", assignmentScope);
+    this.assignRole(roleId, assignmentScope, null);
+  }
+
+  /**
+   * assign a single role to this agent in a workspace
+   * @param roleId Freshservice role id
+   * @param assignmentScope e.g. entire_helpdesk
+   * @param workspaceId Freshservice workspace id, or null to not send it (Freshservice uses workspace 1)
+   */
+  public void assignRole(long roleId, String assignmentScope, Long workspaceId) {
     ArrayNode rolesArray = GrouperUtil.jsonJacksonArrayNode();
-    rolesArray.add(roleNode);
+    rolesArray.add(buildRoleNode(roleId, assignmentScope, workspaceId));
     this.rolesJson = GrouperUtil.jsonJacksonToString(rolesArray);
   }
 

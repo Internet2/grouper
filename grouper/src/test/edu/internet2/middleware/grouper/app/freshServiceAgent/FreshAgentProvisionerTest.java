@@ -1,10 +1,12 @@
 package edu.internet2.middleware.grouper.app.freshServiceAgent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
+import java.util.TreeSet;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -63,6 +65,7 @@ public class FreshAgentProvisionerTest extends GrouperProvisioningBaseTest {
     new GcDbAccess().connectionName("grouper").sql("delete from mock_freshagent_group").executeSql();
     new GcDbAccess().connectionName("grouper").sql("delete from mock_freshagent_user").executeSql();
     new GcDbAccess().connectionName("grouper").sql("delete from mock_freshagent_role").executeSql();
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_freshagent_user_ws").executeSql();
   }
 
   /**
@@ -3510,6 +3513,307 @@ public class FreshAgentProvisionerTest extends GrouperProvisioningBaseTest {
     assertEquals(1, FreshAgentApiCommands.retrieveMembershipsByRole("freshServiceDev", 102L, null).size());
     assertEquals(new Integer(3), new GcDbAccess().connectionName("grouper").sql("select count(1) from mock_freshagent_role").select(int.class));
     assertEquals(new Integer(1), new GcDbAccess().connectionName("grouper").sql("select count(1) from mock_freshagent_group").select(int.class));
+  }
+
+  /**
+   * roles are assigned in the workspace in the metadata of the group or folder, and an agent only has the role if it
+   * is in that workspace.  The default role of a new agent, and the default role which replaces the last role, are
+   * in the defaultAgentRoleWorkspaceId workspace
+   */
+  public void testFullSyncRolesWorkspace() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    Group roleGroup = setupRolesWorkspaceProvisioner("4", 3);
+
+    //
+    // the default role of the new agents, and the added role, have the right workspaces
+    //
+    fullProvision();
+
+    assertEquals("101:3, 1:4", retrieveRolesAndWorkspaces("test.subject.0"));
+    assertEquals("101:3, 1:4", retrieveRolesAndWorkspaces("test.subject.1"));
+    // the agents are added to the workspaces of the roles, else Freshservice gives an error
+    assertEquals("3, 4", retrieveAgentWorkspaces("test.subject.0"));
+
+    //
+    // the first agent has the role in another workspace, so it is added in workspace 3, and the other one is kept.
+    // the second agent only has the role, and is removed from the group, so it is replaced with the default role
+    //
+    assignMockRoles("test.subject.0", "[{\"role_id\":1,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":4},"
+        + "{\"role_id\":101,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":1}]");
+    assignMockRoles("test.subject.1", "[{\"role_id\":101,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":3}]");
+    // the agents are not in the workspaces of the roles to be added, and are in another workspace which is kept
+    assignMockWorkspaces("test.subject.0", 4L, 5L);
+    assignMockWorkspaces("test.subject.1", 3L, 5L);
+    roleGroup.deleteMember(SubjectTestHelper.SUBJ1);
+
+    fullProvision();
+
+    assertEquals("101:1, 101:3, 1:4", retrieveRolesAndWorkspaces("test.subject.0"));
+    assertEquals("1:4", retrieveRolesAndWorkspaces("test.subject.1"));
+    assertEquals("3, 4, 5", retrieveAgentWorkspaces("test.subject.0"));
+    assertEquals("3, 4, 5", retrieveAgentWorkspaces("test.subject.1"));
+
+    //
+    // only the role in workspace 3 is removed
+    //
+    roleGroup.deleteMember(SubjectTestHelper.SUBJ0);
+
+    fullProvision();
+
+    assertEquals("101:1, 1:4", retrieveRolesAndWorkspaces("test.subject.0"));
+    assertEquals("1:4", retrieveRolesAndWorkspaces("test.subject.1"));
+
+    //
+    // incremental also uses the workspace of the group
+    //
+    incrementalProvision();
+
+    roleGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    incrementalProvision();
+
+    assertEquals("101:1, 101:3, 1:4", retrieveRolesAndWorkspaces("test.subject.0"));
+
+    roleGroup.deleteMember(SubjectTestHelper.SUBJ0);
+
+    incrementalProvision();
+
+    assertEquals("101:1, 1:4", retrieveRolesAndWorkspaces("test.subject.0"));
+  }
+
+  /**
+   * if the Grouper group is deleted, the workspace is known from the sync data, so only the role in that workspace is removed
+   */
+  public void testFullSyncRolesWorkspaceGroupDeleted() {
+    fullSyncRolesWorkspaceGroupDeletedHelper(true);
+  }
+
+  /**
+   * same as testFullSyncRolesWorkspaceGroupDeleted if the provisioner does not delete groups
+   */
+  public void testFullSyncRolesWorkspaceGroupDeletedNoDeleteGroups() {
+    fullSyncRolesWorkspaceGroupDeletedHelper(false);
+  }
+
+  /**
+   * @param deleteGroups if the provisioner deletes groups
+   */
+  private void fullSyncRolesWorkspaceGroupDeletedHelper(boolean deleteGroups) {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    Group roleGroup = setupRolesWorkspaceProvisioner("4", 3);
+    if (!deleteGroups) {
+      new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName("provisioner.freshAgentProvisioner.deleteGroups").value("false").store();
+      new GrouperDbConfig().configFileName("grouper-loader.properties").propertyName("provisioner.freshAgentProvisioner.deleteGroupsIfGrouperDeleted").delete();
+    }
+
+    fullProvision();
+
+    assignMockRoles("test.subject.0", "[{\"role_id\":1,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":4},"
+        + "{\"role_id\":101,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":1},"
+        + "{\"role_id\":101,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":3}]");
+
+    roleGroup.delete();
+
+    fullProvision();
+
+    assertEquals("101:1, 1:4", retrieveRolesAndWorkspaces("test.subject.0"));
+    assertEquals("1:4", retrieveRolesAndWorkspaces("test.subject.1"));
+  }
+
+  /**
+   * if there is no workspace metadata, and defaultAgentRoleWorkspaceId is not configured, then roles are assigned in the
+   * primary workspace.  An agent who already has the role in any workspace is left as is
+   */
+  public void testFullSyncRolesPrimaryWorkspace() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    Group roleGroup = setupRolesWorkspaceProvisioner(null, null);
+
+    fullProvision();
+
+    assertEquals("101:2, 1:2", retrieveRolesAndWorkspaces("test.subject.0"));
+    assertEquals("101:2, 1:2", retrieveRolesAndWorkspaces("test.subject.1"));
+    assertEquals("2", retrieveAgentWorkspaces("test.subject.0"));
+
+    // the first agent has the role in another workspace.  the last role of the second agent is removed
+    assignMockRoles("test.subject.0", "[{\"role_id\":1,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":2},"
+        + "{\"role_id\":101,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":1}]");
+    assignMockRoles("test.subject.1", "[{\"role_id\":101,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":2}]");
+    roleGroup.deleteMember(SubjectTestHelper.SUBJ1);
+
+    fullProvision();
+
+    assertEquals("101:1, 1:2", retrieveRolesAndWorkspaces("test.subject.0"));
+    assertEquals("1:2", retrieveRolesAndWorkspaces("test.subject.1"));
+
+    roleGroup.deleteMember(SubjectTestHelper.SUBJ0);
+
+    fullProvision();
+
+    assertEquals("1:2", retrieveRolesAndWorkspaces("test.subject.0"));
+  }
+
+  /**
+   * the primary workspace, or null if there is not one
+   */
+  public void testRetrievePrimaryWorkspaceId() {
+
+    FreshAgentProvisionerTestUtils.setupFreshAgentExternalSystem();
+
+    assertEquals(new Long(2L), FreshAgentApiCommands.retrievePrimaryWorkspaceId("freshServiceDev"));
+
+    assertNull(FreshAgentApiCommands.primaryWorkspaceIdFromJson(null));
+    assertNull(FreshAgentApiCommands.primaryWorkspaceIdFromJson(GrouperUtil.jsonJacksonNode("{}")));
+    assertNull(FreshAgentApiCommands.primaryWorkspaceIdFromJson(GrouperUtil.jsonJacksonNode("{\"workspaces\":[]}")));
+    assertNull(FreshAgentApiCommands.primaryWorkspaceIdFromJson(GrouperUtil.jsonJacksonNode("{\"workspaces\":[{\"id\":3,\"primary\":false}]}")));
+  }
+
+  /**
+   * configure the provisioner with an agent group, and a role group, which both have two members.  The agent group
+   * keeps the agents active when they are not in the role group
+   * @param defaultAgentRoleWorkspaceId provisioner setting or null
+   * @param metadataWorkspaceId metadata on the folder of the role group, or null
+   * @return the role group
+   */
+  private Group setupRolesWorkspaceProvisioner(String defaultAgentRoleWorkspaceId, Integer metadataWorkspaceId) {
+
+    FreshAgentProvisionerTestUtils.setupFreshAgentExternalSystem();
+
+    FreshAgentProvisionerTestUtils.configureFreshAgentProvisioner(
+        new FreshAgentProvisionerTestConfigInput()
+            .assignConfigId("freshAgentProvisioner")
+            .addExtraConfig("provisionRoles", "true")
+            .addExtraConfig("defaultAgentRoleWorkspaceId", defaultAgentRoleWorkspaceId)
+    );
+
+    GrouperUtil.sleep(5000);
+
+    GrouperStartup.startup();
+
+    // role 1 is the defaultAgentRoleId of the test provisioner
+    insertMockRole(1L, "Default agent");
+    insertMockRole(101L, "roleGroup");
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    Stem rolesStem = new StemSave(grouperSession).assignName("test:roles").assignCreateParentStemsIfNotExist(true).save();
+    Stem groupsStem = new StemSave(grouperSession).assignName("test:groups").assignCreateParentStemsIfNotExist(true).save();
+
+    Group roleGroup = new GroupSave(grouperSession).assignName("test:roles:roleGroup").save();
+    Group agentGroup = new GroupSave(grouperSession).assignName("test:groups:agentGroup").save();
+
+    roleGroup.addMember(SubjectTestHelper.SUBJ0, false);
+    roleGroup.addMember(SubjectTestHelper.SUBJ1, false);
+    agentGroup.addMember(SubjectTestHelper.SUBJ0, false);
+    agentGroup.addMember(SubjectTestHelper.SUBJ1, false);
+
+    GrouperProvisioningAttributeValue rolesAttributeValue = new GrouperProvisioningAttributeValue();
+    rolesAttributeValue.setDirectAssignment(true);
+    rolesAttributeValue.setDoProvision("freshAgentProvisioner");
+    rolesAttributeValue.setTargetName("freshAgentProvisioner");
+    rolesAttributeValue.setStemScopeString("sub");
+    Map<String, Object> metadataNameValues = new HashMap<String, Object>();
+    metadataNameValues.put(FreshAgentSyncObjectMetadata.METADATA_GROUP_TYPE, FreshAgentRole.GROUP_TYPE_ROLE);
+    if (metadataWorkspaceId != null) {
+      metadataNameValues.put(FreshAgentSyncObjectMetadata.METADATA_WORKSPACE_ID, metadataWorkspaceId);
+    }
+    rolesAttributeValue.setMetadataNameValues(metadataNameValues);
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(rolesAttributeValue, rolesStem);
+
+    GrouperProvisioningAttributeValue groupsAttributeValue = new GrouperProvisioningAttributeValue();
+    groupsAttributeValue.setDirectAssignment(true);
+    groupsAttributeValue.setDoProvision("freshAgentProvisioner");
+    groupsAttributeValue.setTargetName("freshAgentProvisioner");
+    groupsAttributeValue.setStemScopeString("sub");
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(groupsAttributeValue, groupsStem);
+
+    return roleGroup;
+  }
+
+  /**
+   * if a workspace is not passed to the API commands, then it is not sent, and Freshservice uses workspace 1.
+   * The workspaces of the other roles are kept
+   */
+  public void testAddRemoveAgentRoleWorkspaceNotSent() {
+
+    FreshAgentProvisionerTestUtils.setupFreshAgentExternalSystem();
+
+    insertMockRole(1L, "Default agent");
+    insertMockRole(101L, "Help desk");
+
+    FreshAgentUser userToCreate = new FreshAgentUser();
+    userToCreate.setFirstName("John");
+    userToCreate.setLastName("Smith");
+    userToCreate.setEmail("jsmith@test.edu");
+    userToCreate.setRolesJson("[{\"role_id\":1,\"assignment_scope\":\"entire_helpdesk\",\"workspace_id\":2}]");
+    Long userId = FreshAgentApiCommands.createAgentUser("freshServiceDev", userToCreate, true).getId();
+
+    FreshAgentApiCommands.addAgentRole("freshServiceDev", userId, 101L, "entire_helpdesk");
+    assertEquals("101:1, 1:2", retrieveRolesAndWorkspaces("jsmith"));
+
+    FreshAgentApiCommands.removeAgentRole("freshServiceDev", userId, 101L, 1L, "entire_helpdesk");
+    assertEquals("1:2", retrieveRolesAndWorkspaces("jsmith"));
+  }
+
+  /**
+   * @param emailPrefix
+   * @return the roles of the agent as sorted roleId:workspaceId, e.g. 101:2, 1:2
+   */
+  private static String retrieveRolesAndWorkspaces(String emailPrefix) {
+    String rolesJson = new GcDbAccess().connectionName("grouper").sql("select roles_json from mock_freshagent_user where email like ?")
+        .addBindVar(emailPrefix + "@%").select(String.class);
+    JsonNode rolesNode = GrouperUtil.jsonJacksonNode(rolesJson);
+    Set<String> results = new TreeSet<String>();
+    for (int i = 0; i < rolesNode.size(); i++) {
+      results.add(GrouperUtil.jsonJacksonGetLong(rolesNode.get(i), "role_id") + ":" + GrouperUtil.jsonJacksonGetLong(rolesNode.get(i), "workspace_id"));
+    }
+    return GrouperUtil.join(results.iterator(), ", ");
+  }
+
+  /**
+   * @param emailPrefix
+   * @return the sorted workspaces that the agent is in, e.g. 2, 3
+   */
+  private static String retrieveAgentWorkspaces(String emailPrefix) {
+    List<Long> workspaceIds = new GcDbAccess().connectionName("grouper").sql("select ws.workspace_id from mock_freshagent_user_ws ws, mock_freshagent_user u "
+        + "where ws.user_id = u.id and u.email like ? order by ws.workspace_id").addBindVar(emailPrefix + "@%").selectList(Long.class);
+    return GrouperUtil.join(workspaceIds.iterator(), ", ");
+  }
+
+  /**
+   * @param emailPrefix
+   * @param workspaceIds the workspaces that the agent is in
+   */
+  private static void assignMockWorkspaces(String emailPrefix, Long... workspaceIds) {
+    Long userId = new GcDbAccess().connectionName("grouper").sql("select id from mock_freshagent_user where email like ?")
+        .addBindVar(emailPrefix + "@%").select(Long.class);
+    new GcDbAccess().connectionName("grouper").sql("delete from mock_freshagent_user_ws where user_id = ?").addBindVar(userId).executeSql();
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    for (Long workspaceId : workspaceIds) {
+      batchBindVars.add(GrouperUtil.toList((Object) userId, workspaceId));
+    }
+    new GcDbAccess().connectionName("grouper").sql("insert into mock_freshagent_user_ws (user_id, workspace_id) values (?, ?)")
+        .batchBindVars(batchBindVars).executeBatchSql();
+  }
+
+  /**
+   * @param emailPrefix
+   * @param rolesJson
+   */
+  private static void assignMockRoles(String emailPrefix, String rolesJson) {
+    assertEquals(1, new GcDbAccess().connectionName("grouper").sql("update mock_freshagent_user set roles_json = ? where email like ?")
+        .addBindVar(rolesJson).addBindVar(emailPrefix + "@%").executeSql());
   }
 
 }
