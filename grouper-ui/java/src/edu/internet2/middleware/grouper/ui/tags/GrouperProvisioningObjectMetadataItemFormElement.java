@@ -391,7 +391,8 @@ public class GrouperProvisioningObjectMetadataItemFormElement extends SimpleTagS
     }
     
     field.append("<br>");
-    field.append("<span class='description'>");
+    // the table cell does not wrap, but descriptions can be long so they need to
+    field.append("<span class='description' style='white-space: normal;'>");
     
     String description = "";
     
