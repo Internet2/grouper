@@ -33,7 +33,8 @@ public class FreshAgentApiCommands {
    */
   private static final Set<String> AGENT_READ_ONLY_JSON_FIELDS = GrouperUtil.toSet("id", "active", "created_at",
       "updated_at", "has_logged_in", "last_login_at", "last_active_at", "work_schedule_id", "department_names",
-      "location_name", "member_of_pending_approval", "observer_of_pending_approval", "auto_assign_status_changed_at");
+      "location_name", "member_of_pending_approval", "observer_of_pending_approval", "auto_assign_status_changed_at",
+      "auto_assign_tickets", "scoreboard_points", "workspace_info");
   public static final Set<String> doNotLogParameters = GrouperUtil.toSet("client_secret");
   public static final Set<String> doNotLogHeaders = GrouperUtil.toSet("authorization");
   
@@ -355,6 +356,9 @@ public class FreshAgentApiCommands {
       for (String readOnlyJsonField : AGENT_READ_ONLY_JSON_FIELDS) {
         jsonToSend.remove(readOnlyJsonField);
       }
+      // roles are not changed here (see updateAgentRolesInternal), and Freshservice does not accept them the way
+      // it returns them (groups_invalid_for_assignment_scope), so do not send them and they stay as they are
+      jsonToSend.remove("roles");
 
       // Step 3: overlay only the fields indicated in fieldsToUpdate.
       // Each field name is a Java-style name that maps to a Freshservice JSON attribute.
@@ -1382,7 +1386,7 @@ public class FreshAgentApiCommands {
   /**
    * Shared implementation to add/remove a role to/from an agent.  The roles are an array on the agent,
    * so GET the agent, change the roles, and PUT just the roles back (only if they changed).  Other roles
-   * are kept as-is (e.g. their assignment_scope and groups)
+   * are kept as-is (e.g. their assignment_scope), except groups is only sent for the specified_groups scope
    */
   private static void updateAgentRolesInternal(String configId, Long userId, Long roleId, String assignmentScope,
       boolean add, Long fallbackRoleId, String fallbackAssignmentScope) {
@@ -1426,7 +1430,13 @@ public class FreshAgentApiCommands {
           hadRole = true;
           continue;
         }
-        currentRoles.add(roleNode.deepCopy());
+        ObjectNode currentRole = (ObjectNode) roleNode.deepCopy();
+        // Freshservice returns groups (an empty array) on every role, but gives an error if it is sent for
+        // a scope other than specified_groups: groups_invalid_for_assignment_scope
+        if (!StringUtils.equals("specified_groups", GrouperUtil.jsonJacksonGetString(currentRole, "assignment_scope"))) {
+          currentRole.remove("groups");
+        }
+        currentRoles.add(currentRole);
       }
 
       boolean changed = add ? !hadRole : hadRole;

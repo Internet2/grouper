@@ -147,7 +147,8 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
    */
   private static final Set<String> AGENT_READ_ONLY_JSON_FIELDS = GrouperUtil.toSet("id", "active", "created_at",
       "updated_at", "has_logged_in", "last_login_at", "last_active_at", "work_schedule_id", "department_names",
-      "location_name", "member_of_pending_approval", "observer_of_pending_approval", "auto_assign_status_changed_at");
+      "location_name", "member_of_pending_approval", "observer_of_pending_approval", "auto_assign_status_changed_at",
+      "auto_assign_tickets", "scoreboard_points", "workspace_info");
 
   /**
    * agent json like Freshservice, includes the id, active (which the agent bean does not send),
@@ -172,6 +173,24 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
     objectNode.set("member_of_pending_approval", GrouperUtil.jsonJacksonArrayNode());
     objectNode.set("observer_of_pending_approval", GrouperUtil.jsonJacksonArrayNode());
     objectNode.putNull("auto_assign_status_changed_at");
+    objectNode.put("auto_assign_tickets", false);
+    objectNode.putNull("scoreboard_points");
+    ObjectNode workspaceNode = GrouperUtil.jsonJacksonNode();
+    workspaceNode.put("workspace_id", 2);
+    workspaceNode.putNull("scoreboard_level_id");
+    workspaceNode.putNull("points");
+    ArrayNode workspaceInfoNode = GrouperUtil.jsonJacksonArrayNode();
+    workspaceInfoNode.add(workspaceNode);
+    objectNode.set("workspace_info", workspaceInfoNode);
+
+    // Freshservice returns a groups array on every role, it is empty unless the scope is specified_groups
+    JsonNode rolesNode = objectNode.get("roles");
+    for (int i = 0; i < (rolesNode == null || !rolesNode.isArray() ? 0 : rolesNode.size()); i++) {
+      ObjectNode roleNode = (ObjectNode) rolesNode.get(i);
+      if (!roleNode.has("groups")) {
+        roleNode.set("groups", GrouperUtil.jsonJacksonArrayNode());
+      }
+    }
     return objectNode;
   }
 
@@ -800,6 +819,16 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
         mockServiceResponse.setResponseBody("{\"description\":\"Validation failed\",\"errors\":[{\"field\":\"roles\",\"message\":\"It should not be blank\"}]}");
         return;
       }
+      // groups (even an empty array) is only allowed on a role if the scope is specified_groups
+      for (int i = 0; i < rolesNode.size(); i++) {
+        JsonNode roleNode = rolesNode.get(i);
+        if (roleNode.has("groups") && !StringUtils.equals("specified_groups", GrouperUtil.jsonJacksonGetString(roleNode, "assignment_scope"))) {
+          mockServiceResponse.setResponseCode(400);
+          mockServiceResponse.setContentType("application/json");
+          mockServiceResponse.setResponseBody("{\"description\":\"Validation failed\",\"errors\":[{\"field\":\"roles\",\"message\":\"{message: :groups_invalid_for_assignment_scope, code: :invalid_value, nested_field: :groups}\",\"code\":\"invalid_value\"}]}");
+          return;
+        }
+      }
       freshAgentUser.setRolesJson(GrouperUtil.jsonJacksonToString(rolesNode));
     }
 
@@ -843,7 +872,7 @@ public class FreshAgentMockServiceHandler extends MockServiceHandler {
       if (userJsonNode.has(readOnlyJsonField)) {
         mockServiceResponse.setResponseCode(400);
         mockServiceResponse.setContentType("application/json");
-        mockServiceResponse.setResponseBody("{\"description\":\"Validation failed\",\"errors\":[{\"field\":\"" + readOnlyJsonField + "\",\"message\":\"Unexpected/invalid field in request\"}]}");
+        mockServiceResponse.setResponseBody("{\"description\":\"Validation failed\",\"errors\":[{\"field\":\"" + readOnlyJsonField + "\",\"message\":\"Unexpected/invalid field in request\",\"code\":\"invalid_field\"}]}");
         return;
       }
     }

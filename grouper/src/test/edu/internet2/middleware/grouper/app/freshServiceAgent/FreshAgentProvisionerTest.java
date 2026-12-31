@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
 import edu.internet2.middleware.grouper.GrouperSession;
@@ -3311,6 +3313,90 @@ public class FreshAgentProvisionerTest extends GrouperProvisioningBaseTest {
     }
     user = FreshAgentApiCommands.retrieveAgentUserById("freshServiceDev", userId, false);
     assertTrue(user.hasRoleId(1L));
+  }
+
+  /**
+   * Freshservice returns "groups": [] on roles that are not specified_groups, but gives an error if groups is
+   * sent back on those roles.  Add and remove a role on an agent who has other roles.  The groups of a
+   * specified_groups role are kept
+   */
+  public void testAddRemoveAgentRoleGroupsInvalidForAssignmentScope() {
+
+    FreshAgentProvisionerTestUtils.setupFreshAgentExternalSystem();
+
+    insertMockRole(1L, "Default agent");
+    insertMockRole(101L, "Help desk");
+    insertMockRole(102L, "Specified groups role");
+
+    FreshAgentUser userToCreate = new FreshAgentUser();
+    userToCreate.setFirstName("John");
+    userToCreate.setLastName("Smith");
+    userToCreate.setEmail("jsmith@test.edu");
+    userToCreate.setRolesJson("[{\"role_id\":1,\"assignment_scope\":\"entire_helpdesk\"},"
+        + "{\"role_id\":102,\"assignment_scope\":\"specified_groups\",\"groups\":[1001,1002]}]");
+    Long userId = FreshAgentApiCommands.createAgentUser("freshServiceDev", userToCreate, true).getId();
+
+    // the agent comes back with an empty groups array on the entire_helpdesk role
+    FreshAgentUser user = FreshAgentApiCommands.retrieveAgentUserById("freshServiceDev", userId, false);
+    assertEquals("[]", retrieveRoleGroups(user, 1L));
+    assertEquals("[1001,1002]", retrieveRoleGroups(user, 102L));
+
+    FreshAgentApiCommands.addAgentRole("freshServiceDev", userId, 101L, "entire_helpdesk");
+
+    user = FreshAgentApiCommands.retrieveAgentUserById("freshServiceDev", userId, false);
+    assertTrue(user.hasRoleId(1L));
+    assertTrue(user.hasRoleId(101L));
+    assertEquals("[1001,1002]", retrieveRoleGroups(user, 102L));
+
+    FreshAgentApiCommands.removeAgentRole("freshServiceDev", userId, 101L, 1L, "entire_helpdesk");
+
+    user = FreshAgentApiCommands.retrieveAgentUserById("freshServiceDev", userId, false);
+    assertTrue(user.hasRoleId(1L));
+    assertFalse(user.hasRoleId(101L));
+    assertEquals("[1001,1002]", retrieveRoleGroups(user, 102L));
+  }
+
+  /**
+   * updating an attribute GETs the agent and PUTs it back, that should not send the roles in a way that
+   * Freshservice does not allow (see testAddRemoveAgentRoleGroupsInvalidForAssignmentScope), or change them
+   */
+  public void testUpdateAgentUserGroupsInvalidForAssignmentScope() {
+
+    FreshAgentProvisionerTestUtils.setupFreshAgentExternalSystem();
+
+    FreshAgentUser userToCreate = new FreshAgentUser();
+    userToCreate.setFirstName("John");
+    userToCreate.setLastName("Smith");
+    userToCreate.setEmail("jsmith@test.edu");
+    userToCreate.setRolesJson("[{\"role_id\":1,\"assignment_scope\":\"entire_helpdesk\"},"
+        + "{\"role_id\":102,\"assignment_scope\":\"specified_groups\",\"groups\":[1001,1002]}]");
+    Long userId = FreshAgentApiCommands.createAgentUser("freshServiceDev", userToCreate, true).getId();
+
+    FreshAgentUser userToUpdate = new FreshAgentUser();
+    userToUpdate.setId(userId);
+    userToUpdate.setJobTitle("Engineer");
+    FreshAgentApiCommands.updateAgentUser("freshServiceDev", userToUpdate, GrouperUtil.toSet("jobTitle"));
+
+    FreshAgentUser user = FreshAgentApiCommands.retrieveAgentUserById("freshServiceDev", userId, false);
+    assertEquals("Engineer", user.getJobTitle());
+    assertEquals("John", user.getFirstName());
+    assertEquals("[]", retrieveRoleGroups(user, 1L));
+    assertEquals("[1001,1002]", retrieveRoleGroups(user, 102L));
+  }
+
+  /**
+   * @param user
+   * @param roleId
+   * @return the groups array of a role of the agent as json, or null if the agent does not have the role
+   */
+  private static String retrieveRoleGroups(FreshAgentUser user, long roleId) {
+    JsonNode rolesNode = GrouperUtil.jsonJacksonNode(user.getRolesJson());
+    for (int i = 0; i < rolesNode.size(); i++) {
+      if (roleId == GrouperUtil.jsonJacksonGetLong(rolesNode.get(i), "role_id")) {
+        return GrouperUtil.jsonJacksonToString(rolesNode.get(i).get("groups"));
+      }
+    }
+    return null;
   }
 
   /**
