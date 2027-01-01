@@ -239,6 +239,72 @@ public class TrueFoundryProvisioningTargetNativeSyncTest extends GrouperTest {
         GrouperUtil.jsonJacksonNode(ROLE_CAPTURE_JSON)).getAttributes().get("isDefault"));
   }
 
+  // ===================== GRP-7710: manage-filter tags are always captured =====================
+
+  /**
+   * GRP-7710: an operator-configured {@code nativeAttributesEntities} list replaces the defaults, but
+   * active and email are still captured, so the sync-back filter can always tell an inactive user or
+   * an ignored email from a managed user.
+   */
+  public void testBuildNativeUserKeepsManageFilterTagsWithOperatorConfig() {
+    TrueFoundryProvisioningTargetNativeSync sync = new TrueFoundryProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsEntities() {
+        return Arrays.asList(attr("tenantName", null, null));
+      }
+    };
+    GrouperProvisioningTargetNativeUser bean =
+        sync.buildNativeUserFromJson(GrouperUtil.jsonJacksonNode(USER_JSON));
+
+    assertEquals("upenn-prod", bean.getAttributes().get("tenantName"));
+    assertEquals(Boolean.TRUE, bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_ACTIVE));
+    assertEquals("abc@school.edu", bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_EMAIL));
+  }
+
+  /** GRP-7710: a deactivated user is tagged {@code active=false} in the capture. */
+  public void testBuildNativeUserTagsInactive() {
+    JsonNode inactive = GrouperUtil.jsonJacksonNode(
+        "{\"id\":\"u-9\",\"email\":\"gone@school.edu\",\"active\":false}");
+    GrouperProvisioningTargetNativeUser bean = new TrueFoundryProvisioningTargetNativeSync()
+        .buildNativeUserFromJson(inactive);
+
+    assertEquals("u-9", bean.getTargetId());
+    assertEquals(Boolean.FALSE, bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_ACTIVE));
+  }
+
+  /**
+   * GRP-7710: the role {@code resourceType} the DAO filters on is captured with no operator config
+   * (only account and tenant scoped roles are managed).
+   */
+  public void testBuildNativeGroupCapturesResourceTypeByDefault() {
+    GrouperProvisioningTargetNativeGroup bean = new TrueFoundryProvisioningTargetNativeSync()
+        .buildNativeGroupFromJson(GrouperUtil.jsonJacksonNode(ROLE_CAPTURE_JSON));
+
+    assertEquals("account", bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_RESOURCE_TYPE));
+    assertEquals("member", bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_NAME));
+    assertEquals("role", bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_GROUP_TYPE));
+  }
+
+  /**
+   * GRP-7710: an operator-configured {@code nativeAttributesGroups} list still captures name,
+   * groupType and resourceType.
+   */
+  public void testBuildNativeGroupKeepsManageFilterTagsWithOperatorConfig() {
+    TrueFoundryProvisioningTargetNativeSync sync = new TrueFoundryProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsGroups() {
+        return Arrays.asList(attr("isDefault", null, null));
+      }
+    };
+    GrouperProvisioningTargetNativeGroup bean =
+        sync.buildNativeGroupFromJson(GrouperUtil.jsonJacksonNode(ROLE_CAPTURE_JSON));
+
+    assertEquals(Boolean.TRUE, bean.getAttributes().get("isDefault"));
+    assertEquals("member", bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_NAME));
+    assertEquals("role", bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_GROUP_TYPE));
+    assertEquals("account", bean.getAttributes().get(TrueFoundryProvisioningTargetNativeSync.ATTR_RESOURCE_TYPE));
+  }
+
   // ===================== static dispatchers (no provisioner on ThreadLocal) =====================
 
   public void testCaptureUserJsonFromCurrentProvisionerNoCrashWhenNoProvisioner() {

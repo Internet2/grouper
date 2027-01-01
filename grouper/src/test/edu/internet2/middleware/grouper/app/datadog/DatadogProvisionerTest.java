@@ -10,10 +10,12 @@ import java.util.Set;
 import edu.internet2.middleware.grouper.Group;
 import edu.internet2.middleware.grouper.GroupSave;
 import edu.internet2.middleware.grouper.GrouperSession;
+import edu.internet2.middleware.grouper.MemberFinder;
 import edu.internet2.middleware.grouper.Stem;
 import edu.internet2.middleware.grouper.StemSave;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningAttributeValue;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningBaseTest;
+import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningOutput;
 import edu.internet2.middleware.grouper.app.provisioning.GrouperProvisioningService;
 import edu.internet2.middleware.grouper.helper.SubjectTestHelper;
 import edu.internet2.middleware.grouper.internal.util.GrouperUuid;
@@ -2128,9 +2130,9 @@ public class DatadogProvisionerTest extends GrouperProvisioningBaseTest {
   // testBoxGroupDeleteConvergesNextRead). Seed group + SUBJ0 + their membership into the mirror, then
   // delete the group in Grouper. The Datadog config already enables all delete axes, so pass A pushes
   // the deletes to the target (group + now-orphaned user disabled + membership removed) and pass B
-  // re-reads: the user is gone from the active-user listing (disabled users are filtered out of
-  // retrieveUsers), the group and membership are gone, and the full-replace flush drops all three
-  // mirror rows.
+  // re-reads: the group and membership are gone, and the full-replace flush drops both mirror rows.
+  // GRP-7710: the disabled user stays in the mirror, tagged disabled=true (retrieveUsers captures it
+  // before the disabled filter).
   // -----------------------------------------------------------------------------------------
 
   public void testDatadogTeamGroupDeleteConvergesNextRead() {
@@ -2175,14 +2177,16 @@ public class DatadogProvisionerTest extends GrouperProvisioningBaseTest {
       // pass A: the delete writes hit the Datadog target (group deleted, orphaned user disabled,
       // membership removed)
       assertEquals(0, fullProvision().getRecordsWithErrors());
-      // pass B: the re-read no longer sees the group/membership and the disabled user is filtered
-      // out of the active-user listing; the full-replace flush drops their mirror rows
+      // pass B: the re-read no longer sees the group/membership; the full-replace flush drops their
+      // mirror rows. The disabled SUBJ0 is still captured (GRP-7710), tagged disabled=true
       assertEquals(0, fullProvision().getRecordsWithErrors());
 
       assertEquals("group dropped from the mirror after the re-read pass", 0,
           countSyncBack(configId, "grouper_prov_group"));
-      assertEquals("orphaned SUBJ0 dropped from the mirror after the re-read pass", 0,
+      assertEquals("disabled SUBJ0 stays in the mirror (GRP-7710: captured before the disabled filter)", 1,
           countSyncBack(configId, "grouper_prov_user"));
+      assertEquals("disabled SUBJ0 is tagged disabled=true in the mirror", Long.valueOf(1L),
+          mirroredUserAttributeInteger(configId, userId0, DatadogProvisioningTargetNativeSync.ATTR_DISABLED));
       assertEquals("membership dropped from the mirror after the re-read pass", 0,
           countSyncBack(configId, "grouper_prov_mship"));
 
@@ -2333,17 +2337,22 @@ public class DatadogProvisionerTest extends GrouperProvisioningBaseTest {
 
       attachProvisioningSub(stem);
 
-      // seed: group + SUBJ0 + the one membership in the mirror
+      // seed: group + SUBJ0 + the one membership in the mirror. SUBJ1 is in the mock but not yet in
+      // the group, so pass 1 disables it (deleteEntitiesIfNotExistInGrouper). GRP-7710: pass 2 still
+      // captures it, tagged disabled=true, before the disabled filter
       assertEquals(0, fullProvision().getRecordsWithErrors());
       assertEquals(0, fullProvision().getRecordsWithErrors());
       assertEquals("seed: group", 1, countSyncBack(configId, "grouper_prov_group"));
-      assertEquals("seed: SUBJ0", 1, countSyncBack(configId, "grouper_prov_user"));
+      assertEquals("seed: SUBJ0 and the disabled SUBJ1", 2, countSyncBack(configId, "grouper_prov_user"));
+      assertEquals("seed: disabled SUBJ1 is tagged disabled=true in the mirror", Long.valueOf(1L),
+          mirroredUserAttributeInteger(configId, userId1, DatadogProvisioningTargetNativeSync.ATTR_DISABLED));
       assertEquals("seed: the single membership", 1, countSyncBack(configId, "grouper_prov_mship"));
 
       // add SUBJ1 to the already-provisioned group
       testGroup.addMember(SubjectTestHelper.SUBJ1, false);
 
-      // pass A: the membership insert hits the target (SUBJ1's user already exists in the mock)
+      // pass A: the membership insert hits the target (SUBJ1's user already exists in the mock, and
+      // is re-enabled)
       assertEquals(0, fullProvision().getRecordsWithErrors());
       // capture-on-write: the add is already in the mirror after the write pass, before any re-read
       assertEquals("add converges on the write pass via capture-on-write (before any re-read)", 2,
@@ -3001,7 +3010,9 @@ public class DatadogProvisionerTest extends GrouperProvisioningBaseTest {
 
       attachProvisioningSub(stem);
 
-      // seed via full sync: group + SUBJ0 + SUBJ1 + their memberships in the mirror
+      // seed via full sync: group + SUBJ0 + SUBJ1 + their memberships in the mirror. SUBJ2 is in the
+      // mock but not in the group, so pass 1 disables it (deleteEntitiesIfNotExistInGrouper).
+      // GRP-7710: pass 2 still captures it, tagged disabled=true, before the disabled filter
       assertEquals(0, fullProvision().getRecordsWithErrors());
       assertEquals(0, fullProvision().getRecordsWithErrors());
 
@@ -3012,7 +3023,9 @@ public class DatadogProvisionerTest extends GrouperProvisioningBaseTest {
       int provUserRowsBefore = countSyncBack(configId, "grouper_prov_user");
       int provMshipRowsBefore = countSyncBack(configId, "grouper_prov_mship");
       assertTrue("seed should have >=1 prov_group row", provGroupRowsBefore >= 1);
-      assertEquals("seed should have 2 prov_user rows", 2, provUserRowsBefore);
+      assertEquals("seed should have 3 prov_user rows (SUBJ0, SUBJ1, and the disabled SUBJ2)", 3, provUserRowsBefore);
+      assertEquals("disabled SUBJ2 is tagged disabled=true in the mirror", Long.valueOf(1L),
+          mirroredUserAttributeInteger(configId, userId2, DatadogProvisioningTargetNativeSync.ATTR_DISABLED));
       assertEquals("seed should have 2 prov_mship rows", 2, provMshipRowsBefore);
 
       // prime the changelog consumer: its FIRST run only initializes its changelog position
@@ -3034,7 +3047,8 @@ public class DatadogProvisionerTest extends GrouperProvisioningBaseTest {
       // membership rows can transiently clear, re-converging only on the next full sync (the same
       // 1-cycle lag for which SCIM disables its object incremental test).
 
-      // (b) the newly added member's user object is captured (object capture via the per-id re-read)
+      // (b) the newly added member's user object is still captured (object capture via the per-id
+      // re-read; it was already in the mirror as disabled, so the row count stays 3)
       assertEquals("SUBJ2's user object should be captured into prov_user this incremental cycle", 3,
           countSyncBack(configId, "grouper_prov_user"));
 
@@ -3051,6 +3065,135 @@ public class DatadogProvisionerTest extends GrouperProvisioningBaseTest {
     } finally {
 
     }
+  }
+
+  /**
+   * GRP-7710: the sync-back mirror reflects the target, not Grouper's managed view. A service account
+   * and a disabled user that the DAO declines to manage are still captured into grouper_prov_user,
+   * tagged with the fields the manage filters decide on (serviceAccount, disabled), and unlinked from
+   * any Grouper member. Reconcile is unchanged: the daemon still does not see them, so it leaves them
+   * alone in the target.
+   */
+  public void testDatadogSyncBackCapturesUnmanagedUsersTagged() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    String configId = "datadogProvisioner";
+    GrouperSession grouperSession = setupDatadogSyncBack(teamProvisionerConfig());
+
+    String userId0 = GrouperUuid.getUuid();
+    createMockUsers(userId0, null, null);
+    String serviceAccountId = GrouperUuid.getUuid();
+    new GcDbAccess().connectionName("grouper").sql("insert into mock_datadog_user (id, email, name, title, disabled, service_account) values (?, ?, ?, ?, ?, ?)")
+        .addBindVar(serviceAccountId).addBindVar("ci.bot@example.edu").addBindVar("CI Bot").addBindVar(null).addBindVar("F").addBindVar("T").executeSql();
+    String disabledUserId = GrouperUuid.getUuid();
+    new GcDbAccess().connectionName("grouper").sql("insert into mock_datadog_user (id, email, name, title, disabled, service_account) values (?, ?, ?, ?, ?, ?)")
+        .addBindVar(disabledUserId).addBindVar("former.user@example.edu").addBindVar("Former User").addBindVar(null).addBindVar("T").addBindVar("F").executeSql();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    attachProvisioningSub(stem);
+
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+
+    GcGrouperSync gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, configId);
+    long syncInternalId = gcGrouperSync.getInternalId();
+
+    assertEquals("service account captured into the mirror, unlinked", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_user "
+            + "where grouper_sync_internal_id = ? and target_user_id = ? and member_internal_id is null")
+        .addBindVar(syncInternalId).addBindVar(serviceAccountId).select(int.class).intValue());
+    assertEquals("disabled user captured into the mirror, unlinked", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_user "
+            + "where grouper_sync_internal_id = ? and target_user_id = ? and member_internal_id is null")
+        .addBindVar(syncInternalId).addBindVar(disabledUserId).select(int.class).intValue());
+
+    assertEquals("service account tagged serviceAccount=true", Long.valueOf(1L),
+        mirroredUserAttributeInteger(configId, serviceAccountId, DatadogProvisioningTargetNativeSync.ATTR_SERVICE_ACCOUNT));
+    assertEquals("disabled user tagged disabled=true", Long.valueOf(1L),
+        mirroredUserAttributeInteger(configId, disabledUserId, DatadogProvisioningTargetNativeSync.ATTR_DISABLED));
+    assertEquals("disabled user tagged serviceAccount=false", Long.valueOf(0L),
+        mirroredUserAttributeInteger(configId, disabledUserId, DatadogProvisioningTargetNativeSync.ATTR_SERVICE_ACCOUNT));
+
+    // reconcile unchanged: neither was disabled, re-enabled, or added to the team in the target
+    assertEquals("service account still enabled in the target", "F", new GcDbAccess().connectionName("grouper")
+        .sql("select disabled from mock_datadog_user where id = ?").addBindVar(serviceAccountId).select(String.class));
+    assertEquals("disabled user still disabled in the target", "T", new GcDbAccess().connectionName("grouper")
+        .sql("select disabled from mock_datadog_user where id = ?").addBindVar(disabledUserId).select(String.class));
+    assertEquals("neither is a team member in the target", 0, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_datadog_membership where user_id in (?, ?)")
+        .addBindVar(serviceAccountId).addBindVar(disabledUserId).select(int.class).intValue());
+  }
+
+  /**
+   * GRP-7710: a provisionable person whose email belongs to a Datadog service account. The user
+   * lookups skip service accounts, so the user looks missing and the create gets a 409. Instead of an
+   * "already exists" error that fails on every run, the entity is skipped (SKP, not an error by
+   * default) with a message that names the service account, and the daemon stays green. The service
+   * account itself is captured into the mirror, tagged serviceAccount=true.
+   */
+  public void testDatadogInsertCollidingWithServiceAccountIsSkipped() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    String configId = "datadogProvisioner";
+    GrouperSession grouperSession = setupDatadogSyncBack(teamProvisionerConfig());
+
+    String subj0Email = "test.subject.0@somewhere.someSchool.edu";
+    String serviceAccountId = GrouperUuid.getUuid();
+    new GcDbAccess().connectionName("grouper").sql("insert into mock_datadog_user (id, email, name, title, disabled, service_account) values (?, ?, ?, ?, ?, ?)")
+        .addBindVar(serviceAccountId).addBindVar(subj0Email).addBindVar("Service Account").addBindVar(null).addBindVar("F").addBindVar("T").executeSql();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    attachProvisioningSub(stem);
+
+    GrouperProvisioningOutput out = fullProvision(configId, true);
+    assertFalse("a skipped object does not fail the daemon", "ERROR".equals(out.getHib3GrouperLoaderLog().getStatus()));
+
+    // the target is unchanged: still one record with that email, still a service account
+    assertEquals(1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_datadog_user where email = ?").addBindVar(subj0Email).select(int.class).intValue());
+    assertEquals("T", new GcDbAccess().connectionName("grouper")
+        .sql("select service_account from mock_datadog_user where id = ?").addBindVar(serviceAccountId).select(String.class));
+
+    String subj0MemberId = MemberFinder.findBySubject(grouperSession, SubjectTestHelper.SUBJ0, true).getId();
+    List<Object[]> errorRows = new GcDbAccess().connectionName("grouper")
+        .sql("select error_code, error_message from grouper_sync_member "
+            + "where grouper_sync_id = (select id from grouper_sync where provisioner_name = ?) and member_id = ?")
+        .addBindVar(configId).addBindVar(subj0MemberId).selectList(Object[].class);
+    assertEquals(1, errorRows.size());
+    String errorCode = (String) errorRows.get(0)[0];
+    String errorMessage = (String) errorRows.get(0)[1];
+    assertEquals("colliding insert is skipped (SKP)", "SKP", errorCode);
+    assertNotNull(errorMessage);
+    assertTrue("error message names the service account id: " + errorMessage, errorMessage.contains(serviceAccountId));
+    assertTrue("error message says it is a service account: " + errorMessage, errorMessage.toLowerCase().contains("service account"));
+
+    // the service account is captured into the mirror, tagged serviceAccount=true
+    assertEquals("conflicting service account tagged serviceAccount=true in the mirror", Long.valueOf(1L),
+        mirroredUserAttributeInteger(configId, serviceAccountId, DatadogProvisioningTargetNativeSync.ATTR_SERVICE_ACCOUNT));
+  }
+
+  /**
+   * value_integer of a mirrored user attribute (booleans are stored as 1/0), or null if not captured
+   */
+  private Long mirroredUserAttributeInteger(String configId, String targetUserId, String attributeName) {
+    List<Long> values = new GcDbAccess().connectionName("grouper")
+        .sql("select value_integer from grouper_prov_user_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and target_user_id = ? and attribute_name = ?")
+        .addBindVar(configId).addBindVar(targetUserId).addBindVar(attributeName).selectList(Long.class);
+    return values.isEmpty() ? null : values.get(0);
   }
 
 }

@@ -1139,6 +1139,65 @@ public class RemedyProvisionerTest extends GrouperProvisioningBaseTest {
   }
 
   /**
+   * GRP-7710: the sync-back mirror reflects the target, not Grouper's managed view. A permission
+   * group which is not Enabled, which the DAO declines to manage, is still captured into
+   * grouper_prov_group, tagged with its status, and unlinked from any Grouper group. Grouper's own
+   * Enabled testGroup is tagged status=Enabled.
+   */
+  public void testRemedySyncBackCapturesDisabledGroupTagged() {
+
+    String configId = "myRemedyProvisioner";
+    setupRemedySyncBack(configId, null);
+
+    GrouperSession grouperSession = GrouperSession.startRootSession();
+
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_remedy_group (permission_group, permission_group_id, status) values ('disabledGroupNotManaged', 999005, 'Disabled')")
+        .executeSql();
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignName("test:testGroup").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    GrouperProvisioningAttributeValue attributeValue = new GrouperProvisioningAttributeValue();
+    attributeValue.setDirectAssignment(true);
+    attributeValue.setDoProvision(configId);
+    attributeValue.setTargetName(configId);
+    attributeValue.setStemScopeString("sub");
+    GrouperProvisioningService.saveOrUpdateProvisioningAttributes(attributeValue, stem);
+
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+
+    GcGrouperSync gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, configId);
+    long syncInternalId = gcGrouperSync.getInternalId();
+
+    assertEquals("disabled group captured into the mirror, unlinked", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_group "
+            + "where grouper_sync_internal_id = ? and target_group_id = ? and group_internal_id is null")
+        .addBindVar(syncInternalId).addBindVar("999005").select(int.class).intValue());
+    assertEquals("disabled group tagged with its status", "Disabled", mirroredGroupStatus(configId, "999005"));
+    assertEquals("Grouper's testGroup tagged status=Enabled", "Enabled", mirroredGroupStatus(configId, "123456"));
+
+    // no membership is read or written for the disabled group
+    assertEquals(0, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_remedy_membership where permission_group_id = 999005").select(int.class).intValue());
+  }
+
+  /**
+   * value_string of the captured status of a mirrored group, or null
+   */
+  private String mirroredGroupStatus(String configId, String targetGroupId) {
+    List<String> values = new GcDbAccess().connectionName("grouper")
+        .sql("select value_string from grouper_prov_group_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and target_group_id = ? and attribute_name = ?")
+        .addBindVar(configId).addBindVar(targetGroupId).addBindVar(GrouperRemedyProvisioningTargetNativeSync.ATTR_STATUS)
+        .selectList(String.class);
+    return values.isEmpty() ? null : values.get(0);
+  }
+
+  /**
    * Strict-native capture on the MEMBERSHIP axis, Remedy analogue of Box's
    * testBoxFullSyncCapturesMembershipsFromOrphanGroup. An orphan group with an orphan member (neither
    * known to Grouper) is wired in the Remedy mock as an Enabled membership row.

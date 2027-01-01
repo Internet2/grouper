@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -485,6 +486,12 @@ public class DatadogApiCommands {
 
         for (int i = 0; i < (dataArray == null ? 0 : dataArray.size()); i++) {
           JsonNode userDataNode = dataArray.get(i);
+          // generic provisioner sync-back: register the user from the raw JSON:API envelope (full
+          // fidelity, not the lossy typed bean) while the JSON node is in scope. GRP-7710: captured
+          // before the service account / disabled / ignored skips, so the mirror shows what is in the
+          // target (tagged with service_account and disabled); the DAO filters when it uses the mirror.
+          // No-op outside a Datadog provisioning cycle.
+          DatadogProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userDataNode);
           DatadogUser datadogUser = DatadogUser.fromJson(userDataNode);
           // filter out service accounts
           if (datadogUser.getServiceAccount() != null && datadogUser.getServiceAccount()) {
@@ -501,10 +508,6 @@ public class DatadogApiCommands {
             continue;
           }
           results.add(datadogUser);
-          // generic provisioner sync-back: register the user from the raw JSON:API envelope (full
-          // fidelity, not the lossy typed bean) while the JSON node is in scope. No-op outside a
-          // Datadog provisioning cycle.
-          DatadogProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userDataNode);
         }
 
         // live progress: pages users over many slow WS calls with no total available, so report
@@ -558,26 +561,12 @@ public class DatadogApiCommands {
         datadogSettings.assertNotIgnoredUserEmail(email);
       }
 
-      int[] returnCode = new int[] { -1 };
-
-      String urlSuffix = "/api/v2/users?filter=" + GrouperUtil.escapeUrlEncode(email);
-
-      JsonNode jsonNode = executeMethod(debugMap, "retrieveUserByEmail", "GET", configId, urlSuffix,
-          GrouperUtil.toSet(200), returnCode, null, null, false);
-
-      if (jsonNode == null) {
-        return null;
-      }
-
-      ArrayNode dataArray = (ArrayNode) GrouperUtil.jsonJacksonGetNode(jsonNode, "data");
+      ArrayNode dataArray = retrieveUserNodesByFilter(debugMap, configId, email);
       if (dataArray == null || dataArray.size() == 0) {
         return null;
       }
 
       List<DatadogUser> matchingUsers = new ArrayList<DatadogUser>();
-      // keep the raw JSON:API envelope for each matched user in lock-step with the bean, so the
-      // generic provisioner sync-back can capture from the full-fidelity JSON below.
-      List<JsonNode> matchingUserNodes = new ArrayList<JsonNode>();
 
       for (int i = 0; i < dataArray.size(); i++) {
         JsonNode userDataNode = dataArray.get(i);
@@ -601,7 +590,6 @@ public class DatadogApiCommands {
         }
 
         matchingUsers.add(datadogUser);
-        matchingUserNodes.add(userDataNode);
       }
 
       if (matchingUsers.size() == 0) {
@@ -621,12 +609,74 @@ public class DatadogApiCommands {
         throw new RuntimeException(sb.toString().trim());
       }
 
-      // generic provisioner sync-back: register the single matched user from the raw JSON:API
-      // envelope while it is in scope (single-user read by email). No-op outside a Datadog cycle.
-      DatadogProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(matchingUserNodes.get(0));
-
       return matchingUsers.get(0);
 
+    } catch (RuntimeException re) {
+      debugMap.put("exception", GrouperClientUtils.getFullStackTrace(re));
+      throw re;
+    } finally {
+      DatadogLog.datadogLog(debugMap, startTime);
+    }
+  }
+
+  /**
+   * GET /api/v2/users?filter=... and capture every user returned for sync-back, before any service
+   * account / disabled / email match filtering (GRP-7710)
+   * @param debugMap
+   * @param configId the id of the external system
+   * @param email the email to filter on
+   * @return the JSON:API envelopes of the users returned, or null
+   */
+  private static ArrayNode retrieveUserNodesByFilter(Map<String, Object> debugMap, String configId, String email) {
+
+    String urlSuffix = "/api/v2/users?filter=" + GrouperUtil.escapeUrlEncode(email);
+
+    JsonNode jsonNode = executeMethod(debugMap, "retrieveUserByEmail", "GET", configId, urlSuffix,
+        GrouperUtil.toSet(200), new int[] { -1 }, null, null, false);
+
+    if (jsonNode == null) {
+      return null;
+    }
+
+    ArrayNode dataArray = (ArrayNode) GrouperUtil.jsonJacksonGetNode(jsonNode, "data");
+
+    for (int i = 0; i < (dataArray == null ? 0 : dataArray.size()); i++) {
+      // generic provisioner sync-back: register the user from the raw JSON:API envelope while it is
+      // in scope. GRP-7710: every user the target returns is captured, including service accounts and
+      // disabled users (tagged with service_account and disabled), so duplicate identities are
+      // visible in the mirror. No-op outside a Datadog provisioning cycle.
+      DatadogProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(dataArray.get(i));
+    }
+    return dataArray;
+  }
+
+  /**
+   * GRP-7710: find a service account by email or handle, to explain a 409 on user create (the user
+   * lookups skip service accounts)
+   * @param configId the id of the external system
+   * @param email the email address
+   * @return the service account with that email or handle, or null
+   */
+  private static DatadogUser retrieveServiceAccountByEmail(String configId, String email) {
+    if (StringUtils.isBlank(email)) {
+      return null;
+    }
+    Map<String, Object> debugMap = new LinkedHashMap<String, Object>();
+    debugMap.put("method", "retrieveServiceAccountByEmail");
+    long startTime = System.nanoTime();
+    try {
+      ArrayNode dataArray = retrieveUserNodesByFilter(debugMap, configId, email);
+      for (int i = 0; i < (dataArray == null ? 0 : dataArray.size()); i++) {
+        DatadogUser datadogUser = DatadogUser.fromJson(dataArray.get(i));
+        if (datadogUser != null && datadogUser.getServiceAccount() != null && datadogUser.getServiceAccount()
+            && (Strings.CI.equals(email, datadogUser.getEmail())
+                || Strings.CI.equals(email, datadogUser.getHandle()))) {
+          debugMap.put("found", true);
+          return datadogUser;
+        }
+      }
+      debugMap.put("found", false);
+      return null;
     } catch (RuntimeException re) {
       debugMap.put("exception", GrouperClientUtils.getFullStackTrace(re));
       throw re;
@@ -746,7 +796,22 @@ public class DatadogApiCommands {
       int[] returnCode = new int[] { -1 };
 
       JsonNode responseNode = executeMethod(debugMap, "createUser", "POST", configId, "/api/v2/users",
-          GrouperUtil.toSet(201), returnCode, jsonToSend, null, false);
+          GrouperUtil.toSet(201, 409), returnCode, jsonToSend, null, false);
+
+      if (returnCode[0] == 409) {
+        // GRP-7710: the user lookups skip service accounts, so a service account with this email looks
+        // like a missing user and the create is attempted every run.  Say so, so it is not a blind
+        // duplicate error
+        DatadogUser serviceAccount = retrieveServiceAccountByEmail(configId, datadogUser.getEmail());
+        if (serviceAccount != null) {
+          throw new DatadogTargetObjectNotManagedException("User already exists: "
+              + datadogUser.getEmail() + ". The email belongs to a Datadog service account (id "
+              + serviceAccount.getId() + ", service_account=true). Grouper does not manage service "
+              + "accounts, so this user cannot be created.  Remove the person from the provisionable "
+              + "population, or change the email of the service account in Datadog.");
+        }
+        throw new RuntimeException("User already exists: " + datadogUser.getEmail());
+      }
 
       JsonNode dataNode = GrouperUtil.jsonJacksonGetNode(responseNode, "data");
       return DatadogUser.fromJson(dataNode);
@@ -834,6 +899,15 @@ public class DatadogApiCommands {
 
         for (int i = 0; i < (dataArray == null ? 0 : dataArray.size()); i++) {
           JsonNode roleDataNode = dataArray.get(i);
+          // generic provisioner sync-back: register the group from the raw JSON:API envelope (full
+          // fidelity, not the lossy typed bean) while the JSON node is in scope. groupType is not in
+          // the Datadog response JSON, so overlay the known type ("role") onto a copy of the envelope
+          // -- matching the typed bean's setGroupType("role") -- so the default capture writes it.
+          // GRP-7710: captured before the ignored-role skip, so the mirror shows what is in the
+          // target; the DAO filters when it uses the mirror.
+          // No-op outside a Datadog provisioning cycle.
+          DatadogProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(
+              DatadogProvisioningTargetNativeSync.nodeWithGroupType(roleDataNode, "role"));
           DatadogGroup datadogGroup = DatadogGroup.fromJson(roleDataNode);
           datadogGroup.setGroupType("role");
 
@@ -843,13 +917,6 @@ public class DatadogApiCommands {
           }
 
           results.add(datadogGroup);
-          // generic provisioner sync-back: register the group from the raw JSON:API envelope (full
-          // fidelity, not the lossy typed bean) while the JSON node is in scope. groupType is not in
-          // the Datadog response JSON, so overlay the known type ("role") onto a copy of the envelope
-          // -- matching the typed bean's setGroupType("role") -- so the default capture writes it.
-          // No-op outside a Datadog provisioning cycle.
-          DatadogProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(
-              DatadogProvisioningTargetNativeSync.nodeWithGroupType(roleDataNode, "role"));
         }
 
         // live progress: pages groups over many slow WS calls with no total available, so report
@@ -1059,6 +1126,11 @@ public class DatadogApiCommands {
 
         for (int i = 0; i < (dataArray == null ? 0 : dataArray.size()); i++) {
           JsonNode userDataNode = dataArray.get(i);
+          // generic provisioner sync-back: role members are returned as full user envelopes; capture
+          // the user from the raw JSON:API envelope (full fidelity, not the lossy typed bean) while
+          // the JSON node is in scope. GRP-7710: captured before the service account / ignored skips
+          // (tagged with service_account). No-op outside a Datadog provisioning cycle.
+          DatadogProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userDataNode);
           DatadogUser datadogUser = DatadogUser.fromJson(userDataNode);
 
           // filter out service accounts
@@ -1072,10 +1144,6 @@ public class DatadogApiCommands {
             continue;
           }
           results.add(datadogUser);
-          // generic provisioner sync-back: role members are returned as full user envelopes; capture
-          // the user from the raw JSON:API envelope (full fidelity, not the lossy typed bean) while
-          // the JSON node is in scope. No-op outside a Datadog provisioning cycle.
-          DatadogProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userDataNode);
         }
 
         // live progress: pages memberships over many slow WS calls with no total available, so report

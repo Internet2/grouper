@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -38,6 +39,11 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
  * below are relative to that inner object (e.g. {@code /name}, {@code /email}, and the
  * target-id at {@code /id}), exactly the shape {@code FreshAgentGroup.fromJson} /
  * {@code FreshAgentUser.fromJson} parse.
+ *
+ * <p>GRP-7710: the mirror reflects the target, not the DAO's managed view. Every agent a read method
+ * gets back is captured, before the DAO's manage filter (inactive agents), and {@code active} is
+ * always captured. {@link FreshAgentTargetDao} applies the same filter when a full sync is served
+ * from the mirror.
  *
  * <p>Memberships are still group-centric: derived from the agent group's "members" array as typed
  * {@link FreshAgentUser} beans (id only) during DAO translation ({@link #captureMembershipsForGroup}) --
@@ -93,6 +99,41 @@ public class FreshAgentProvisioningTargetNativeSync extends GrouperProvisioningT
   @Override
   protected List<GrouperProvisioningNativeAttributeConfig> getDefaultNativeAttributeConfigsGroups() {
     return DEFAULT_GROUP_ATTRS;
+  }
+
+  /** GRP-7710: agent JSON field, false for a deactivated agent */
+  public static final String ATTR_ACTIVE = "active";
+
+  /**
+   * GRP-7710: user field the DAO's manage filter decides on (inactive agents are not managed). Always
+   * captured, even when an operator configures {@code nativeAttributesEntities}, so a reporting row
+   * shows why the DAO skips an agent and the sync-back filter
+   * ({@link FreshAgentTargetDao#filterTargetEntitiesFromSyncBack}) can apply the same rule.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_ENTITY_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfig(ATTR_ACTIVE)));
+
+  /**
+   * GRP-7710: the operator-configured or default list, plus the manage-filter tag if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsEntities() {
+    List<GrouperProvisioningNativeAttributeConfig> result =
+        new ArrayList<GrouperProvisioningNativeAttributeConfig>(GrouperUtil.nonNull(super.effectiveNativeAttributeConfigsEntities()));
+    for (GrouperProvisioningNativeAttributeConfig requiredConfig : MANAGE_FILTER_ENTITY_ATTRS) {
+      boolean found = false;
+      for (GrouperProvisioningNativeAttributeConfig config : result) {
+        if (config != null && Strings.CS.equals(config.getName(), requiredConfig.getName())) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        result.add(requiredConfig);
+      }
+    }
+    return result;
   }
 
   // ----- build (raw Freshservice JSON -> native-reporting bean) ------------------------

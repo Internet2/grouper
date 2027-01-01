@@ -2,10 +2,13 @@ package edu.internet2.middleware.grouper.app.remedyV2;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningEntity;
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningGroup;
@@ -37,6 +40,53 @@ import edu.internet2.middleware.grouperClient.collections.MultiKey;
 import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncErrorCode;
 
 public class GrouperRemedyTargetDao extends GrouperProvisionerTargetDaoBase {
+
+  /**
+   * GRP-7710: ids of the cache-reconstructed permission groups dropped this run (not Enabled), so
+   * their cached memberships are dropped too
+   */
+  private Set<String> unmanagedGroupIds = new HashSet<String>();
+
+  /**
+   * GRP-7710: the sync-back mirror keeps every permission group the target returns, tagged with
+   * status.  A full sync served from the mirror drops the ones a live retrieve skips: groups which are
+   * not Enabled.  Untagged rows are kept.
+   */
+  @Override
+  public List<ProvisioningGroup> filterTargetGroupsFromSyncBack(List<ProvisioningGroup> targetGroups) {
+    this.unmanagedGroupIds.clear();
+    List<ProvisioningGroup> result = new ArrayList<ProvisioningGroup>();
+    for (ProvisioningGroup targetGroup : GrouperUtil.nonNull(targetGroups)) {
+      if (targetGroup == null) {
+        continue;
+      }
+      String status = targetGroup.retrieveAttributeValueString(GrouperRemedyProvisioningTargetNativeSync.ATTR_STATUS);
+      if (!StringUtils.isBlank(status) && !Strings.CS.equals(GrouperRemedyProvisioningTargetNativeSync.STATUS_ENABLED, status)) {
+        if (!StringUtils.isBlank(targetGroup.getId())) {
+          this.unmanagedGroupIds.add(targetGroup.getId());
+        }
+        continue;
+      }
+      result.add(targetGroup);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7710: drop cached memberships of the permission groups the group sync-back filter dropped.
+   * Called after users and groups are seeded.
+   */
+  @Override
+  public List<ProvisioningMembership> filterTargetMembershipsFromSyncBack(List<ProvisioningMembership> targetMemberships) {
+    List<ProvisioningMembership> result = new ArrayList<ProvisioningMembership>();
+    for (ProvisioningMembership targetMembership : GrouperUtil.nonNull(targetMemberships)) {
+      if (targetMembership == null || this.unmanagedGroupIds.contains(targetMembership.getProvisioningGroupId())) {
+        continue;
+      }
+      result.add(targetMembership);
+    }
+    return result;
+  }
   
   @Override
   public boolean loggingStart() {

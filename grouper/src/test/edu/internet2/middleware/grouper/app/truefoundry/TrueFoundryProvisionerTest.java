@@ -35,7 +35,7 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
 
   public static void main(String[] args) {
 
-    TestRunner.run(new TrueFoundryProvisionerTest("testRetrieveUsers"));
+    TestRunner.run(new TrueFoundryProvisionerTest("testTrueFoundrySyncBackIncrementalNoSpuriousDeletes"));
 
     System.exit(0);
   }
@@ -2021,12 +2021,19 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
 
       attachSyncBackProvisioningAttribute(stem);
 
-      // seed: two full passes converge role-a into grouper_prov_group with the original description
+      // seed: two full passes converge role-a into grouper_prov_group with the original description.
+      // GRP-7710: the ignored default role (read-only-member) is captured too, so there are 2 rows
       assertEquals(0, fullProvision().getRecordsWithErrors());
       assertEquals(0, fullProvision().getRecordsWithErrors());
-      assertEquals("seed: role group", 1, countSyncBack(configId, "grouper_prov_group"));
-      String roleTargetIdBefore = mirroredGroupTargetId(configId);
+      assertEquals("seed: role group and the ignored default role", 2, countSyncBack(configId, "grouper_prov_group"));
+      String roleTargetIdBefore = new GcDbAccess().connectionName("grouper")
+          .sql("select id from mock_truefoundry_group where name = 'role-a'").select(String.class);
       assertNotNull("role should have a target id after seed", roleTargetIdBefore);
+      assertEquals("role-a is in the mirror", 1, new GcDbAccess().connectionName("grouper")
+          .sql("select count(*) from grouper_prov_group "
+              + "where grouper_sync_internal_id in (select internal_id from grouper_sync where provisioner_name = ?) "
+              + "and target_group_id = ?")
+          .addBindVar(configId).addBindVar(roleTargetIdBefore).select(int.class).intValue());
       assertEquals("seed: original description captured", "originalDescription",
           mirroredRoleDescription(configId, roleTargetIdBefore));
 
@@ -2048,11 +2055,17 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
       // pass B: idempotent -- the bulk re-read captures the same new description
       assertEquals(0, fullProvision().getRecordsWithErrors());
 
-      // mirror side: still ONE role, the SAME role (same target id -- in-place update, not
-      // delete + re-create), and its description stays converged to the new value.
-      assertEquals("role still in the mirror", 1, countSyncBack(configId, "grouper_prov_group"));
+      // mirror side: still ONE role-a (plus the ignored default role), the SAME role (same target id --
+      // in-place update, not delete + re-create), and its description stays converged to the new value.
+      assertEquals("role still in the mirror", 2, countSyncBack(configId, "grouper_prov_group"));
       assertEquals("mirror tracks the same role through the update (update, not re-create)",
-          roleTargetIdBefore, mirroredGroupTargetId(configId));
+          roleTargetIdBefore, new GcDbAccess().connectionName("grouper")
+              .sql("select id from mock_truefoundry_group where name = 'role-a'").select(String.class));
+      assertEquals("role-a is still in the mirror", 1, new GcDbAccess().connectionName("grouper")
+          .sql("select count(*) from grouper_prov_group "
+              + "where grouper_sync_internal_id in (select internal_id from grouper_sync where provisioner_name = ?) "
+              + "and target_group_id = ?")
+          .addBindVar(configId).addBindVar(roleTargetIdBefore).select(int.class).intValue());
       assertEquals("mirror description should stay converged to the new value on the re-read pass",
           "newDescription", mirroredRoleDescription(configId, roleTargetIdBefore));
 
@@ -2072,7 +2085,8 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
    * (deleteEntitiesIfNotExistInGrouper, deleteGroupsIfGrouperDeleted, deleteMembershipsIfNotExist...)
    * push the removals to the target on pass A (team deleted; orphaned SUBJ0 deactivated -> filtered
    * out of the active-users read), and the re-read on pass B sees them gone, so the full-replace
-   * flush drops the team, the now-inactive user, and the membership from the mirror.
+   * flush drops the team and the membership from the mirror. GRP-7710: the now-inactive user stays
+   * in the mirror, tagged active=false (the read captures it before the inactive filter).
    */
   public void testTrueFoundrySyncBackTeamDeleteConvergesNextRead() {
 
@@ -2105,13 +2119,20 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
 
       // pass A: the delete writes hit the target (team deleted; orphaned SUBJ0 deactivated)
       assertEquals(0, fullProvision().getRecordsWithErrors());
-      // pass B: the re-read sees them gone; the full-replace flush drops their mirror rows
+      // pass B: the re-read sees the team and membership gone; the full-replace flush drops their
+      // mirror rows. The inactive SUBJ0 is still captured (GRP-7710), tagged active=false
       assertEquals(0, fullProvision().getRecordsWithErrors());
 
       assertEquals("team dropped from the mirror after the re-read pass", 0,
           countSyncBack(configId, "grouper_prov_group"));
-      assertEquals("orphaned (deactivated) SUBJ0 dropped from the mirror after the re-read pass", 0,
+      assertEquals("deactivated SUBJ0 stays in the mirror (GRP-7710: captured before the inactive filter)", 1,
           countSyncBack(configId, "grouper_prov_user"));
+      Long subj0Active = new GcDbAccess().connectionName("grouper")
+          .sql("select value_integer from grouper_prov_user_attr_v "
+              + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+              + "and attribute_name = 'active'")
+          .addBindVar(configId).select(Long.class);
+      assertEquals("deactivated SUBJ0 is tagged active=false in the mirror", Long.valueOf(0L), subj0Active);
       assertEquals("membership dropped from the mirror after the re-read pass", 0,
           countSyncBack(configId, "grouper_prov_mship"));
 
@@ -2157,11 +2178,20 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
 
       attachSyncBackProvisioningAttribute(stem);
 
-      // seed: team + SUBJ0 + the one membership in the mirror
+      // seed: team + SUBJ0 + the one membership in the mirror. SUBJ1 is in the mock but not yet in
+      // the team, so pass 1 deactivates it (deleteEntitiesIfNotExistInGrouper). GRP-7710: pass 2
+      // still captures it, tagged active=false, before the inactive filter
       assertEquals(0, fullProvision().getRecordsWithErrors());
       assertEquals(0, fullProvision().getRecordsWithErrors());
       assertEquals("seed: team", 1, countSyncBack(configId, "grouper_prov_group"));
-      assertEquals("seed: SUBJ0", 1, countSyncBack(configId, "grouper_prov_user"));
+      assertEquals("seed: SUBJ0 and the deactivated SUBJ1", 2, countSyncBack(configId, "grouper_prov_user"));
+      assertEquals("seed: deactivated SUBJ1 is tagged active=false in the mirror", Long.valueOf(0L),
+          new GcDbAccess().connectionName("grouper")
+              .sql("select value_integer from grouper_prov_user_attr_v "
+                  + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+                  + "and target_user_id = ? and attribute_name = ?")
+              .addBindVar(configId).addBindVar("test.subject.1@somewhere.someSchool.edu")
+              .addBindVar(TrueFoundryProvisioningTargetNativeSync.ATTR_ACTIVE).select(Long.class));
       assertEquals("seed: the single membership", 1, countSyncBack(configId, "grouper_prov_mship"));
 
       // add SUBJ1 to the already-provisioned team
@@ -2916,7 +2946,9 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
 
       attachSyncBackProvisioningAttribute(stem);
 
-      // seed via full sync: team + SUBJ0 + SUBJ1 + their memberships in the mirror
+      // seed via full sync: team + SUBJ0 + SUBJ1 + their memberships in the mirror. SUBJ2 is in the
+      // mock but not in the team, so pass 1 deactivates it (deleteEntitiesIfNotExistInGrouper).
+      // GRP-7710: pass 2 still captures it, tagged active=false, before the inactive filter
       assertEquals(0, fullProvision().getRecordsWithErrors());
       assertEquals(0, fullProvision().getRecordsWithErrors());
 
@@ -2926,7 +2958,14 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
       int provGroupRowsBefore = countSyncBack(configId, "grouper_prov_group");
       int provUserRowsBefore = countSyncBack(configId, "grouper_prov_user");
       assertTrue("seed should have >=1 prov_group row", provGroupRowsBefore >= 1);
-      assertEquals("seed should have 2 prov_user rows", 2, provUserRowsBefore);
+      assertEquals("seed should have 3 prov_user rows (SUBJ0, SUBJ1, and the deactivated SUBJ2)", 3, provUserRowsBefore);
+      assertEquals("deactivated SUBJ2 is tagged active=false in the mirror", Long.valueOf(0L),
+          new GcDbAccess().connectionName("grouper")
+              .sql("select value_integer from grouper_prov_user_attr_v "
+                  + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+                  + "and target_user_id = ? and attribute_name = ?")
+              .addBindVar(configId).addBindVar("test.subject.2@somewhere.someSchool.edu")
+              .addBindVar(TrueFoundryProvisioningTargetNativeSync.ATTR_ACTIVE).select(Long.class));
 
       // prime the changelog consumer: its FIRST run only initializes its changelog position
       // (processes nothing), so without this priming pass the change below is never consumed.
@@ -2945,7 +2984,8 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
           + " after=" + countSyncBack(configId, "grouper_prov_group"),
           countSyncBack(configId, "grouper_prov_group") >= provGroupRowsBefore);
 
-      // (b) the newly added member's user object is captured (object capture via the per-id re-read)
+      // (b) the newly added member's user object is still captured (object capture via the per-id
+      // re-read; it was already in the mirror as inactive, so the row count stays 3)
       assertEquals("SUBJ2's user object should be captured into prov_user this incremental cycle", 3,
           countSyncBack(configId, "grouper_prov_user"));
 
@@ -2973,20 +3013,6 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
   }
 
   /**
-   * The single provisioned group's target_group_id (TrueFoundry group id) in the mirror, or null.
-   * Mirrors the Box / Adobe / Google helper of the same name. Exercised by
-   * testTrueFoundryGroupUpdateConvergesNextRead to prove the SAME target object survives a
-   * (non-matching) attribute update -- an in-place update, not delete + re-create.
-   */
-  private String mirroredGroupTargetId(String configId) {
-    List<String> ids = new GcDbAccess().connectionName("grouper")
-        .sql("select target_group_id from grouper_prov_group "
-            + "where grouper_sync_internal_id in (select internal_id from grouper_sync where provisioner_name = ?)")
-        .addBindVar(configId).selectList(String.class);
-    return ids.isEmpty() ? null : ids.get(0);
-  }
-
-  /**
    * The captured {@code description} value for a specific role (by target_group_id) in the mirror,
    * or null. Modeled on Google's {@code mirroredGroupDescription}: description is stored via the
    * attribute dictionary and only the {@code grouper_prov_group_attr_v} view resolves it back to
@@ -3005,6 +3031,140 @@ public class TrueFoundryProvisionerTest extends GrouperProvisioningBaseTest {
             + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
             + "and target_group_id = ? and attribute_name = 'description'")
         .addBindVar(configId).addBindVar(targetGroupId).selectList(String.class);
+    return values.isEmpty() ? null : values.get(0);
+  }
+
+  /**
+   * GRP-7710: the sync-back mirror reflects the target, not Grouper's managed view. An inactive user,
+   * a workspace scoped role, the team-manager role, an ignored role (read-only-member, ignored by the
+   * shared config) and the everyone team, which the DAO declines to manage, are still captured into
+   * grouper_prov_user / grouper_prov_group, tagged with the fields the manage filters decide on, and
+   * unlinked from any Grouper object. Reconcile is unchanged: the daemon still does not see them, so
+   * it leaves them alone in the target.
+   */
+  public void testTrueFoundrySyncBackCapturesUnmanagedObjectsTagged() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    GrouperSession grouperSession = setupTrueFoundrySyncBack(null);
+
+    String configId = "trueFoundryProvisioner";
+    createMockUsers(GrouperUuid.getUuid(), null, null);
+    createDefaultRole();
+
+    String inactiveUserEmail = "former.user@example.edu";
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_truefoundry_user (id, email, display_name, active) values (?, ?, ?, ?)")
+        .addBindVar(inactiveUserEmail).addBindVar(inactiveUserEmail).addBindVar("Former User").addBindVar("F").executeSql();
+
+    String workspaceRoleId = GrouperUuid.getUuid();
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_truefoundry_group (id, name, display_name, description, group_type, resource_type, is_default) values (?, ?, ?, ?, ?, ?, ?)")
+        .addBindVar(workspaceRoleId).addBindVar("workspace-editor").addBindVar("Workspace Editor")
+        .addBindVar("workspace scoped role").addBindVar("role").addBindVar("workspace").addBindVar("F").executeSql();
+    String teamManagerRoleId = GrouperUuid.getUuid();
+    new GcDbAccess().connectionName("grouper")
+        .sql("insert into mock_truefoundry_group (id, name, display_name, description, group_type, resource_type, is_default) values (?, ?, ?, ?, ?, ?, ?)")
+        .addBindVar(teamManagerRoleId).addBindVar(TrueFoundryApiCommands.ROLE_NAME_TEAM_MANAGER).addBindVar("Team Manager")
+        .addBindVar("system role").addBindVar("role").addBindVar("account").addBindVar("F").executeSql();
+    String ignoredRoleId = new GcDbAccess().connectionName("grouper")
+        .sql("select id from mock_truefoundry_group where name = 'read-only-member'").select(String.class);
+    String everyoneTeamId = seedOrphanTeam("everyone-team-id", TrueFoundryApiCommands.TEAM_NAME_EVERYONE);
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true)
+        .assignName("test:teams:test-team").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    attachSyncBackProvisioningAttribute(stem);
+
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+
+    GcGrouperSync gcGrouperSync = GcGrouperSyncDao.retrieveByProvisionerName(null, configId);
+    long syncInternalId = gcGrouperSync.getInternalId();
+
+    assertEquals("inactive user captured into the mirror, unlinked", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from grouper_prov_user "
+            + "where grouper_sync_internal_id = ? and target_user_id = ? and member_internal_id is null")
+        .addBindVar(syncInternalId).addBindVar(inactiveUserEmail).select(int.class).intValue());
+    assertEquals("inactive user tagged active=false", Long.valueOf(0L), new GcDbAccess().connectionName("grouper")
+        .sql("select value_integer from grouper_prov_user_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and target_user_id = ? and attribute_name = ?")
+        .addBindVar(configId).addBindVar(inactiveUserEmail).addBindVar(TrueFoundryProvisioningTargetNativeSync.ATTR_ACTIVE)
+        .select(Long.class));
+
+    for (String unmanagedGroupId : new String[] {workspaceRoleId, teamManagerRoleId, ignoredRoleId, everyoneTeamId}) {
+      assertEquals("unmanaged group " + unmanagedGroupId + " captured into the mirror, unlinked", 1,
+          new GcDbAccess().connectionName("grouper")
+              .sql("select count(*) from grouper_prov_group "
+                  + "where grouper_sync_internal_id = ? and target_group_id = ? and group_internal_id is null")
+              .addBindVar(syncInternalId).addBindVar(unmanagedGroupId).select(int.class).intValue());
+    }
+    assertEquals("workspace role tagged with its resourceType", "workspace",
+        mirroredGroupAttrValue(configId, workspaceRoleId, TrueFoundryProvisioningTargetNativeSync.ATTR_RESOURCE_TYPE));
+    assertEquals("everyone team tagged with its name", TrueFoundryApiCommands.TEAM_NAME_EVERYONE,
+        mirroredGroupAttrValue(configId, everyoneTeamId, TrueFoundryProvisioningTargetNativeSync.ATTR_NAME));
+    assertEquals("everyone team tagged groupType=team", TrueFoundryGroup.GROUP_TYPE_TEAM,
+        mirroredGroupAttrValue(configId, everyoneTeamId, TrueFoundryProvisioningTargetNativeSync.ATTR_GROUP_TYPE));
+
+    // reconcile unchanged: the inactive user is still inactive, and the unmanaged groups still exist
+    assertEquals("inactive user still inactive in the target", "F", new GcDbAccess().connectionName("grouper")
+        .sql("select active from mock_truefoundry_user where id = ?").addBindVar(inactiveUserEmail).select(String.class));
+    assertEquals("unmanaged groups still in the target", 4, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_truefoundry_group where id in (?, ?, ?, ?)")
+        .addBindVar(workspaceRoleId).addBindVar(teamManagerRoleId).addBindVar(ignoredRoleId).addBindVar(everyoneTeamId)
+        .select(int.class).intValue());
+  }
+
+  /**
+   * GRP-7710: the system-managed everyone team is left out of the full-sync read (retrieveAllData),
+   * as it already was from the scoped team read.  Before, a full sync saw it as a target group which
+   * is not in Grouper, so with deleteGroupsIfNotExistInGrouper on it tried to delete it, and
+   * deleteTeam refused, which was an error on every full sync.
+   */
+  public void testTrueFoundryFullSyncLeavesEveryoneTeamAlone() {
+
+    if (!tomcatRunTests()) {
+      return;
+    }
+
+    Map<String, String> deleteGroupsNotInGrouper = new HashMap<String, String>();
+    deleteGroupsNotInGrouper.put("deleteGroupsIfGrouperDeleted", "false");
+    deleteGroupsNotInGrouper.put("deleteGroupsIfNotExistInGrouper", "true");
+    GrouperSession grouperSession = setupTrueFoundrySyncBack(deleteGroupsNotInGrouper);
+
+    createMockUsers(GrouperUuid.getUuid(), null, null);
+    String everyoneTeamId = seedOrphanTeam("everyone-team-id", TrueFoundryApiCommands.TEAM_NAME_EVERYONE);
+
+    Stem stem = new StemSave(grouperSession).assignName("test").save();
+    Group testGroup = new GroupSave(grouperSession).assignCreateParentStemsIfNotExist(true)
+        .assignName("test:teams:test-team").save();
+    testGroup.addMember(SubjectTestHelper.SUBJ0, false);
+
+    attachSyncBackProvisioningAttribute(stem);
+
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+    assertEquals(0, fullProvision().getRecordsWithErrors());
+
+    assertEquals("everyone team still in the target", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_truefoundry_group where id = ?").addBindVar(everyoneTeamId).select(int.class).intValue());
+    assertEquals("Grouper's team provisioned", 1, new GcDbAccess().connectionName("grouper")
+        .sql("select count(*) from mock_truefoundry_group where name = 'test-team'").select(int.class).intValue());
+  }
+
+  /**
+   * value_string of a mirrored group attribute, or null if not captured
+   */
+  private String mirroredGroupAttrValue(String configId, String targetGroupId, String attributeName) {
+    List<String> values = new GcDbAccess().connectionName("grouper")
+        .sql("select value_string from grouper_prov_group_attr_v "
+            + "where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?) "
+            + "and target_group_id = ? and attribute_name = ?")
+        .addBindVar(configId).addBindVar(targetGroupId).addBindVar(attributeName).selectList(String.class);
     return values.isEmpty() ? null : values.get(0);
   }
 

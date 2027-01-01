@@ -67,6 +67,53 @@ public class FreshAgentTargetDao extends GrouperProvisionerTargetDaoBase {
   private List<FreshAgentUser> agentsForRoleMembershipsCache = null;
 
   /**
+   * GRP-7710: ids of the cache-reconstructed users dropped this run (inactive agents), so their cached
+   * memberships are dropped too
+   */
+  private Set<String> unmanagedUserIds = new HashSet<String>();
+
+  /**
+   * GRP-7710: the sync-back mirror keeps every agent the target returns, tagged with active.  A full
+   * sync served from the mirror drops the ones a live retrieve skips: inactive agents
+   * (retrieveAllEntities does not include inactive ones).  Untagged rows are kept.
+   */
+  @Override
+  public List<ProvisioningEntity> filterTargetEntitiesFromSyncBack(List<ProvisioningEntity> targetEntities) {
+    this.unmanagedUserIds.clear();
+    List<ProvisioningEntity> result = new ArrayList<ProvisioningEntity>();
+    for (ProvisioningEntity targetEntity : GrouperUtil.nonNull(targetEntities)) {
+      if (targetEntity == null) {
+        continue;
+      }
+      Boolean active = targetEntity.retrieveAttributeValueBoolean(FreshAgentProvisioningTargetNativeSync.ATTR_ACTIVE);
+      if (active != null && !active) {
+        if (!StringUtils.isBlank(targetEntity.getId())) {
+          this.unmanagedUserIds.add(targetEntity.getId());
+        }
+        continue;
+      }
+      result.add(targetEntity);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7710: drop cached memberships of the agents the entity sync-back filter dropped.  Called after
+   * users and groups are seeded.
+   */
+  @Override
+  public List<ProvisioningMembership> filterTargetMembershipsFromSyncBack(List<ProvisioningMembership> targetMemberships) {
+    List<ProvisioningMembership> result = new ArrayList<ProvisioningMembership>();
+    for (ProvisioningMembership targetMembership : GrouperUtil.nonNull(targetMemberships)) {
+      if (targetMembership == null || this.unmanagedUserIds.contains(targetMembership.getProvisioningEntityId())) {
+        continue;
+      }
+      result.add(targetMembership);
+    }
+    return result;
+  }
+
+  /**
    * get the configuration
    * @return the configuration
    */

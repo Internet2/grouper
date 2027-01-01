@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -45,6 +46,11 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
  * envelope via {@link #nodeWithGroupType(JsonNode, String)}, so the default pointer
  * {@code /attributes/groupType} resolves. This mirrors the merged-JSON capture used by the Google
  * connector (which assembles a group from two reads before capturing).
+ *
+ * <p>GRP-7710: the mirror reflects the target, not the DAO's managed view. Every object a read method
+ * gets back is captured, before the DAO's manage filters (service accounts, disabled users, ignored
+ * user emails, ignored roles), and the fields those filters decide on are always captured.
+ * {@link DatadogTargetDao} applies the same filters when a full sync is served from the mirror.
  *
  * <p>Memberships are NOT captured from JSON here, but they ARE captured on the WRITE path as well
  * as the read path. On read, the team-membership and role-user beans are recorded by the DAO via
@@ -89,6 +95,46 @@ public class DatadogProvisioningTargetNativeSync extends GrouperProvisioningTarg
           attrConfigWithPath("handle", "/attributes/handle"),
           attrConfigWithPath("groupType", "/attributes/groupType")));
 
+  /** GRP-7710: user attribute, true for a service account, which the provisioner does not manage */
+  public static final String ATTR_SERVICE_ACCOUNT = "serviceAccount";
+
+  /** GRP-7710: user attribute, true for a disabled user */
+  public static final String ATTR_DISABLED = "disabled";
+
+  /** GRP-7710: user attribute, checked against datadogIgnoreUserEmails */
+  public static final String ATTR_EMAIL = "email";
+
+  /** GRP-7710: user attribute, checked against datadogIgnoreUserEmails */
+  public static final String ATTR_HANDLE = "handle";
+
+  /** GRP-7710: group attribute, checked against datadogIgnoreRoles */
+  public static final String ATTR_NAME = "name";
+
+  /** GRP-7710: group attribute, role or team */
+  public static final String ATTR_GROUP_TYPE = "groupType";
+
+  /**
+   * GRP-7710: user fields the DAO's manage filters decide on (service accounts, disabled users and
+   * ignored emails are not managed). Always captured, even when an operator configures
+   * {@code nativeAttributesEntities}, so a reporting row shows why the DAO skips a user and the
+   * sync-back filter ({@link DatadogTargetDao#filterTargetEntitiesFromSyncBack}) can apply the same rules.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_ENTITY_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfigWithPath(ATTR_SERVICE_ACCOUNT, "/attributes/service_account"),
+          attrConfigWithPath(ATTR_DISABLED, "/attributes/disabled"),
+          attrConfigWithPath(ATTR_EMAIL, "/attributes/email"),
+          attrConfigWithPath(ATTR_HANDLE, "/attributes/handle")));
+
+  /**
+   * GRP-7710: group fields the DAO's manage filter decides on (ignored roles are not managed). Always
+   * captured, even when an operator configures {@code nativeAttributesGroups}.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_GROUP_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfigWithPath(ATTR_NAME, "/attributes/name"),
+          attrConfigWithPath(ATTR_GROUP_TYPE, "/attributes/groupType")));
+
   /**
    * Build a native-attribute config with an explicit JSON Pointer {@code path}. When {@code path}
    * is null the JSON path defaults to {@code "/" + name} (see {@link #populateAttributesFromJson}).
@@ -108,6 +154,45 @@ public class DatadogProvisioningTargetNativeSync extends GrouperProvisioningTarg
   @Override
   protected List<GrouperProvisioningNativeAttributeConfig> getDefaultNativeAttributeConfigsGroups() {
     return DEFAULT_GROUP_ATTRS;
+  }
+
+  /**
+   * GRP-7710: the operator-configured or default list, plus the manage-filter tags if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsEntities() {
+    return addMissingAttributeConfigs(super.effectiveNativeAttributeConfigsEntities(), MANAGE_FILTER_ENTITY_ATTRS);
+  }
+
+  /**
+   * GRP-7710: the operator-configured or default list, plus the manage-filter tags if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsGroups() {
+    return addMissingAttributeConfigs(super.effectiveNativeAttributeConfigsGroups(), MANAGE_FILTER_GROUP_ATTRS);
+  }
+
+  /**
+   * @return {@code configs} with each of {@code required} appended whose name is not already present
+   */
+  private static List<GrouperProvisioningNativeAttributeConfig> addMissingAttributeConfigs(
+      List<GrouperProvisioningNativeAttributeConfig> configs,
+      List<GrouperProvisioningNativeAttributeConfig> required) {
+    List<GrouperProvisioningNativeAttributeConfig> result =
+        new ArrayList<GrouperProvisioningNativeAttributeConfig>(GrouperUtil.nonNull(configs));
+    for (GrouperProvisioningNativeAttributeConfig requiredConfig : required) {
+      boolean found = false;
+      for (GrouperProvisioningNativeAttributeConfig config : result) {
+        if (config != null && Strings.CS.equals(config.getName(), requiredConfig.getName())) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        result.add(requiredConfig);
+      }
+    }
+    return result;
   }
 
   // ----- build (raw Datadog JSON:API envelope -> native-reporting bean) -----------------

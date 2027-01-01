@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningEntity;
 import edu.internet2.middleware.grouper.app.provisioning.ProvisioningObjectChangeAction;
@@ -46,8 +47,106 @@ import edu.internet2.middleware.grouper.app.provisioning.targetDao.TargetDaoUpda
 import edu.internet2.middleware.grouper.util.GrouperHttpClient;
 import edu.internet2.middleware.grouper.util.GrouperHttpClientLog;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
+import edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncErrorCode;
 
 public class DatadogTargetDao extends GrouperProvisionerTargetDaoBase {
+
+  /**
+   * GRP-7710: ids of the cache-reconstructed users dropped this run (service accounts, disabled users,
+   * ignored emails), so their cached memberships are dropped too
+   */
+  private Set<String> unmanagedUserIds = new HashSet<String>();
+
+  /**
+   * GRP-7710: ids of the cache-reconstructed groups dropped this run (ignored roles), so their cached
+   * memberships are dropped too
+   */
+  private Set<String> unmanagedGroupIds = new HashSet<String>();
+
+  /**
+   * GRP-7710: the settings the sync-back filters apply (the ignore lists).  A seam so a test can run
+   * the filters without a provisioner
+   * @return the settings
+   */
+  protected DatadogSettings datadogSettingsForSyncBackFilter() {
+    return buildDatadogSettings();
+  }
+
+  /**
+   * GRP-7710: the sync-back mirror keeps every user the target returns, tagged with serviceAccount,
+   * disabled, email and handle.  A full sync served from the mirror drops the ones a live retrieve
+   * skips: service accounts, disabled users, and ignored emails (datadogIgnoreUserEmails, checked
+   * against email and handle).  Untagged rows are kept.
+   */
+  @Override
+  public List<ProvisioningEntity> filterTargetEntitiesFromSyncBack(List<ProvisioningEntity> targetEntities) {
+    this.unmanagedUserIds.clear();
+    DatadogSettings datadogSettings = this.datadogSettingsForSyncBackFilter();
+    List<ProvisioningEntity> result = new ArrayList<ProvisioningEntity>();
+    for (ProvisioningEntity targetEntity : GrouperUtil.nonNull(targetEntities)) {
+      if (targetEntity == null) {
+        continue;
+      }
+      Boolean serviceAccount = targetEntity.retrieveAttributeValueBoolean(DatadogProvisioningTargetNativeSync.ATTR_SERVICE_ACCOUNT);
+      Boolean disabled = targetEntity.retrieveAttributeValueBoolean(DatadogProvisioningTargetNativeSync.ATTR_DISABLED);
+      boolean ignored = datadogSettings != null
+          && (datadogSettings.isIgnoredUserEmail(targetEntity.retrieveAttributeValueString(DatadogProvisioningTargetNativeSync.ATTR_EMAIL))
+              || datadogSettings.isIgnoredUserEmail(targetEntity.retrieveAttributeValueString(DatadogProvisioningTargetNativeSync.ATTR_HANDLE)));
+      if ((serviceAccount != null && serviceAccount) || (disabled != null && disabled) || ignored) {
+        if (!StringUtils.isBlank(targetEntity.getId())) {
+          this.unmanagedUserIds.add(targetEntity.getId());
+        }
+        continue;
+      }
+      result.add(targetEntity);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7710: the sync-back mirror keeps every role and team the target returns, tagged with name and
+   * groupType.  A full sync served from the mirror drops the roles a live retrieve skips (ignored roles,
+   * datadogIgnoreRoles).  Untagged rows are kept.
+   */
+  @Override
+  public List<ProvisioningGroup> filterTargetGroupsFromSyncBack(List<ProvisioningGroup> targetGroups) {
+    this.unmanagedGroupIds.clear();
+    DatadogSettings datadogSettings = this.datadogSettingsForSyncBackFilter();
+    List<ProvisioningGroup> result = new ArrayList<ProvisioningGroup>();
+    for (ProvisioningGroup targetGroup : GrouperUtil.nonNull(targetGroups)) {
+      if (targetGroup == null) {
+        continue;
+      }
+      if (datadogSettings != null
+          && Strings.CS.equals("role", targetGroup.retrieveAttributeValueString(DatadogProvisioningTargetNativeSync.ATTR_GROUP_TYPE))
+          && datadogSettings.isIgnoredRole(targetGroup.retrieveAttributeValueString(DatadogProvisioningTargetNativeSync.ATTR_NAME))) {
+        if (!StringUtils.isBlank(targetGroup.getId())) {
+          this.unmanagedGroupIds.add(targetGroup.getId());
+        }
+        continue;
+      }
+      result.add(targetGroup);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7710: drop cached memberships of the users and groups the other sync-back filters dropped.
+   * Called after users and groups are seeded.
+   */
+  @Override
+  public List<ProvisioningMembership> filterTargetMembershipsFromSyncBack(List<ProvisioningMembership> targetMemberships) {
+    List<ProvisioningMembership> result = new ArrayList<ProvisioningMembership>();
+    for (ProvisioningMembership targetMembership : GrouperUtil.nonNull(targetMemberships)) {
+      if (targetMembership == null
+          || this.unmanagedGroupIds.contains(targetMembership.getProvisioningGroupId())
+          || this.unmanagedUserIds.contains(targetMembership.getProvisioningEntityId())) {
+        continue;
+      }
+      result.add(targetMembership);
+    }
+    return result;
+  }
 
   @Override
   public boolean loggingStart() {
@@ -574,6 +673,13 @@ public class DatadogTargetDao extends GrouperProvisionerTargetDaoBase {
       targetEntity.setProvisioned(false);
       for (ProvisioningObjectChange provisioningObjectChange : GrouperUtil.nonNull(targetEntity.getInternal_objectChanges())) {
         provisioningObjectChange.setProvisioned(false);
+      }
+      // GRP-7710: a service account has this email, which Grouper does not manage: skipped (SKP), shown
+      // on the entity, and not an error unless errorHandlingSkipIfTargetGroupExistsIsAnError
+      if (e instanceof DatadogTargetObjectNotManagedException && targetEntity.getProvisioningEntityWrapper() != null
+          && targetEntity.getProvisioningEntityWrapper().getGcGrouperSyncMember() != null) {
+        this.getGrouperProvisioner().retrieveGrouperProvisioningValidation().assignEntityError(
+            targetEntity.getProvisioningEntityWrapper(), GcGrouperSyncErrorCode.SKP, e.getMessage());
       }
       throw e;
     } finally {

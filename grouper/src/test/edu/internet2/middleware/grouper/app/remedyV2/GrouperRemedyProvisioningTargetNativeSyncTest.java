@@ -183,6 +183,45 @@ public class GrouperRemedyProvisioningTargetNativeSyncTest extends GrouperTest {
     assertEquals("Enabled", bean.getAttributes().get("status"));
   }
 
+  // ===================== GRP-7710: manage-filter tag is always captured =====================
+
+  /**
+   * GRP-7710: the group {@code status} the DAO filters on is captured with no operator config, so a
+   * reporting row shows why the DAO hides the group.
+   */
+  public void testBuildNativeGroupCapturesStatusByDefault() {
+    GrouperProvisioningTargetNativeGroup bean = new GrouperRemedyProvisioningTargetNativeSync()
+        .buildNativeGroupFromJson(GrouperUtil.jsonJacksonNode(GROUP_JSON));
+
+    assertEquals("Enabled", bean.getAttributes().get(GrouperRemedyProvisioningTargetNativeSync.ATTR_STATUS));
+  }
+
+  /** GRP-7710: a permission group which is not Enabled is tagged with its status in the capture. */
+  public void testBuildNativeGroupTagsDisabled() {
+    JsonNode disabled = GrouperUtil.jsonJacksonNode(
+        "{\"values\":{\"Status\":\"Disabled\",\"Permission Group\":\"oldGroup\",\"Permission Group ID\":2000000009}}");
+    GrouperProvisioningTargetNativeGroup bean = new GrouperRemedyProvisioningTargetNativeSync()
+        .buildNativeGroupFromJson(disabled);
+
+    assertEquals("2000000009", bean.getTargetId());
+    assertEquals("Disabled", bean.getAttributes().get(GrouperRemedyProvisioningTargetNativeSync.ATTR_STATUS));
+  }
+
+  /** GRP-7710: an operator-configured {@code nativeAttributesGroups} list still captures {@code status}. */
+  public void testBuildNativeGroupKeepsStatusWithOperatorConfig() {
+    GrouperRemedyProvisioningTargetNativeSync sync = new GrouperRemedyProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsGroups() {
+        return Arrays.asList(attr("permissionGroupIdNumber", "/values/Permission Group ID", "integer"));
+      }
+    };
+    GrouperProvisioningTargetNativeGroup bean =
+        sync.buildNativeGroupFromJson(GrouperUtil.jsonJacksonNode(GROUP_JSON));
+
+    assertEquals(Long.valueOf(2000000001L), bean.getAttributes().get("permissionGroupIdNumber"));
+    assertEquals("Enabled", bean.getAttributes().get(GrouperRemedyProvisioningTargetNativeSync.ATTR_STATUS));
+  }
+
   // ===================== static dispatchers (no provisioner on ThreadLocal) =====================
 
   public void testCaptureUserJsonFromCurrentProvisionerNoCrashWhenNoProvisioner() {

@@ -830,6 +830,11 @@ public class FreshAgentApiCommands {
 
         for (int i = 0; i < (agentUsersArray == null ? 0 : agentUsersArray.size()); i++) {
           JsonNode userNode = agentUsersArray.get(i);
+          // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
+          // not the lossy typed bean) while the node is in scope. GRP-7710: captured before the
+          // inactive skip, so the mirror shows what is in the target (tagged with active); the DAO
+          // filters when it uses the mirror. No-op outside a FreshAgent provisioning cycle.
+          FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
           FreshAgentUser grouperAgentUser = FreshAgentUser.fromJson(userNode);
           // skip inactive agents unless caller explicitly wants them
           if (!includeInactiveAgents
@@ -837,11 +842,6 @@ public class FreshAgentApiCommands {
             continue;
           }
           results.add(grouperAgentUser);
-          // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-          // not the lossy typed bean) while the node is in scope. Captured after the inactive
-          // skips so the captured population matches what the DAO reconciles. No-op outside a
-          // FreshAgent provisioning cycle.
-          FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         }
 
         // live progress: pages users over many slow WS calls with no total available, so report
@@ -900,6 +900,11 @@ public class FreshAgentApiCommands {
         return null;
       }
 
+      // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
+      // not the lossy typed bean) while the node is in scope. GRP-7710: captured before the inactive
+      // skip (tagged with active). No-op outside a FreshAgent provisioning cycle.
+      FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
+
       FreshAgentUser grouperAgentUser = FreshAgentUser.fromJson(userNode);
 
       // skip inactive agents unless caller explicitly wants them
@@ -907,12 +912,6 @@ public class FreshAgentApiCommands {
           && (grouperAgentUser.getActive() == null || !grouperAgentUser.getActive())) {
         return null;
       }
-
-      // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-      // not the lossy typed bean) while the node is in scope. Captured only for users that survive
-      // the inactive skips, matching what the DAO reconciles. No-op outside a FreshAgent
-      // provisioning cycle.
-      FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
 
       return grouperAgentUser;
 
@@ -958,7 +957,15 @@ public class FreshAgentApiCommands {
 
       ArrayNode agentUserArray = (ArrayNode) jsonNode.get("agents");
 
-      if (agentUserArray.size()==1) {
+      for (int i = 0; i < (agentUserArray == null ? 0 : agentUserArray.size()); i++) {
+        // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
+        // not the lossy typed bean) while the node is in scope. GRP-7710: every agent returned is
+        // captured, before the inactive skip (tagged with active). No-op outside a FreshAgent
+        // provisioning cycle.
+        FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(agentUserArray.get(i));
+      }
+
+      if (agentUserArray != null && agentUserArray.size()==1) {
         JsonNode userNode = agentUserArray.get(0);
         FreshAgentUser grouperAgentUser = FreshAgentUser.fromJson(userNode);
         // skip inactive agents unless caller explicitly wants them
@@ -966,11 +973,6 @@ public class FreshAgentApiCommands {
             && (grouperAgentUser.getActive() == null || !grouperAgentUser.getActive())) {
           return null;
         }
-        // generic provisioner sync-back: register the user from the raw inner JSON (full fidelity,
-        // not the lossy typed bean) while the node is in scope. Captured only for users that
-        // survive the inactive skips, matching what the DAO reconciles. No-op outside a
-        // FreshAgent provisioning cycle.
-        FreshAgentProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         return grouperAgentUser;
       }
 

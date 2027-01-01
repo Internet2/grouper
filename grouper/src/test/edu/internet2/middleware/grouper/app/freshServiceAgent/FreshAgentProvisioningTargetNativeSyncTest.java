@@ -186,6 +186,38 @@ public class FreshAgentProvisioningTargetNativeSyncTest extends GrouperTest {
     assertEquals(Boolean.TRUE, bean.getAttributes().get("auto_ticket_assign"));
   }
 
+  // ===================== GRP-7710: manage-filter tag is always captured =====================
+
+  /** GRP-7710: a deactivated agent is tagged {@code active=false} in the capture. */
+  public void testBuildNativeUserTagsInactive() {
+    JsonNode inactive = GrouperUtil.jsonJacksonNode(
+        "{\"id\":5001,\"email\":\"gone@upenn.edu\",\"active\":false}");
+    GrouperProvisioningTargetNativeUser bean = new FreshAgentProvisioningTargetNativeSync()
+        .buildNativeUserFromJson(inactive);
+
+    assertEquals("5001", bean.getTargetId());
+    assertEquals(Boolean.FALSE, bean.getAttributes().get(FreshAgentProvisioningTargetNativeSync.ATTR_ACTIVE));
+  }
+
+  /**
+   * GRP-7710: an operator-configured {@code nativeAttributesEntities} list replaces the defaults, but
+   * {@code active} is still captured, so the sync-back filter can always tell an inactive agent from a
+   * managed one.
+   */
+  public void testBuildNativeUserKeepsActiveWithOperatorConfig() {
+    FreshAgentProvisioningTargetNativeSync sync = new FreshAgentProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsEntities() {
+        return Arrays.asList(attr("firstName", "/first_name", null));
+      }
+    };
+    GrouperProvisioningTargetNativeUser bean =
+        sync.buildNativeUserFromJson(GrouperUtil.jsonJacksonNode(USER_JSON));
+
+    assertEquals("Jane", bean.getAttributes().get("firstName"));
+    assertEquals(Boolean.TRUE, bean.getAttributes().get(FreshAgentProvisioningTargetNativeSync.ATTR_ACTIVE));
+  }
+
   // ===================== static dispatchers (no provisioner on ThreadLocal) =====================
 
   public void testCaptureUserJsonFromCurrentProvisionerNoCrashWhenNoProvisioner() {

@@ -230,7 +230,7 @@ public class TrueFoundryApiCommands {
   public static class SubjectsData {
     /** All active, non-ignored users from the subjects endpoint. */
     public List<TrueFoundryUser> users = new ArrayList<TrueFoundryUser>();
-    /** All teams returned by the subjects endpoint, deduplicated by ID. */
+    /** All teams returned by the subjects endpoint except the system-managed "everyone" team, deduplicated by ID. */
     public List<TrueFoundryGroup> teams = new ArrayList<TrueFoundryGroup>();
     /** Role memberships extracted from rolesWithResource on each user: roleId -> set of user emails. */
     public Map<String, Set<String>> roleMembershipsByRoleId = new LinkedHashMap<String, Set<String>>();
@@ -279,6 +279,12 @@ public class TrueFoundryApiCommands {
 
         for (int i = 0; i < returnedCount; i++) {
           JsonNode userNode = usersArray.get(i);
+          // generic provisioner sync-back: register the user from the raw JSON (full fidelity,
+          // not the lossy typed bean) while the userNode is in scope. GRP-7710: captured before the
+          // inactive / ignored skips, so the mirror shows what is in the target (tagged with active
+          // and email); the DAO filters when it uses the mirror. No-op outside a TrueFoundry
+          // provisioning cycle.
+          TrueFoundryProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
           TrueFoundryUser user = TrueFoundryUser.fromJson(userNode);
           if (user == null) {
             continue;
@@ -290,12 +296,6 @@ public class TrueFoundryApiCommands {
             continue;
           }
           subjectsData.users.add(user);
-
-          // generic provisioner sync-back: register the user from the raw JSON (full fidelity,
-          // not the lossy typed bean) while the userNode is in scope. Captured at the same point
-          // the user joins the result list, so the same active / non-ignored population is captured.
-          // No-op outside a TrueFoundry provisioning cycle.
-          TrueFoundryProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
 
           // extract role memberships from rolesWithResource
           ArrayNode rolesWithResource = (ArrayNode) GrouperUtil.jsonJacksonGetNode(userNode, "rolesWithResource");
@@ -322,14 +322,20 @@ public class TrueFoundryApiCommands {
             JsonNode teamNode = teamsArray.get(i);
             TrueFoundryGroup team = TrueFoundryGroup.fromTeamJson(teamNode);
             if (team != null && StringUtils.isNotBlank(team.getId())) {
-              teamsById.put(team.getId(), team);
               // generic provisioner sync-back: capture the team from the raw JSON (normalized so
               // /name and /groupType resolve) while the teamNode is in scope. Teams repeat across
               // subjects pages; last-write-wins in the native-sync de-dupes, matching teamsById.
               // The team's embedded member list is captured group-centrically by the DAO (the
-              // email -> native-id index isn't available here). No-op outside a TF cycle.
+              // email -> native-id index isn't available here). GRP-7710: captured before the
+              // "everyone" skip. No-op outside a TF cycle.
               TrueFoundryProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(
                   normalizeTeamJsonForCapture(teamNode));
+              // GRP-7710: "everyone" team is system-managed and must not be provisioned, same as
+              // retrieveTeams, so a full sync and a scoped retrieve see the same teams
+              if (TEAM_NAME_EVERYONE.equals(team.getName())) {
+                continue;
+              }
+              teamsById.put(team.getId(), team);
             }
           }
         }
@@ -404,6 +410,10 @@ public class TrueFoundryApiCommands {
 
         for (int i = 0; i < returnedCount; i++) {
           JsonNode userNode = usersArray.get(i);
+          // generic provisioner sync-back: register the user from the raw JSON while the userNode
+          // is in scope. GRP-7710: captured before the inactive / ignored skips (tagged with active
+          // and email). No-op outside a TrueFoundry provisioning cycle.
+          TrueFoundryProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
           TrueFoundryUser user = TrueFoundryUser.fromJson(userNode);
           if (user == null) {
             continue;
@@ -417,9 +427,6 @@ public class TrueFoundryApiCommands {
             continue;
           }
           results.add(user);
-          // generic provisioner sync-back: register the user from the raw JSON while the userNode
-          // is in scope. No-op outside a TrueFoundry provisioning cycle.
-          TrueFoundryProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         }
 
         // live progress: pages users over many slow WS calls with no total available, so report
@@ -497,14 +504,15 @@ public class TrueFoundryApiCommands {
         if (!StringUtils.equalsIgnoreCase(email, user.getEmail())) {
           continue;
         }
+        // generic provisioner sync-back: scoped single-user read (used by the DAO's retrieveEntity
+        // path -- !selectAllEntities and incremental). Register the matched user from the raw JSON
+        // while the userNode is in scope. GRP-7710: captured before the inactive skip (tagged with
+        // active). No-op outside a TrueFoundry provisioning cycle.
+        TrueFoundryProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         // filter out inactive users unless caller wants them
         if (!includeInactiveUsers && user.getActive() != null && !user.getActive()) {
           continue;
         }
-        // generic provisioner sync-back: scoped single-user read (used by the DAO's retrieveEntity
-        // path -- !selectAllEntities and incremental). Register the matched user from the raw JSON
-        // while the userNode is in scope. No-op outside a TrueFoundry provisioning cycle.
-        TrueFoundryProvisioningTargetNativeSync.captureUserJsonFromCurrentProvisioner(userNode);
         return user;
       }
 
@@ -872,6 +880,13 @@ public class TrueFoundryApiCommands {
         if (role == null) {
           continue;
         }
+        // generic provisioner sync-back: capture the role (a TrueFoundry "group" of type role) from
+        // the raw JSON (normalized so /groupType resolves) while the roleNode is in scope. GRP-7710:
+        // captured before the resource type / team-manager / ignored skips, so the mirror shows what
+        // is in the target (tagged with resourceType and name); the DAO filters when it uses the
+        // mirror. No-op outside a TrueFoundry provisioning cycle.
+        TrueFoundryProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(
+            normalizeRoleJsonForCapture(roleNode));
         // only manage account and tenant scoped roles
         String resourceType = role.getResourceType();
         if (!"account".equals(resourceType) && !"tenant".equals(resourceType)) {
@@ -886,12 +901,6 @@ public class TrueFoundryApiCommands {
           continue;
         }
         results.add(role);
-        // generic provisioner sync-back: capture the role (a TrueFoundry "group" of type role) from
-        // the raw JSON (normalized so /groupType resolves) while the roleNode is in scope. Captured
-        // at the same point the role joins the result list, so the same provisioner-managed,
-        // non-ignored population is captured. No-op outside a TrueFoundry provisioning cycle.
-        TrueFoundryProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(
-            normalizeRoleJsonForCapture(roleNode));
       }
 
     } catch (RuntimeException re) {
@@ -1077,17 +1086,17 @@ public class TrueFoundryApiCommands {
           if (team == null) {
             continue;
           }
+          // generic provisioner sync-back: capture the team from the raw JSON (normalized so /name
+          // and /groupType resolve) while the teamNode is in scope. GRP-7710: captured before the
+          // "everyone" skip, so the mirror shows what is in the target; the DAO filters when it uses
+          // the mirror. No-op outside a TrueFoundry provisioning cycle.
+          TrueFoundryProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(
+              normalizeTeamJsonForCapture(teamNode));
           // "everyone" team is system-managed and must not be provisioned
           if (TEAM_NAME_EVERYONE.equals(team.getName())) {
             continue;
           }
           results.add(team);
-          // generic provisioner sync-back: capture the team from the raw JSON (normalized so /name
-          // and /groupType resolve) while the teamNode is in scope. Captured at the same point the
-          // team joins the result list, so the system-managed "everyone" team is excluded, matching
-          // the provisioned population. No-op outside a TrueFoundry provisioning cycle.
-          TrueFoundryProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(
-              normalizeTeamJsonForCapture(teamNode));
         }
 
         // live progress: pages groups over many slow WS calls with no total available, so report
@@ -1950,7 +1959,7 @@ public class TrueFoundryApiCommands {
    * @param value the value to check
    * @return true if the value should be ignored
    */
-  private static boolean isIgnored(Set<String> ignoreSet, String value) {
+  static boolean isIgnored(Set<String> ignoreSet, String value) {
     if (ignoreSet == null || StringUtils.isBlank(value)) {
       return false;
     }

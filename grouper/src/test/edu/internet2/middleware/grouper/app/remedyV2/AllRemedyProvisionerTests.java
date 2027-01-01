@@ -13,6 +13,7 @@ public class AllRemedyProvisionerTests extends TestCase {
     //$JUnit-BEGIN$
     suite.addTestSuite(RemedyProvisionerTest.class);
     suite.addTestSuite(GrouperRemedyProvisioningTargetNativeSyncTest.class);
+    suite.addTestSuite(GrouperRemedyTargetDaoSyncBackFilterTest.class);
     suite.addTestSuite(RemedyTokenCacheConfigIdTest.class);
     //$JUnit-END$
     suite.addTest(AllDigitalMarketplaceTests.suite());

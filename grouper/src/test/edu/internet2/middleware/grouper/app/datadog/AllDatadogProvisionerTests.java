@@ -11,6 +11,7 @@ public class AllDatadogProvisionerTests extends TestCase {
     //$JUnit-BEGIN$
     suite.addTestSuite(DatadogProvisionerTest.class);
     suite.addTestSuite(DatadogProvisioningTargetNativeSyncTest.class);
+    suite.addTestSuite(DatadogTargetDaoSyncBackFilterTest.class);
     //$JUnit-END$
     return suite;
   }

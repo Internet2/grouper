@@ -80,6 +80,14 @@ public class GrouperRemedyApiCommands {
         JsonNode jsonObjectUser = jsonObjectEntries.get(i);
         
         JsonNode jsonObjectUserValues = jsonObjectUser.get("values");
+
+        // generic provisioner sync-back: register the group from the raw JSON entry (full fidelity,
+        // not the lossy typed bean) while the JSON node is in scope. The Remedy fields live under
+        // the "values" envelope, so we hand over the whole entry node and the capture pointers are
+        // rooted at /values/... . No-op outside a Remedy provisioning cycle. GRP-7710: captured
+        // before the status skip, so the mirror shows what is in the target (tagged with status);
+        // the DAO filters when it uses the mirror.
+        GrouperRemedyProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(jsonObjectUser);
         
         GrouperRemedyGroup grouperRemedyGroup = new GrouperRemedyGroup();
 
@@ -101,14 +109,6 @@ public class GrouperRemedyApiCommands {
         }
 
         results.put(grouperRemedyGroup.getPermissionGroupId(), grouperRemedyGroup);
-
-        // generic provisioner sync-back: register the group from the raw JSON entry (full fidelity,
-        // not the lossy typed bean) while the JSON node is in scope. The Remedy fields live under
-        // the "values" envelope, so we hand over the whole entry node and the capture pointers are
-        // rooted at /values/... . No-op outside a Remedy provisioning cycle. Captured only for the
-        // Enabled groups that landed in results (the status filter above already skipped the rest),
-        // matching what the old typed-bean capture saw.
-        GrouperRemedyProvisioningTargetNativeSync.captureGroupJsonFromCurrentProvisioner(jsonObjectUser);
       }
       
       

@@ -243,6 +243,75 @@ public class DatadogProvisioningTargetNativeSyncTest extends GrouperTest {
     assertSame(node, DatadogProvisioningTargetNativeSync.nodeWithGroupType(node, ""));
   }
 
+  // ===================== GRP-7710: manage-filter tags are always captured =====================
+
+  /**
+   * GRP-7710: the user fields the DAO's manage filters decide on (serviceAccount, disabled, email,
+   * handle) are captured with no operator config, so a reporting row shows why the DAO hides the user.
+   */
+  public void testBuildNativeUserCapturesManageFilterTagsByDefault() {
+    GrouperProvisioningTargetNativeUser bean = new DatadogProvisioningTargetNativeSync()
+        .buildNativeUserFromJson(GrouperUtil.jsonJacksonNode(USER_JSON));
+
+    assertEquals(Boolean.FALSE, bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_SERVICE_ACCOUNT));
+    assertEquals(Boolean.FALSE, bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_DISABLED));
+    assertEquals("abc@school.edu", bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_EMAIL));
+    assertEquals("dsmith", bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_HANDLE));
+  }
+
+  /** GRP-7710: a service account is tagged {@code serviceAccount=true} in the capture. */
+  public void testBuildNativeUserTagsServiceAccount() {
+    JsonNode serviceAccount = GrouperUtil.jsonJacksonNode(
+        "{\"type\":\"users\",\"id\":\"svc-1\",\"attributes\":{\"email\":\"ci@school.edu\","
+        + "\"handle\":\"ci@school.edu\",\"disabled\":false,\"service_account\":true}}");
+    GrouperProvisioningTargetNativeUser bean = new DatadogProvisioningTargetNativeSync()
+        .buildNativeUserFromJson(serviceAccount);
+
+    assertEquals("svc-1", bean.getTargetId());
+    assertEquals(Boolean.TRUE, bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_SERVICE_ACCOUNT));
+  }
+
+  /**
+   * GRP-7710: an operator-configured {@code nativeAttributesEntities} list replaces the defaults, but
+   * the manage-filter tags are still captured, so the sync-back filter can always tell a service
+   * account, a disabled user or an ignored email from a managed user.
+   */
+  public void testBuildNativeUserKeepsManageFilterTagsWithOperatorConfig() {
+    DatadogProvisioningTargetNativeSync sync = new DatadogProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsEntities() {
+        return Arrays.asList(attr("name", "/attributes/name", null));
+      }
+    };
+    GrouperProvisioningTargetNativeUser bean =
+        sync.buildNativeUserFromJson(GrouperUtil.jsonJacksonNode(USER_JSON));
+
+    assertEquals("Dave Smith", bean.getAttributes().get("name"));
+    assertEquals(Boolean.FALSE, bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_SERVICE_ACCOUNT));
+    assertEquals(Boolean.FALSE, bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_DISABLED));
+    assertEquals("abc@school.edu", bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_EMAIL));
+    assertEquals("dsmith", bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_HANDLE));
+  }
+
+  /**
+   * GRP-7710: an operator-configured {@code nativeAttributesGroups} list still captures name and
+   * groupType, which the ignored-role filter decides on.
+   */
+  public void testBuildNativeGroupKeepsManageFilterTagsWithOperatorConfig() {
+    DatadogProvisioningTargetNativeSync sync = new DatadogProvisioningTargetNativeSync() {
+      @Override
+      protected List<GrouperProvisioningNativeAttributeConfig> configuredNativeAttributeConfigsGroups() {
+        return Arrays.asList(attr("description", "/attributes/description", null));
+      }
+    };
+    GrouperProvisioningTargetNativeGroup bean =
+        sync.buildNativeGroupFromJson(GrouperUtil.jsonJacksonNode(GROUP_JSON));
+
+    assertEquals("the test team", bean.getAttributes().get("description"));
+    assertEquals("testTeam", bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_NAME));
+    assertEquals("team", bean.getAttributes().get(DatadogProvisioningTargetNativeSync.ATTR_GROUP_TYPE));
+  }
+
   // ===================== static dispatchers (no provisioner on ThreadLocal) =====================
 
   public void testCaptureUserJsonFromCurrentProvisionerNoCrashWhenNoProvisioner() {

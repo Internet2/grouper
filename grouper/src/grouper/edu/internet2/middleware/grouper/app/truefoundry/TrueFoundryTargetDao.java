@@ -83,6 +83,112 @@ public class TrueFoundryTargetDao extends GrouperProvisionerTargetDaoBase {
    */
   private Set<String> usersAssignedRoleThisSync = new HashSet<String>();
 
+  /**
+   * GRP-7710: ids of the cache-reconstructed users dropped this run (inactive users, ignored emails),
+   * so their cached memberships are dropped too
+   */
+  private Set<String> unmanagedUserIds = new HashSet<String>();
+
+  /**
+   * GRP-7710: ids of the cache-reconstructed groups dropped this run (unmanaged roles, the everyone
+   * team), so their cached memberships are dropped too
+   */
+  private Set<String> unmanagedGroupIds = new HashSet<String>();
+
+  /**
+   * GRP-7710: the settings the sync-back filters apply (the ignore lists).  A seam so a test can run
+   * the filters without a provisioner
+   * @return the settings
+   */
+  protected TrueFoundrySettings trueFoundrySettingsForSyncBackFilter() {
+    return getTrueFoundrySettings();
+  }
+
+  /**
+   * GRP-7710: the sync-back mirror keeps every user the target returns, tagged with active and email.
+   * A full sync served from the mirror drops the ones a live retrieve skips: inactive users, and
+   * ignored emails (ignoreUserEmails).  Untagged rows are kept.
+   */
+  @Override
+  public List<ProvisioningEntity> filterTargetEntitiesFromSyncBack(List<ProvisioningEntity> targetEntities) {
+    this.unmanagedUserIds.clear();
+    TrueFoundrySettings settings = this.trueFoundrySettingsForSyncBackFilter();
+    Set<String> ignoreUserEmails = settings == null ? null : settings.getIgnoreUserEmails();
+    List<ProvisioningEntity> result = new ArrayList<ProvisioningEntity>();
+    for (ProvisioningEntity targetEntity : GrouperUtil.nonNull(targetEntities)) {
+      if (targetEntity == null) {
+        continue;
+      }
+      Boolean active = targetEntity.retrieveAttributeValueBoolean(TrueFoundryProvisioningTargetNativeSync.ATTR_ACTIVE);
+      boolean ignored = TrueFoundryApiCommands.isIgnored(ignoreUserEmails,
+          targetEntity.retrieveAttributeValueString(TrueFoundryProvisioningTargetNativeSync.ATTR_EMAIL));
+      if ((active != null && !active) || ignored) {
+        if (!StringUtils.isBlank(targetEntity.getId())) {
+          this.unmanagedUserIds.add(targetEntity.getId());
+        }
+        continue;
+      }
+      result.add(targetEntity);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7710: the sync-back mirror keeps every role and team the target returns, tagged with name,
+   * groupType and resourceType.  A full sync served from the mirror drops the ones a live retrieve
+   * skips: roles which are not account or tenant scoped, the team-manager role, ignored roles
+   * (ignoreRoleNames), and the everyone team.  Untagged rows are kept.
+   */
+  @Override
+  public List<ProvisioningGroup> filterTargetGroupsFromSyncBack(List<ProvisioningGroup> targetGroups) {
+    this.unmanagedGroupIds.clear();
+    TrueFoundrySettings settings = this.trueFoundrySettingsForSyncBackFilter();
+    Set<String> ignoreRoleNames = settings == null ? null : settings.getIgnoreRoleNames();
+    List<ProvisioningGroup> result = new ArrayList<ProvisioningGroup>();
+    for (ProvisioningGroup targetGroup : GrouperUtil.nonNull(targetGroups)) {
+      if (targetGroup == null) {
+        continue;
+      }
+      String groupType = targetGroup.retrieveAttributeValueString(TrueFoundryProvisioningTargetNativeSync.ATTR_GROUP_TYPE);
+      String name = targetGroup.retrieveAttributeValueString(TrueFoundryProvisioningTargetNativeSync.ATTR_NAME);
+      boolean unmanaged = false;
+      if (TrueFoundryGroup.GROUP_TYPE_ROLE.equals(groupType)) {
+        String resourceType = targetGroup.retrieveAttributeValueString(TrueFoundryProvisioningTargetNativeSync.ATTR_RESOURCE_TYPE);
+        unmanaged = (!StringUtils.isBlank(resourceType) && !"account".equals(resourceType) && !"tenant".equals(resourceType))
+            || TrueFoundryApiCommands.ROLE_NAME_TEAM_MANAGER.equals(name)
+            || TrueFoundryApiCommands.isIgnored(ignoreRoleNames, name);
+      } else if (TrueFoundryGroup.GROUP_TYPE_TEAM.equals(groupType)) {
+        unmanaged = TrueFoundryApiCommands.TEAM_NAME_EVERYONE.equals(name);
+      }
+      if (unmanaged) {
+        if (!StringUtils.isBlank(targetGroup.getId())) {
+          this.unmanagedGroupIds.add(targetGroup.getId());
+        }
+        continue;
+      }
+      result.add(targetGroup);
+    }
+    return result;
+  }
+
+  /**
+   * GRP-7710: drop cached memberships of the users and groups the other sync-back filters dropped.
+   * Called after users and groups are seeded.
+   */
+  @Override
+  public List<ProvisioningMembership> filterTargetMembershipsFromSyncBack(List<ProvisioningMembership> targetMemberships) {
+    List<ProvisioningMembership> result = new ArrayList<ProvisioningMembership>();
+    for (ProvisioningMembership targetMembership : GrouperUtil.nonNull(targetMemberships)) {
+      if (targetMembership == null
+          || this.unmanagedGroupIds.contains(targetMembership.getProvisioningGroupId())
+          || this.unmanagedUserIds.contains(targetMembership.getProvisioningEntityId())) {
+        continue;
+      }
+      result.add(targetMembership);
+    }
+    return result;
+  }
+
   @Override
   public boolean loggingStart() {
     return GrouperHttpClient.logStart(new GrouperHttpClientLog());

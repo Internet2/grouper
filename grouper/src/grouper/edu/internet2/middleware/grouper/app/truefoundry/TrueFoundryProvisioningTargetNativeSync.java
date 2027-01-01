@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -59,6 +60,12 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
  * subtree) are preserved verbatim on the capture node, so an operator can capture any of them --
  * including fields the typed beans never model -- via {@code nativeAttributesGroups}.
  *
+ * <p>GRP-7710: the mirror reflects the target, not the DAO's managed view. Every user and group a
+ * read method gets back is captured, before the DAO's manage filters (inactive users, ignored user
+ * emails, roles which are not account or tenant scoped, the team-manager role, ignored roles, the
+ * everyone team), and the fields those filters decide on are always captured.
+ * {@link TrueFoundryTargetDao} applies the same filters when a full sync is served from the mirror.
+ *
  * <p>Memberships are still derived from the {@link TrueFoundryGroup} typed bean's {@code members}
  * list during DAO translation ({@link #captureMembershipsFromGroup} and the
  * {@code ...UsingCapturedUsers} variant), because TrueFoundry membership is group-centric and
@@ -99,8 +106,84 @@ public class TrueFoundryProvisioningTargetNativeSync extends GrouperProvisioning
           // groupType is synthesized onto the capture node by the commands seam
           attrConfig("groupType")));
 
+  /** GRP-7710: user attribute, false for a deactivated user */
+  public static final String ATTR_ACTIVE = "active";
+
+  /** GRP-7710: user attribute, checked against ignoreUserEmails */
+  public static final String ATTR_EMAIL = "email";
+
+  /** GRP-7710: group attribute, checked against ignoreRoleNames, team-manager and everyone */
+  public static final String ATTR_NAME = "name";
+
+  /** GRP-7710: group attribute, role or team */
+  public static final String ATTR_GROUP_TYPE = "groupType";
+
+  /** GRP-7710: role attribute, only account and tenant scoped roles are managed */
+  public static final String ATTR_RESOURCE_TYPE = "resourceType";
+
+  /**
+   * GRP-7710: user fields the DAO's manage filters decide on (inactive users and ignored emails are
+   * not managed). Always captured, even when an operator configures {@code nativeAttributesEntities},
+   * so a reporting row shows why the DAO skips a user and the sync-back filter
+   * ({@link TrueFoundryTargetDao#filterTargetEntitiesFromSyncBack}) can apply the same rules.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_ENTITY_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfig(ATTR_EMAIL),
+          attrConfig(ATTR_ACTIVE)));
+
+  /**
+   * GRP-7710: group fields the DAO's manage filters decide on (roles which are not account or tenant
+   * scoped, the team-manager role, ignored roles, and the everyone team are not managed). Always
+   * captured, even when an operator configures {@code nativeAttributesGroups}.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_GROUP_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfig(ATTR_NAME),
+          attrConfig(ATTR_GROUP_TYPE),
+          attrConfig(ATTR_RESOURCE_TYPE)));
+
   private static GrouperProvisioningNativeAttributeConfig attrConfig(String name) {
     return attrConfigWithPath(name, null);
+  }
+
+  /**
+   * GRP-7710: the operator-configured or default list, plus the manage-filter tags if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsEntities() {
+    return addMissingAttributeConfigs(super.effectiveNativeAttributeConfigsEntities(), MANAGE_FILTER_ENTITY_ATTRS);
+  }
+
+  /**
+   * GRP-7710: the operator-configured or default list, plus the manage-filter tags if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsGroups() {
+    return addMissingAttributeConfigs(super.effectiveNativeAttributeConfigsGroups(), MANAGE_FILTER_GROUP_ATTRS);
+  }
+
+  /**
+   * @return {@code configs} with each of {@code required} appended whose name is not already present
+   */
+  private static List<GrouperProvisioningNativeAttributeConfig> addMissingAttributeConfigs(
+      List<GrouperProvisioningNativeAttributeConfig> configs,
+      List<GrouperProvisioningNativeAttributeConfig> required) {
+    List<GrouperProvisioningNativeAttributeConfig> result =
+        new ArrayList<GrouperProvisioningNativeAttributeConfig>(GrouperUtil.nonNull(configs));
+    for (GrouperProvisioningNativeAttributeConfig requiredConfig : required) {
+      boolean found = false;
+      for (GrouperProvisioningNativeAttributeConfig config : result) {
+        if (config != null && Strings.CS.equals(config.getName(), requiredConfig.getName())) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        result.add(requiredConfig);
+      }
+    }
+    return result;
   }
 
   /**

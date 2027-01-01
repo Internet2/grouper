@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -36,6 +37,11 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
  * is rooted at {@code /values/...}. Capturing the whole entry node (rather than the inner
  * {@code values} node) keeps the {@code _links/self/href} reachable too -- a field the typed beans
  * drop entirely.
+ *
+ * <p>GRP-7710: the group mirror reflects the target, not the DAO's managed view. Every permission
+ * group the read returns is captured, before the DAO's manage filter (groups which are not Enabled),
+ * and {@code status} is always captured. {@link GrouperRemedyTargetDao} applies the same filter when
+ * a full sync is served from the mirror.
  *
  * <p>Memberships are a separate Remedy object ({@code ENT:SYS People Entitlement Groups}, read by
  * its own API call), not something derived from the group or user object. They are still captured
@@ -87,6 +93,44 @@ public class GrouperRemedyProvisioningTargetNativeSync extends GrouperProvisioni
   @Override
   protected List<GrouperProvisioningNativeAttributeConfig> getDefaultNativeAttributeConfigsGroups() {
     return DEFAULT_GROUP_ATTRS;
+  }
+
+  /** GRP-7710: permission group attribute, only Enabled groups are managed */
+  public static final String ATTR_STATUS = "status";
+
+  /** GRP-7710: the Remedy permission group status which is managed */
+  public static final String STATUS_ENABLED = "Enabled";
+
+  /**
+   * GRP-7710: group field the DAO's manage filter decides on (permission groups which are not Enabled
+   * are not managed). Always captured, even when an operator configures {@code nativeAttributesGroups},
+   * so a reporting row shows why the DAO skips a group and the sync-back filter
+   * ({@link GrouperRemedyTargetDao#filterTargetGroupsFromSyncBack}) can apply the same rule.
+   */
+  private static final List<GrouperProvisioningNativeAttributeConfig> MANAGE_FILTER_GROUP_ATTRS =
+      Collections.unmodifiableList(Arrays.asList(
+          attrConfigWithPath(ATTR_STATUS, "/values/Status")));
+
+  /**
+   * GRP-7710: the operator-configured or default list, plus the manage-filter tag if not already in it
+   */
+  @Override
+  public List<GrouperProvisioningNativeAttributeConfig> effectiveNativeAttributeConfigsGroups() {
+    List<GrouperProvisioningNativeAttributeConfig> result =
+        new ArrayList<GrouperProvisioningNativeAttributeConfig>(GrouperUtil.nonNull(super.effectiveNativeAttributeConfigsGroups()));
+    for (GrouperProvisioningNativeAttributeConfig requiredConfig : MANAGE_FILTER_GROUP_ATTRS) {
+      boolean found = false;
+      for (GrouperProvisioningNativeAttributeConfig config : result) {
+        if (config != null && Strings.CS.equals(config.getName(), requiredConfig.getName())) {
+          found = true;
+          break;
+        }
+      }
+      if (!found) {
+        result.add(requiredConfig);
+      }
+    }
+    return result;
   }
 
   // ----- build (raw Remedy JSON -> native-reporting bean) ------------------------------

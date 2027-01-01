@@ -62,6 +62,27 @@ public class GrouperRemedyGroup {
   public void setPermissionGroupId(Long permissionGroupId1) {
     this.permissionGroupId = permissionGroupId1;
   }
+
+  /**
+   * "Status": "Enabled", mock only (GRP-7710), null means Enabled.  Grouper only manages Enabled groups
+   */
+  private String status;
+
+  /**
+   * "Status": "Enabled", mock only, null means Enabled
+   * @return the status
+   */
+  public String getStatus() {
+    return this.status;
+  }
+
+  /**
+   * "Status": "Enabled", mock only, null means Enabled
+   * @param status1 the status to set
+   */
+  public void setStatus(String status1) {
+    this.status = status1;
+  }
   
   
   /**
@@ -73,7 +94,8 @@ public class GrouperRemedyGroup {
     final String tableName = "mock_remedy_group";
 
     try {
-      new GcDbAccess().sql("select count(*) from " + tableName).select(int.class);
+      // status was added later (GRP-7710), so a table without it is brought up to date below
+      new GcDbAccess().sql("select count(status) from " + tableName).select(int.class);
     } catch (Exception e) {
     
       
@@ -81,6 +103,8 @@ public class GrouperRemedyGroup {
       
       GrouperDdlUtils.ddlutilsFindOrCreateColumn(loaderTable, "permission_group", Types.VARCHAR, "40", false, true);
       GrouperDdlUtils.ddlutilsFindOrCreateColumn(loaderTable, "permission_group_id", Types.BIGINT, "40", true, true);
+      // Remedy permission group status, e.g. Enabled or Disabled, null means Enabled
+      GrouperDdlUtils.ddlutilsFindOrCreateColumn(loaderTable, "status", Types.VARCHAR, "40", false, false);
 
     }
             
@@ -158,7 +182,7 @@ public class GrouperRemedyGroup {
       result.put("Permission Group ID", this.permissionGroupId);
     }
     
-    result.put("Status", "Enabled");
+    result.put("Status", GrouperUtil.defaultIfBlank(this.status, "Enabled"));
     
     return result;
   }

@@ -11,6 +11,7 @@ public class AllTrueFoundryProvisionerTests extends TestCase {
     //$JUnit-BEGIN$
     suite.addTestSuite(TrueFoundryProvisionerTest.class);
     suite.addTestSuite(TrueFoundryProvisioningTargetNativeSyncTest.class);
+    suite.addTestSuite(TrueFoundryTargetDaoSyncBackFilterTest.class);
     //$JUnit-END$
     return suite;
   }
