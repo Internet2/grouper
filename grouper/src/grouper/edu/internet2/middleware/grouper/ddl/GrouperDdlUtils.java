@@ -48,8 +48,6 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.commons.logging.Log;
-import org.apache.tools.ant.DefaultLogger;
-import org.apache.tools.ant.Project;
 import org.hibernate.ObjectNotFoundException;
 import org.hibernate.internal.SessionImpl;
 import org.hibernate.type.StringType;
@@ -652,13 +650,6 @@ public class GrouperDdlUtils {
       }
       
     }
-    Project project = new GrouperAntProject();
-
-    //tell output where to go
-    DefaultLogger defaultLogger = new DefaultLogger();
-    defaultLogger.setErrorPrintStream(newOutErr);
-    defaultLogger.setOutputPrintStream(newOutErr);
-    project.addBuildListener(defaultLogger);
     String logMessage = null;
     
     
@@ -997,12 +988,33 @@ public class GrouperDdlUtils {
   private static final String delimiter = ";";
   
   public static int lastDelimiterPosition(StringBuffer buf, String currentLine) {
-    if (org.apache.tools.ant.util.StringUtils.endsWith(buf, delimiter)) {
+    if (endsWith(buf, delimiter)) {
       return buf.length() - delimiter.length();
     }
     // no match
     return -1;
 }
+
+  /**
+   * see if a buffer ends with a suffix, without converting the buffer to a string
+   * @param buffer
+   * @param suffix
+   * @return true if the buffer ends with the suffix
+   */
+  static boolean endsWith(StringBuffer buffer, String suffix) {
+    int bufferLength = buffer.length();
+    int suffixLength = suffix.length();
+    if (suffixLength > bufferLength) {
+      return false;
+    }
+    int offset = bufferLength - suffixLength;
+    for (int i = 0; i < suffixLength; i++) {
+      if (buffer.charAt(offset + i) != suffix.charAt(i)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   public static synchronized String runScriptFileIfShouldReturnString(String connectionName, File scriptFile, boolean runScript, boolean printOut) {
 

@@ -13,7 +13,6 @@ import edu.internet2.middleware.grouper.app.gsh.template.GrouperTemplateDaemon;
 import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateCompiledDispatch;
 import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateConfig;
 import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperLoaderLog;
-import edu.internet2.middleware.grouper.ddl.GrouperAntProject;
 import edu.internet2.middleware.grouper.ddl.GrouperDdlUtils;
 import edu.internet2.middleware.grouper.misc.GrouperStartup;
 import edu.internet2.middleware.grouper.util.GrouperUtil;
@@ -145,30 +144,21 @@ public class OtherJobScript extends OtherJobBase {
       
   
       if (StringUtils.equalsIgnoreCase("sql", scriptType)) {
-        StringBuilder theLog = new StringBuilder();
-        GrouperAntProject.assignLoggingThreadLocal(theLog);
-        try {
-          String localOutput = null;
-          if (StringUtils.isBlank(connectionName)) {
-            connectionName = "grouper";
-          }
-          // we need a file or a script
-          if (!StringUtils.isBlank(fileName)) {
-            
-            localOutput = GrouperDdlUtils.runScriptFileIfShouldReturnString(connectionName, file, true, false);
-            
-          } else if (!StringUtils.isBlank(scriptSource)) {
-    
-            localOutput = GrouperDdlUtils.runScriptIfShouldReturnString(connectionName, scriptSource, true, true, false);
-    
-          }
-          if (theLog.length() > 0) {
-            output += theLog.toString() + "\n";
-          }
-          output += localOutput;
-        } finally {
-          GrouperAntProject.clearLoggingThreadLocal();
+        String localOutput = null;
+        if (StringUtils.isBlank(connectionName)) {
+          connectionName = "grouper";
         }
+        // we need a file or a script
+        if (!StringUtils.isBlank(fileName)) {
+          
+          localOutput = GrouperDdlUtils.runScriptFileIfShouldReturnString(connectionName, file, true, false);
+          
+        } else if (!StringUtils.isBlank(scriptSource)) {
+  
+          localOutput = GrouperDdlUtils.runScriptIfShouldReturnString(connectionName, scriptSource, true, true, false);
+  
+        }
+        output += localOutput;
       } else if (StringUtils.equalsIgnoreCase("gsh", scriptType)) {
   
         if (file != null) {
