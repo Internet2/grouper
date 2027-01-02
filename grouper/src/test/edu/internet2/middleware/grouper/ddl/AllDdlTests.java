@@ -35,6 +35,7 @@ public class AllDdlTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.ddl");
     //$JUnit-BEGIN$
+    suite.addTestSuite(GrouperDdlScriptDirTest.class);
     suite.addTestSuite(GrouperDdlUtilsTest.class);
     //$JUnit-END$
     return suite;

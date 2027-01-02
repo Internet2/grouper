@@ -1,6 +1,8 @@
 package edu.internet2.middleware.grouper.plugins;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -48,6 +50,11 @@ public class GrouperPluginManager {
   private static Felix felix = null;
 
   /**
+   * this used to be the default of grouper.felix.cache.rootdir, sites could have it in their config
+   */
+  private static final String FELIX_CACHE_DIR_OLD_DEFAULT = "/opt/grouper/grouperWebapp/WEB-INF/grouperFelixCache";
+
+  /**
    * clear this on stop (for dev purposes)
    */
   private static String felixCacheDir = null;
@@ -57,6 +64,51 @@ public class GrouperPluginManager {
    */
   private static boolean felixCacheDirCreated = false;
   
+  /**
+   * Set the felix cache dir from grouper.felix.cache.rootdir.  If that is blank, or is the old default inside the
+   * webapp and the webapp is not writable, then use a new directory in the temp dir
+   */
+  static void initFelixCacheDir() {
+
+    felixCacheDirCreated = false;
+    felixCacheDir = GrouperConfig.retrieveConfig().propertyValueString("grouper.felix.cache.rootdir");
+
+    if (StringUtils.equals(felixCacheDir, FELIX_CACHE_DIR_OLD_DEFAULT) 
+        && !GrouperUtil.mkdirsIfWritable(new File(FELIX_CACHE_DIR_OLD_DEFAULT))) {
+      LOG.warn("Cannot write to the directory in grouper.properties grouper.felix.cache.rootdir: '" + felixCacheDir
+          + "', using the temp directory instead.  Set that property to blank or to a directory which is writable");
+      felixCacheDir = null;
+    }
+
+    if (!StringUtils.isBlank(felixCacheDir)) {
+      return;
+    }
+
+    // plugin classes are loaded from here, so use a new directory which only this user can access.
+    // each JVM has its own since felix does not share a cache dir between processes
+    try {
+      File tempDir = new File(GrouperUtil.tmpDir());
+      GrouperUtil.mkdirs(tempDir);
+      final File newFelixCacheDir = Files.createTempDirectory(tempDir.toPath(), "grouperFelixCache_").toFile();
+      felixCacheDir = newFelixCacheDir.getAbsolutePath();
+      felixCacheDirCreated = true;
+
+      // shutdownIfStarted() might not be called, so make sure these do not build up in the temp dir
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> FileUtils.deleteQuietly(newFelixCacheDir)));
+
+    } catch (IOException ioe) {
+      throw new RuntimeException("Cannot create felix cache dir in temp dir: '" + GrouperUtil.tmpDir() + "'", ioe);
+    }
+  }
+
+  /**
+   * felix cache dir, set when felix is initialized
+   * @return the directory
+   */
+  static String getFelixCacheDir() {
+    return felixCacheDir;
+  }
+
   /**
    * init plugins if not initted
    */
@@ -124,14 +176,7 @@ public class GrouperPluginManager {
         // declare which packages to send to modules
         configMap.put("org.osgi.framework.system.packages.extra", GrouperUtil.join(packagesForPlugins.iterator(), ","));
 
-        String grouperFelixCacheDirDefault = "/opt/grouper/grouperWebapp/WEB-INF/grouperFelixCache";
-        felixCacheDir = GrouperConfig.retrieveConfig().propertyValueString("grouper.felix.cache.rootdir", grouperFelixCacheDirDefault);
-        
-        if (StringUtils.equals(felixCacheDir, grouperFelixCacheDirDefault) && new File("/opt/grouper/grouperWebapp/WEB-INF").exists()
-            && !new File(grouperFelixCacheDirDefault).exists()) {
-          new File(grouperFelixCacheDirDefault).mkdir();
-          felixCacheDirCreated = true;
-        }
+        initFelixCacheDir();
 
         configMap.put("felix.cache.rootdir", felixCacheDir);
             

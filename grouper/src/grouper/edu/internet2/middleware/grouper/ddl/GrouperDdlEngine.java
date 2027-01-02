@@ -1180,7 +1180,7 @@ public class GrouperDdlEngine {
   }
 
   private void writeAndRunScript(String resultString, GrouperLoaderDb grouperDb) {
-    String scriptDirName = GrouperConfig.retrieveConfig().propertyValueString("ddlutils.directory.for.scripts");
+    String scriptDirName = GrouperDdlUtils.scriptDirName();
     
     File scriptFile = GrouperUtil.newFileUniqueName(scriptDirName, "grouperDdl", ".sql", true);
     GrouperUtil.saveStringIntoFile(scriptFile, resultString);

@@ -534,6 +534,8 @@
                     <include>**/*.properties</include>
                     <include>**/*.txt</include>
                     <include>**/*.sql</include>
+                    <!-- sample plugins for GrouperPluginManagerTest -->
+                    <include>edu/internet2/middleware/grouper/plugins/testImplementation/*.jar</include>
 
                     <!-- This file is no longer being used in unit tests -->
                     <!--<include>edu/internet2/middleware/grouper/xml/importXml/xmlImport_v1_6_0.xml</include>-->

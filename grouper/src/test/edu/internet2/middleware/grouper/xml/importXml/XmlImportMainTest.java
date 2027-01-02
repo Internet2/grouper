@@ -315,6 +315,11 @@ public class XmlImportMainTest extends GrouperTest {
     xmlImportMain.setRecordReport(true);
     xmlImportMain.processXml(xml);
     
+    // the report goes in the temp dir since the current directory might not be writable
+    File recordReportFile = new File(xmlImportMain.getRecordReportFileCanonicalPath());
+    assertEquals(GrouperUtil.fileCanonicalPath(new File(GrouperUtil.tmpDir())), recordReportFile.getParent());
+    recordReportFile.delete();
+    
     immediateMembership = MembershipFinder.findImmediateMembership(grouperSession, groupA, SubjectTestHelper.SUBJ0, Group.getDefaultList(), true);
     assertEquals("value1", immediateMembership.getAttributeValueDelegate().retrieveValueString(attributeDefName.getName()));
     assertEquals("value2", immediateMembership.getAttributeDelegate().retrieveAssignments().iterator().next().getAttributeValueDelegate().retrieveValueString(attributeDefName.getName()));

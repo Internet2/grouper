@@ -894,9 +894,51 @@ public class GrouperDdlUtils {
     return resultString;
   }
 
+  /**
+   * only log once that the configured script directory cannot be used
+   */
+  private static boolean loggedScriptDirProblem = false;
+
+  /**
+   * Directory where SQL scripts are written.  This is ddlutils.directory.for.scripts from grouper.properties, or
+   * ddlScripts in the Grouper temp directory if that is blank.  The webapp might not be writable, so if the
+   * configured directory is relative (e.g. the old default of ddlScripts) and cannot be used, then use the temp directory.
+   * @return the directory name
+   */
+  public static String scriptDirName() {
+
+    String configuredDirName = GrouperConfig.retrieveConfig().propertyValueString("ddlutils.directory.for.scripts");
+
+    if (!StringUtils.isBlank(configuredDirName)) {
+
+      // an absolute path was picked on purpose, so do not silently write somewhere else.
+      // if there is a problem with it then there will be an error when the file is created
+      boolean absolute = configuredDirName.matches("^(/|\\\\|\\w:).*");
+      File configuredDir = new File(GrouperUtil.fixRelativePath(configuredDirName));
+      if (absolute || GrouperUtil.mkdirsIfWritable(configuredDir)) {
+        return configuredDirName;
+      }
+    }
+
+    String tempDirName = GrouperUtil.tmpDir(true);
+    String scriptDirName = tempDirName + "ddlScripts";
+
+    // the temp dir could be shared, and another user might own this directory, if so just use the temp dir itself
+    if (!GrouperUtil.mkdirsIfWritable(new File(scriptDirName))) {
+      scriptDirName = tempDirName;
+    }
+
+    if (!StringUtils.isBlank(configuredDirName) && !loggedScriptDirProblem) {
+      loggedScriptDirProblem = true;
+      LOG.warn("Cannot write to the directory in grouper.properties ddlutils.directory.for.scripts: '" + configuredDirName
+          + "', using '" + scriptDirName + "' instead.  Set that property to blank or to an absolute path which is writable");
+    }
+    return scriptDirName;
+  }
+
   public static String runScriptIfShouldReturnString(String connectionName, String script, boolean runScript, boolean deleteFileAfterwards, boolean printOut) {
 
-    String scriptDirName = GrouperConfig.retrieveConfig().propertyValueString("ddlutils.directory.for.scripts");
+    String scriptDirName = scriptDirName();
     
     File scriptFile = GrouperUtil.newFileUniqueName(scriptDirName, "grouperDdl", ".sql", true);
     GrouperUtil.saveStringIntoFile(scriptFile, script);

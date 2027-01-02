@@ -48,6 +48,7 @@ import java.net.URL;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.CodeSource;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -7825,8 +7826,8 @@ public class GrouperUtil {
    */
   public static File newFileUniqueName(String parentDirName, String namePrefix, String nameSuffix, boolean createFile) {
     
-    String errorMessage = "\n\nError: grouper needs to be able to write files, make sure your directories are owned and writable by 'tomcat.tomcat' perhaps need to set this in Dockerfile if applicable"
-        + "\nRUN chown -R tomcat:tomcat /opt/grouper/grouperWebapp\n\n";
+    String errorMessage = "\n\nError: grouper needs to be able to write files in this directory.  Configure a directory which the user running Grouper "
+        + "can write to, e.g. a directory in the temp directory.  Do not make the Grouper webapp directory writable.\n\n";
     
     DateFormat fileNameFormat = new SimpleDateFormat("yyyyMMdd_HH_mm_ss_SSS");
     if (!isBlank(parentDirName)) {
@@ -10801,6 +10802,20 @@ public class GrouperUtil {
     if (!dir.isDirectory()) {
       throw new RuntimeException("Should be a directory but is not: " + dir);
     }
+  }
+
+  /**
+   * see if a directory can be used to write files.  Creates the directory (and parents) if it does not exist.
+   * Does not throw an exception if there is a problem, just returns false
+   * @param dir is the directory to check or create
+   * @return true if the directory exists (or was created) and this process can write to it
+   */
+  public static boolean mkdirsIfWritable(File dir) {
+    // another thread or process could create it at the same time, so check for the directory after trying to create it
+    if (!dir.exists()) {
+      dir.mkdirs();
+    }
+    return dir.isDirectory() && Files.isWritable(dir.toPath());
   }
 
   /**

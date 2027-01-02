@@ -46,6 +46,32 @@ public class GrouperPluginManagerTest extends GrouperTest {
   }
   
   /**
+   * if the felix cache dir is not configured, use a new directory in the temp dir, and delete it on shutdown
+   */
+  public void testFelixCacheDirDefault() {
+    
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("grouper.felix.cache.rootdir", "");
+    
+    try {
+      GrouperPluginManager.initFelixCacheDir();
+      File firstDir = new File(GrouperPluginManager.getFelixCacheDir());
+      assertTrue(firstDir.isDirectory());
+      assertEquals(new File(GrouperUtil.tmpDir()).getAbsolutePath(), firstDir.getParentFile().getAbsolutePath());
+      assertTrue(firstDir.getName(), firstDir.getName().startsWith("grouperFelixCache_"));
+      
+      GrouperPluginManager.shutdownIfStarted();
+      assertFalse(firstDir.exists());
+      
+      // not shared, each time is a new directory
+      GrouperPluginManager.initFelixCacheDir();
+      assertFalse(firstDir.getAbsolutePath().equals(GrouperPluginManager.getFelixCacheDir()));
+    } finally {
+      GrouperPluginManager.shutdownIfStarted();
+      GrouperConfig.retrieveConfig().propertiesOverrideMap().remove("grouper.felix.cache.rootdir");
+    }
+  }
+  
+  /**
    * @throws Exception 
    * 
    */

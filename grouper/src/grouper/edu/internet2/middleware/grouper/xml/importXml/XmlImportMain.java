@@ -233,7 +233,8 @@ public class XmlImportMain {
     File recordReportFile = null;
     if (this.recordReport) {
       String recordReportFileName = "grouperImportRecordReport_" + GrouperUtil.timestampToFileString(new Date()) + ".txt";
-      recordReportFile = new File(recordReportFileName);
+      // the current directory might not be writable (e.g. the webapp in the container), so use the temp dir
+      recordReportFile = new File(GrouperUtil.tmpDir(true) + recordReportFileName);
       this.recordReportFileCanonicalPath = GrouperUtil.fileCanonicalPath(recordReportFile);
       try {
         this.recordReportWriter = new FileWriter(recordReportFile);
