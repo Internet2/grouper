@@ -5,6 +5,7 @@ import java.util.Base64;
 import org.junit.Assert;
 
 import edu.internet2.middleware.grouper.GrouperSession;
+import edu.internet2.middleware.grouper.cfg.GrouperConfig;
 import edu.internet2.middleware.grouper.helper.GrouperTest;
 import edu.internet2.middleware.grouper.helper.SessionHelper;
 import edu.internet2.middleware.grouper.j2ee.Authentication;
@@ -84,6 +85,53 @@ public class AuthenticationTest extends GrouperTest {
       MorphTestKeys.removeKeys();
       GrouperSession.stopQuietly(grouperSession);
     }
+  }
+
+  /**
+   * basic auth with a blank password is detected, and other requests are not
+   */
+  public void testIsBasicAuthWithBlankPassword() {
+
+    // split on the last colon (default)
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("grouper.authentication.splitBasicAuthOnFirstColon", "false");
+    try {
+      // blank passwords
+      Assert.assertTrue(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("Basic", "jsmith:")));
+      Assert.assertTrue(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("Basic", "jsmith:   ")));
+      Assert.assertTrue(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("basic", "jsmith:")));
+      Assert.assertTrue(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("BASIC", "a:b:jsmith:")));
+
+      // credentials which cannot be parsed
+      Assert.assertTrue("no colon", Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("Basic", "jsmith")));
+      Assert.assertTrue("no credentials", Authentication.isBasicAuthWithBlankPassword("Basic"));
+      Assert.assertTrue("not base64", Authentication.isBasicAuthWithBlankPassword("Basic !!!"));
+
+      // there is a password
+      Assert.assertFalse(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("Basic", "jsmith:pass")));
+      Assert.assertFalse(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("Basic", "a:b:jsmith:pass")));
+
+      // not basic auth
+      Assert.assertFalse(Authentication.isBasicAuthWithBlankPassword(null));
+      Assert.assertFalse(Authentication.isBasicAuthWithBlankPassword("  "));
+      Assert.assertFalse(Authentication.isBasicAuthWithBlankPassword("Bearer jwtUser_abc"));
+      Assert.assertFalse(Authentication.isBasicAuthWithBlankPassword("Negotiate abc"));
+
+      // split on the first colon, so a password can contain or end with a colon
+      GrouperConfig.retrieveConfig().propertiesOverrideMap().put("grouper.authentication.splitBasicAuthOnFirstColon", "true");
+      Assert.assertFalse(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("Basic", "jsmith:pass:")));
+      Assert.assertTrue(Authentication.isBasicAuthWithBlankPassword(basicAuthHeader("Basic", "jsmith:")));
+    } finally {
+      GrouperConfig.retrieveConfig().propertiesOverrideMap().remove("grouper.authentication.splitBasicAuthOnFirstColon");
+    }
+  }
+
+  /**
+   * @param scheme e.g. Basic
+   * @param credentials e.g. user:pass
+   * @return the Authorization header
+   */
+  private static String basicAuthHeader(String scheme, String credentials) {
+    return scheme + " " + Base64.getEncoder().encodeToString(credentials.getBytes());
   }
 
 }

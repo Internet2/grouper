@@ -173,6 +173,31 @@ public class Authentication {
   }
   
   /**
+   * see if a request sends basic auth credentials without a password.  Some authentication back ends treat
+   * a blank password as a successful login (e.g. an LDAP unauthenticated bind, RFC 4513 5.1.2), so callers
+   * refuse these before any authentication runs.  The password is parsed in the same way as for
+   * authentication, see {@link #retrievePassword(String)}
+   * @param authHeader the Authorization header, can be null
+   * @return true if this is basic auth and the password is blank, or the credentials cannot be parsed.
+   * false if there is a password, or if this is not basic auth (no header, a bearer token, etc)
+   */
+  public static boolean isBasicAuthWithBlankPassword(final String authHeader) {
+
+    if (StringUtils.isBlank(authHeader)) {
+      return false;
+    }
+
+    // the scheme is not case sensitive
+    String scheme = new StringTokenizer(authHeader).nextToken();
+    if (!scheme.equalsIgnoreCase("Basic")) {
+      return false;
+    }
+
+    // null if there is no colon or the credentials are not valid base64
+    return StringUtils.isBlank(retrievePassword(authHeader));
+  }
+
+  /**
    * system enum, user, and HMAC of the password (see {@link #passwordCacheKey(String)})
    */
   private static Map<GrouperPassword.Application, ExpirableCache<MultiKey, Boolean>> authenticationCache = 

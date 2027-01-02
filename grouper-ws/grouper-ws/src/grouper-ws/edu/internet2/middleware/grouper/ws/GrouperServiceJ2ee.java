@@ -807,6 +807,15 @@ public class GrouperServiceJ2ee implements Filter {
           return;
         }
 
+      } else if (Authentication.isBasicAuthWithBlankPassword(authHeader)) {
+
+        // refuse a blank password for all types of authentication (Grouper passwords, LDAP, Kerberos, custom
+        // classes, container).  This used to be done by SomeOtherValve in the container
+        LOG.warn("Refusing basic authentication with a blank password from: " + request.getRemoteAddr());
+        ((HttpServletResponse) response).setHeader("WWW-Authenticate", "Basic realm=\"" + "Protected" + "\"");
+        ((HttpServletResponse) response).sendError(401, "Unauthorized");
+        return;
+
       } else {
         
         boolean runGrouperWsWithBasicAuth = GrouperHibernateConfig.retrieveConfig().propertyValueBoolean("grouper.is.ws.basicAuthn", false);

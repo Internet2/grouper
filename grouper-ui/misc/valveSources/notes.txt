@@ -1,1 +1,0 @@
-note: compile with java8, do not use any libraries, since they are standalone
