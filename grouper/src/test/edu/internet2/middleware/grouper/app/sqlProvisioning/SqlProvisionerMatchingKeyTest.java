@@ -308,6 +308,50 @@ public class SqlProvisionerMatchingKeyTest extends GrouperProvisioningBaseTest {
   }
 
   /**
+   * select by group and entity, which is two bind vars per membership, so 450 memberships fit in one query.
+   * The number of batches was computed with 450 but the batches were sliced with 900, so any select of more than
+   * 450 memberships ended with an empty batch and ran the invalid sql: where (  )
+   */
+  public void testSelectInBatchesTwoColumns() {
+    // on each side of the batch boundaries, and the size of the select which failed at an institution
+    int[] keyCounts = new int[] {0, 1, 450, 451, 900, 901, 1800, 1801, 2335};
+    int maxKeyCount = 2335;
+
+    List<Object> allKeys = new ArrayList<Object>();
+    List<List<Object>> batchBindVars = new ArrayList<List<Object>>();
+    for (int i=0; i<maxKeyCount; i++) {
+      allKeys.add(new Object[] {"app", "subject" + i});
+      batchBindVars.add(GrouperUtil.toListObject("app", "subject" + i, "admin"));
+    }
+    new GcDbAccess().sql("insert into testgrouper_prov_mship4 (group_name, subject_id, role_name) values (?, ?, ?)")
+      .batchBindVars(batchBindVars).executeBatchSql();
+
+    for (int keyCount : keyCounts) {
+      List<Object> keys = new ArrayList<Object>(allKeys.subList(0, keyCount));
+      List<Object[]> results = null;
+      try {
+        results = SqlProvisionerCommands.retrieveObjectsColumnFilter("grouper", GrouperUtil.toList("subject_id"),
+            "testgrouper_prov_mship4", null, null, GrouperUtil.toList("group_name", "subject_id"), keys, null, false);
+      } catch (RuntimeException e) {
+        // say which size failed
+        throw new RuntimeException("Error selecting " + keyCount + " memberships", e);
+      }
+
+      // every membership is selected, and only once
+      Set<Object> expectedSubjectIds = new HashSet<Object>();
+      for (int i=0; i<keyCount; i++) {
+        expectedSubjectIds.add("subject" + i);
+      }
+      Set<Object> subjectIds = new HashSet<Object>();
+      for (Object[] row : results) {
+        subjectIds.add(row[0]);
+      }
+      assertEquals("keyCount: " + keyCount, keyCount, results.size());
+      assertEquals("keyCount: " + keyCount, expectedSubjectIds, subjectIds);
+    }
+  }
+
+  /**
    * @return the validation messages for the current config
    */
   private static String validationMessages() {
