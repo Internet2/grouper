@@ -679,7 +679,7 @@ public class GrouperProvisioningTranslator {
           gcDbAccess.addBindVar(bindVar);
         }
         
-        List<String> memberIdBatch = GrouperUtil.batchList(memberIdsForIncremental, batchSizeGroups, i);
+        List<String> memberIdBatch = GrouperUtil.batchList(memberIdsForIncremental, batchSizeUsers, j);
 
         if (GrouperUtil.length(memberIdsForIncremental) > 0) {
           sql.append(" and member_id in ( " + GrouperClientUtils.appendQuestions(memberIdBatch.size()) + " ) ");

@@ -42,6 +42,7 @@ public class AllProvisioningTests {
     suite.addTestSuite(GrouperProvisioningObjectMetadataTest.class);
     suite.addTestSuite(GrouperProvisioningServiceTargetCacheSourceTest.class);
     suite.addTestSuite(GrouperProvisioningServiceTest.class);
+    suite.addTestSuite(GrouperProvisioningTranslatorTest.class);
     suite.addTestSuite(ProvisionableGroupSaveMetadataRulesTest.class);
     suite.addTestSuite(ProvisionerConfigurationTest.class);
     suite.addTestSuite(PspngToNewProvisioningAttributeConversionTest.class);
