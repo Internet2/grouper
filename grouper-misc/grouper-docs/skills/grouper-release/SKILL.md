@@ -1073,6 +1073,12 @@ Template:
 > [New Jamf Pro provisioner](...)
 > ... one highlight per line, in cell-5 order ...
 
+**v4 announcements start with an end-of-life note**, right under `@channel` and above
+"We are proud to announce". Read the date from the red banner at the top of the v4
+Release Notes page (pageId `28549344`) each time instead of hardcoding it, and link the
+"v6 Upgrade Instructions from v4 / v5" page. Do the same for any other line whose
+release-notes page has an unsupported banner.
+
 Note the highlights are a flat list of lines, not a bulleted list -- Slack renders
 the plain lines the way the release-notes cell reads.
 
