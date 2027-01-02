@@ -41,7 +41,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue attestationPrivateRecipientGroupDisclosure: the attestation screens resolve
+ * <p>GRP-7579: the attestation screens resolve
  * the configured email recipient group and authorized group in a root session and rendered them
  * with a normal GuiGroup link (UUID, name, folder path, description) for a user who can only READ
  * the reviewed group.  After the fix GuiAttestation returns a GuiGroupRestrictedReference when
@@ -49,9 +49,9 @@ import junit.textui.TestRunner;
  *
  * <p>The logged in user is set in an in-memory UI request (GrouperUiFilter thread locals).</p>
  *
- * <p>Setup: SUBJ0 can READ test:attest63:reviewed and nothing on
- * test:attest63private:recipients (EveryEntity VIEW/READ revoked).  The reviewed group's direct
- * attestation emails the private group; folder test:attest63folder has attestation that emails
+ * <p>Setup: SUBJ0 can READ test:attestRecipient:reviewed and nothing on
+ * test:attestRecipientPrivate:recipients (EveryEntity VIEW/READ revoked).  The reviewed group's direct
+ * attestation emails the private group; folder test:attestRecipientFolder has attestation that emails
  * the private group and names it as the authorized group.</p>
  */
 public class GuiAttestationRecipientGroupViewTest extends GrouperTest {
@@ -78,7 +78,7 @@ public class GuiAttestationRecipientGroupViewTest extends GrouperTest {
   }
 
   /** description of the private group, must never be rendered without VIEW */
-  private static final String SECRET_DESCRIPTION = "attest63SecretDescription";
+  private static final String SECRET_DESCRIPTION = "attestRecipientSecretDescription";
 
   /** reviewed group, SUBJ0 READ */
   private Group reviewed;
@@ -100,12 +100,12 @@ public class GuiAttestationRecipientGroupViewTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.recipients = new GroupSave().assignName("test:attest63private:recipients")
+      this.recipients = new GroupSave().assignName("test:attestRecipientPrivate:recipients")
           .assignDescription(SECRET_DESCRIPTION).assignCreateParentStemsIfNotExist(true).save();
       this.recipients.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       this.recipients.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
 
-      this.reviewed = new GroupSave().assignName("test:attest63:reviewed").assignCreateParentStemsIfNotExist(true).save();
+      this.reviewed = new GroupSave().assignName("test:attestRecipient:reviewed").assignCreateParentStemsIfNotExist(true).save();
       this.reviewed.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
       AttributeAssign assign = this.reviewed.getAttributeDelegate().assignAttribute(
           GrouperAttestationJob.retrieveAttributeDefNameValueDef()).getAttributeAssign();
@@ -114,7 +114,7 @@ public class GuiAttestationRecipientGroupViewTest extends GrouperTest {
       setValue(assign, GrouperAttestationJob.retrieveAttributeDefNameSendEmail().getName(), "true");
       setValue(assign, GrouperAttestationJob.retrieveAttributeDefNameEmailGroupId().getName(), this.recipients.getId());
 
-      this.folder = new StemSave().assignName("test:attest63folder").assignCreateParentStemsIfNotExist(true).save();
+      this.folder = new StemSave().assignName("test:attestRecipientFolder").assignCreateParentStemsIfNotExist(true).save();
       AttributeAssign stemAssign = this.folder.getAttributeDelegate().assignAttribute(
           GrouperAttestationJob.retrieveAttributeDefNameValueDef()).getAttributeAssign();
       setValue(stemAssign, GrouperAttestationJob.retrieveAttributeDefNameHasAttestation().getName(), "true");
@@ -223,7 +223,7 @@ public class GuiAttestationRecipientGroupViewTest extends GrouperTest {
       assertNotNull(html);
       assertFalse(html, html.contains(this.recipients.getId()));
       assertFalse(html, html.contains("recipients"));
-      assertFalse(html, html.contains("attest63private"));
+      assertFalse(html, html.contains("attestRecipientPrivate"));
       assertFalse(html, html.contains(SECRET_DESCRIPTION));
     }
   }

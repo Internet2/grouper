@@ -44,7 +44,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
   }
 
   /** keystore password for the throwaway keystores */
-  private static final String PASS = "changeit161";
+  private static final String PASS = "changeitTls";
 
   /** temp dir with the keystores */
   private File tempDir;
@@ -65,7 +65,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
   @Override
   protected void setUp() throws Exception {
     super.setUp();
-    this.tempDir = File.createTempFile("rabbitTls161_", "");
+    this.tempDir = File.createTempFile("rabbitTls_", "");
     this.tempDir.delete();
     this.tempDir.mkdirs();
     this.serverKeystore = new File(this.tempDir, "server.jks");
@@ -104,7 +104,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
    */
   public void testNoTrustStoreRejectsSelfSigned() throws Exception {
     ConnectionFactory factory = new ConnectionFactory();
-    boolean hostnameVerification = RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2", null, null, false);
+    boolean hostnameVerification = RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2", null, null, false);
     assertTrue("host name verification should be on when the JVM default trust store is used", hostnameVerification);
     assertFalse("a self-signed broker certificate must not be accepted without a trust store or opt in",
         handshakeCompleted(factory));
@@ -116,7 +116,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
    */
   public void testTrustStoreWithoutPassphraseDoesNotTrustAll() throws Exception {
     ConnectionFactory factory = new ConnectionFactory();
-    RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2", this.trustStore.getAbsolutePath(), null, false);
+    RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2", this.trustStore.getAbsolutePath(), null, false);
     assertFalse("path without passphrase must not fall back to trusting any certificate", handshakeCompleted(factory));
   }
 
@@ -126,7 +126,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
    */
   public void testTrustAllOptIn() throws Exception {
     ConnectionFactory factory = new ConnectionFactory();
-    boolean hostnameVerification = RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2", null, null, true);
+    boolean hostnameVerification = RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2", null, null, true);
     assertFalse(hostnameVerification);
     assertTrue("trustAllCertificates=true should accept the self-signed certificate", handshakeCompleted(factory));
   }
@@ -137,7 +137,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
    */
   public void testConfiguredTrustStore() throws Exception {
     ConnectionFactory factory = new ConnectionFactory();
-    RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2", this.trustStore.getAbsolutePath(), PASS, false);
+    RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2", this.trustStore.getAbsolutePath(), PASS, false);
     assertTrue("the configured trust store should accept its own certificate", handshakeCompleted(factory));
   }
 
@@ -154,7 +154,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
         "-storepass", PASS, "-keypass", PASS);
 
     ConnectionFactory factory = new ConnectionFactory();
-    RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2", otherKeystore.getAbsolutePath(), PASS, true);
+    RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2", otherKeystore.getAbsolutePath(), PASS, true);
     assertFalse("with a trust store configured, trustAllCertificates must not apply", handshakeCompleted(factory));
   }
 
@@ -168,7 +168,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
 
     // the broker cert (localhost) with verification on: accepted
     ConnectionFactory factory = new ConnectionFactory();
-    boolean verified = RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2",
+    boolean verified = RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2",
         this.trustStore.getAbsolutePath(), PASS, false, true);
     assertTrue("host name verification should be on with a trust store and hostnameVerification true", verified);
     assertTrue("a trusted certificate that names the host should be accepted", handshakeCompleted(factory));
@@ -187,13 +187,13 @@ public class RabbitMQTlsTrustTest extends TestCase {
         "-keystore", otherHostTrustStore.getAbsolutePath(), "-storetype", "JKS", "-storepass", PASS);
 
     factory = new ConnectionFactory();
-    RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2",
+    RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2",
         otherHostTrustStore.getAbsolutePath(), PASS, false, true);
     assertFalse("a trusted certificate for another host must not be accepted with hostnameVerification on",
         handshakeCompleted(factory, otherHostKeystore));
 
     factory = new ConnectionFactory();
-    boolean verifiedOff = RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2",
+    boolean verifiedOff = RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2",
         otherHostTrustStore.getAbsolutePath(), PASS, false, false);
     assertFalse(verifiedOff);
     assertTrue("with hostnameVerification off the trusted certificate for another host is accepted",
@@ -201,7 +201,7 @@ public class RabbitMQTlsTrustTest extends TestCase {
 
     // trustAllCertificates (no trust store) checks nothing, host name included
     factory = new ConnectionFactory();
-    RabbitMQConnectionFactoryImpl.configureTls(factory, "test161", "TLSv1.2", null, null, true, true);
+    RabbitMQConnectionFactoryImpl.configureTls(factory, "tlsTest", "TLSv1.2", null, null, true, true);
     assertTrue("trustAllCertificates=true should accept a certificate for another host",
         handshakeCompleted(factory, otherHostKeystore));
   }
@@ -213,13 +213,13 @@ public class RabbitMQTlsTrustTest extends TestCase {
   public void testTlsFailureHint() {
     Exception tlsFailure = new java.io.IOException("connect failed",
         new javax.net.ssl.SSLHandshakeException("No subject alternative DNS name matching broker.example.edu found."));
-    String hint = RabbitMQConnectionFactoryImpl.tlsFailureHint(tlsFailure, "test161");
+    String hint = RabbitMQConnectionFactoryImpl.tlsFailureHint(tlsFailure, "tlsTest");
     assertTrue(hint, hint.contains("No subject alternative DNS name matching broker.example.edu found"));
-    assertTrue(hint, hint.contains("grouper.messaging.system.test161.hostnameVerification=false"));
-    assertTrue(hint, hint.contains("grouper.messaging.system.test161.pathToTrustStore"));
+    assertTrue(hint, hint.contains("grouper.messaging.system.tlsTest.hostnameVerification=false"));
+    assertTrue(hint, hint.contains("grouper.messaging.system.tlsTest.pathToTrustStore"));
 
-    assertEquals("", RabbitMQConnectionFactoryImpl.tlsFailureHint(new java.io.IOException("connection refused"), "test161"));
-    assertEquals("", RabbitMQConnectionFactoryImpl.tlsFailureHint(null, "test161"));
+    assertEquals("", RabbitMQConnectionFactoryImpl.tlsFailureHint(new java.io.IOException("connection refused"), "tlsTest"));
+    assertEquals("", RabbitMQConnectionFactoryImpl.tlsFailureHint(null, "tlsTest"));
   }
 
   /**

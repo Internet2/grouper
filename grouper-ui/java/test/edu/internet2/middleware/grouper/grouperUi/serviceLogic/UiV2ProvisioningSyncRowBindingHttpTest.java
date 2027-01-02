@@ -56,17 +56,17 @@ import junit.textui.TestRunner;
  * as an empty detail, not an error).  The WARN log line goes to the Eclipse console only and is not
  * checked here.
  *
- * <p>Attack: test.subject.0 (not wheel; a viewer of provisioner secPatch89 through
- * groupAllowedToView, READ on secPatch89:cover) opens the membership details of
+ * <p>Attack: test.subject.0 (not wheel; a viewer of provisioner syncRowCheck through
+ * groupAllowedToView, READ on syncRowCheck:cover) opens the membership details of
  * cover/test.subject.1 and the subject details of test.subject.1 with only the sync row id swapped
  * for another subject's row, another (protected) group's row, another target's row or an unknown
  * id.  Each page must render with none of those rows' sentinel values.  Positive control: the same
  * user with the matching ids sees the row's sentinel.  The screens only read; the sync rows are
  * checked unchanged with SQL at the end.</p>
  *
- * <p>Setup (this test's own, removed at the end): provisioner config secPatch89 (an SQL provisioner
- * that is never run, plus groupAllowedToView), folder secPatch89 with groups viewers, cover and
- * protected, and grouper_sync rows for targets secPatch89 and secPatch89b (rows only), written with
+ * <p>Setup (this test's own, removed at the end): provisioner config syncRowCheck (an SQL provisioner
+ * that is never run, plus groupAllowedToView), folder syncRowCheck with groups viewers, cover and
+ * protected, and grouper_sync rows for targets syncRowCheck and syncRowCheckB (rows only), written with
  * the GcGrouperSync API.</p>
  *
  * <p>Runs only with junit.test.tomcat=true.  Extends TestCase (not GrouperTest, which resets
@@ -76,13 +76,13 @@ import junit.textui.TestRunner;
 public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
 
   /** provisioner config id (and sync provisioner name) the user may view */
-  private static final String TARGET_A = "secPatch89";
+  private static final String TARGET_A = "syncRowCheck";
 
   /** second target, sync rows only */
-  private static final String TARGET_B = "secPatch89b";
+  private static final String TARGET_B = "syncRowCheckB";
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch89";
+  private static final String STEM_NAME = "syncRowCheck";
 
   /** groupAllowedToView of target A */
   private static final String VIEWERS = STEM_NAME + ":viewers";
@@ -107,7 +107,7 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
       {"class", "edu.internet2.middleware.grouper.app.sqlProvisioning.SqlProvisioner"},
       {"dbExternalSystemConfigId", "grouper"},
       {"operateOnGrouperGroups", "true"},
-      {"groupTableName", "secpatch89_groups"},
+      {"groupTableName", "sync_row_check_groups"},
       {"groupTableIdColumn", "id"},
       {"hasTargetGroupLink", "false"},
       {"numberOfGroupAttributes", "1"},
@@ -122,13 +122,13 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
   };
 
   /** sentinels: membership_id of each sync membership row, entity cache 0 of each sync member row */
-  private static final String ALLOWED = "SECPATCH89ALLOWED";
+  private static final String ALLOWED = "SYNCROWCHECKALLOWED";
   /** */
-  private static final String OTHER_SUBJECT = "SECPATCH89OTHERSUBJECT";
+  private static final String OTHER_SUBJECT = "SYNCROWCHECKOTHERSUBJECT";
   /** */
-  private static final String OTHER_GROUP = "SECPATCH89OTHERGROUP";
+  private static final String OTHER_GROUP = "SYNCROWCHECKOTHERGROUP";
   /** */
-  private static final String OTHER_TARGET = "SECPATCH89OTHERTARGET";
+  private static final String OTHER_TARGET = "SYNCROWCHECKOTHERTARGET";
 
   /**
    * @param args
@@ -322,7 +322,7 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
   /**
    * delete the sync rows, groups, folder and config keys this test created
    */
-  private static void cleanUp89() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       for (String target : new String[] {TARGET_A, TARGET_B}) {
@@ -401,7 +401,7 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
     if (!GrouperTest.tomcatRunTests()) {
       return;
     }
-    cleanUp89();
+    cleanUp();
     try {
       String coverId;
       String subj1MemberId;
@@ -465,7 +465,7 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
           "/grouperUi/app/UiV2Provisioning.viewProvisioningTargetDetailsOnSubjectMembership"};
       String subjectEndpoint = "/grouperUi/app/UiV2Provisioning.viewProvisioningTargetDetailsOnSubject";
 
-      // positive control first, retried until the running UI sees the secPatch89 config (seconds to ~30 s)
+      // positive control first, retried until the running UI sees the syncRowCheck config (seconds to ~30 s)
       SimpleHttpResponse allowed = null;
       for (int i = 0; i < 12; i++) {
         allowed = user.postAjax(membershipEndpoints[0], base + "&groupSyncMembershipId=" + allowedRow[1]);
@@ -479,7 +479,7 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
         allowed = user.postAjax(endpoint, base + "&groupSyncMembershipId=" + allowedRow[1]);
         assertTrue(endpoint + ": matching row shown: " + describe(allowed), allowed.body().contains(ALLOWED));
         String[][] swaps = {{"other subject", otherSubjectRow[1]}, {"other group", otherGroupRow[1]},
-            {"other target", otherTargetRow[1]}, {"unknown id", "abc123secPatch89notThere"}};
+            {"other target", otherTargetRow[1]}, {"unknown id", "abc123syncRowCheckNotThere"}};
         for (String[] swap : swaps) {
           SimpleHttpResponse attack = user.postAjax(endpoint, base + "&groupSyncMembershipId=" + swap[1]);
           assertRenderedWithoutRows(attack, endpoint + " " + swap[0]);
@@ -491,7 +491,7 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
       SimpleHttpResponse allowedMember = user.postAjax(subjectEndpoint, subjectBase + "&groupSyncMemberId=" + allowedRow[0]);
       assertTrue("subject details: matching row shown: " + describe(allowedMember), allowedMember.body().contains(ALLOWED));
       String[][] memberSwaps = {{"other subject", otherSubjectRow[0]}, {"other target", otherTargetRow[0]},
-          {"unknown id", "abc123secPatch89notThere"}};
+          {"unknown id", "abc123syncRowCheckNotThere"}};
       for (String[] swap : memberSwaps) {
         SimpleHttpResponse attack = user.postAjax(subjectEndpoint, subjectBase + "&groupSyncMemberId=" + swap[1]);
         assertRenderedWithoutRows(attack, "subject details " + swap[0]);
@@ -500,7 +500,7 @@ public class UiV2ProvisioningSyncRowBindingHttpTest extends TestCase {
       // the screens only read
       assertEquals("sync rows unchanged", rowsBefore, syncRowValues());
     } finally {
-      cleanUp89();
+      cleanUp();
     }
   }
 

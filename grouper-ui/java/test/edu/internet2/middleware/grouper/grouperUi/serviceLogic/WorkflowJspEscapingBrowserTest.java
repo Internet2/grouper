@@ -64,7 +64,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch100 with one group that holds workflow config secPatch100 and one instance
+ * folder test:workflowJspEscape with one group that holds workflow config workflowJspEscape and one instance
  * (deleted with the group), and the instance's form snapshot row in grouper_file.  Note: the UI
  * caches each subject's "forms I submitted" and "waiting for approval" lists for 5
  * minutes, so a rerun within 5 minutes waits on those two screens until the cache expires.
@@ -74,19 +74,19 @@ import junit.textui.TestRunner;
 public class WorkflowJspEscapingBrowserTest extends TestCase {
 
   /** workflow config id (must match ^[a-zA-Z0-9_-]*$) */
-  private static final String WORKFLOW_ID = "secPatch100";
+  private static final String WORKFLOW_ID = "workflowJspEscape";
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch100";
+  private static final String STEM_NAME = "test:workflowJspEscape";
 
   /** group that owns the workflow */
   private static final String GROUP_NAME = STEM_NAME + ":group";
 
   /** element-breaking payload; if it is not escaped it adds an img with this id */
-  private static final String PAYLOAD = "\"><img id=secPatch100xss src=x onerror=alert(100)>";
+  private static final String PAYLOAD = "\"><img id=workflowJspEscapeXss src=x onerror=alert(1)>";
 
   /** part of the payload that is in the page text only if it was escaped */
-  private static final String PAYLOAD_TEXT = "<img id=secPatch100xss";
+  private static final String PAYLOAD_TEXT = "<img id=workflowJspEscapeXss";
 
   /** stored description; shown in a textarea on the edit form, where only a closing tag breaks out */
   private static final String DESCRIPTION = "</textarea>" + PAYLOAD;
@@ -324,7 +324,7 @@ public class WorkflowJspEscapingBrowserTest extends TestCase {
 
   /** script: the main content shows the payload (as text) or the payload's element exists */
   private static final String PAYLOAD_RENDERED_JS = "t => { var m = document.getElementById('grouperMainContentDivId');"
-      + " return !!document.getElementById('secPatch100xss') || (m != null && m.innerText.indexOf(t) >= 0); }";
+      + " return !!document.getElementById('workflowJspEscapeXss') || (m != null && m.innerText.indexOf(t) >= 0); }";
 
   /**
    * @param page
@@ -350,7 +350,7 @@ public class WorkflowJspEscapingBrowserTest extends TestCase {
     } catch (RuntimeException re) {
       throw new RuntimeException(screen + ": payload never rendered; main content: " + mainText(page), re);
     }
-    assertEquals(screen + ": payload must not add an element", 0, page.locator("#secPatch100xss").count());
+    assertEquals(screen + ": payload must not add an element", 0, page.locator("#workflowJspEscapeXss").count());
     assertTrue(screen + ": payload must show as literal text",
         page.locator("#grouperMainContentDivId").innerText().contains(PAYLOAD_TEXT));
   }
@@ -441,16 +441,16 @@ public class WorkflowJspEscapingBrowserTest extends TestCase {
         assertEquals("edit description box", DESCRIPTION, page.locator("#grouperWorkflowConfigDescriptionId").inputValue());
         assertEquals("edit approvals box", storedConfig().getWorkflowConfigApprovalsString(),
             page.locator("#grouperWorkflowConfigApprovalsId").inputValue());
-        assertEquals("edit form: payload must not add an element", 0, page.locator("#secPatch100xss").count());
+        assertEquals("edit form: payload must not add an element", 0, page.locator("#workflowJspEscapeXss").count());
 
         // unchanged Save keeps the values
         GrouperWorkflowConfig before = storedConfig();
         // mark the name box so we can tell when the save has replaced the screen
-        page.evaluate("() => document.getElementById('grouperWorkflowConfigNameId').setAttribute('data-secpatch-old', 'true')");
+        page.evaluate("() => document.getElementById('grouperWorkflowConfigNameId').setAttribute('data-test-stale', 'true')");
         page.locator("[onclick*='workflowConfigEditSubmit']").first().click();
         // success goes to the group's workflow list (guiV2link to viewForms); an error re-renders the form
         page.waitForFunction("() => { var e = document.getElementById('grouperWorkflowConfigNameId');"
-            + " return e == null || !e.hasAttribute('data-secpatch-old'); }");
+            + " return e == null || !e.hasAttribute('data-test-stale'); }");
         String saveMessage = page.locator("#messaging").count() == 0 ? "" : page.locator("#messaging").innerText().trim();
         try {
           // poll the current url: waitForURL on Playwright 1.46 (grouper_v4) only waits for a new
@@ -466,7 +466,7 @@ public class WorkflowJspEscapingBrowserTest extends TestCase {
         assertEquals("re-save keeps the description", before.getWorkflowConfigDescription(), after.getWorkflowConfigDescription());
         assertEquals("re-save keeps the approvals", before.getWorkflowConfigApprovalsString(), after.getWorkflowConfigApprovalsString());
         assertEquals("re-save keeps the params", before.getWorkflowConfigParamsString(), after.getWorkflowConfigParamsString());
-        assertEquals("after save: payload must not add an element", 0, page.locator("#secPatch100xss").count());
+        assertEquals("after save: payload must not add an element", 0, page.locator("#workflowJspEscapeXss").count());
 
         // last: these two lists are cached per subject for 5 minutes, so a rerun may wait here
         checkCachedListScreen(page, baseUrl, "UiV2GrouperWorkflow.formsUserSubmitted", "forms I submitted");

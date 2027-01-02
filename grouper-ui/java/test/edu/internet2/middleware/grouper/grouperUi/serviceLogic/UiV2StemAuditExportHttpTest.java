@@ -43,8 +43,8 @@ import junit.textui.TestRunner;
  * folder or of anything in it, so a user who could not open the audit screen could download the
  * folder audit history (actors, IP addresses, servers) as CSV.
  *
- * <p>Setup (as root, through the API from this JVM): folder secPatch135 with group
- * secPatch135:child.  test.subject.4 has ADMIN on the child group only (sees the folder through
+ * <p>Setup (as root, through the API from this JVM): folder auditExportCheck with group
+ * auditExportCheck:child.  test.subject.4 has ADMIN on the child group only (sees the folder through
  * an object inside it), test.subject.5 has STEM_VIEW on the folder, test.subject.6 has STEM_ADMIN
  * on the folder.</p>
  *
@@ -59,7 +59,7 @@ import junit.textui.TestRunner;
 public class UiV2StemAuditExportHttpTest extends TestCase {
 
   /** folder under test */
-  private static final String STEM_NAME = "secPatch135";
+  private static final String STEM_NAME = "auditExportCheck";
 
   /** group in the folder */
   private static final String CHILD_GROUP_NAME = STEM_NAME + ":child";
@@ -269,7 +269,7 @@ public class UiV2StemAuditExportHttpTest extends TestCase {
   /**
    * delete the folder and everything in it
    */
-  private static void cleanUp135() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -286,7 +286,7 @@ public class UiV2StemAuditExportHttpTest extends TestCase {
    * audit rows, so the export has something to return)
    * @return the folder id
    */
-  private static String setUp135() {
+  private static String setUpData() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Subject childAdmin = SubjectFinder.findById(CHILD_ADMIN, true);
@@ -322,9 +322,9 @@ public class UiV2StemAuditExportHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp135();
+    cleanUp();
     try {
-      String stemId = setUp135();
+      String stemId = setUpData();
       String exportPath = EXPORT + "?stemId=" + enc(stemId) + "&filterType=all&showExtendedResults=true";
 
       // ---- attack: no STEM_ADMIN, the export is called directly (it has no link for these users)
@@ -348,9 +348,9 @@ public class UiV2StemAuditExportHttpTest extends TestCase {
         assertTrue(allowed + " gets the CSV download: " + describe(export), isCsvDownload(export));
       }
 
-      System.out.println("secPatch135: child admin and folder viewer refused, folder admin and root got the CSV");
+      System.out.println("auditExportCheck: child admin and folder viewer refused, folder admin and root got the CSV");
     } finally {
-      cleanUp135();
+      cleanUp();
     }
   }
 

@@ -49,8 +49,8 @@ import junit.textui.TestRunner;
  * cannot: the UI handlers (delete now goes through GrouperPasswordSave, the partial edit path),
  * checked against the database rows (grouper_password, grouper_audit_entry) the running UI wrote.
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch59 with local entity
- * secPatch59:svc, test.subject.0 ADMIN on it (test.subject.0 is not wheel locally).</p>
+ * <p>Setup (this test's own, removed at the end): folder localEntityJwtAudit with local entity
+ * localEntityJwtAudit:svc, test.subject.0 ADMIN on it (test.subject.0 is not wheel locally).</p>
  *
  * <p>Runs only with junit.test.tomcat=true.  Extends TestCase (not GrouperTest, which
  * resets the database the running UI uses).  Plain HTTP requests, dev form login, OWASP
@@ -59,7 +59,7 @@ import junit.textui.TestRunner;
 public class UiV2LocalEntityWsJwtAuditHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch59";
+  private static final String STEM_NAME = "localEntityJwtAudit";
 
   /** local entity */
   private static final String ENTITY_NAME = STEM_NAME + ":svc";
@@ -286,7 +286,7 @@ public class UiV2LocalEntityWsJwtAuditHttpTest extends TestCase {
   /**
    * delete the key rows, their audit rows, the entity and the folder
    */
-  private static void cleanUp59() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Group entity = GroupFinder.findByName(rootSession, ENTITY_NAME, false);
@@ -330,7 +330,7 @@ public class UiV2LocalEntityWsJwtAuditHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp59();
+    cleanUp();
     String passwordId = null;
     try {
       String entityId;
@@ -436,7 +436,7 @@ public class UiV2LocalEntityWsJwtAuditHttpTest extends TestCase {
         new GcDbAccess().sql("delete from grouper_audit_entry where description like ?")
             .addBindVar("% WS JWT key for local entity: %passwordId: " + passwordId + "%").executeSql();
       }
-      cleanUp59();
+      cleanUp();
     }
   }
 

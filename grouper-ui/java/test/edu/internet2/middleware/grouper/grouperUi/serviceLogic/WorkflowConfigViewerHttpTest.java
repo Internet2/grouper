@@ -49,8 +49,8 @@ import junit.textui.TestRunner;
  * form in the response.  GrouperWorkflowConfigViewCheckTest only tests the check class; this test
  * covers the list filter written in the handler and the details gate.
  *
- * <p>Setup (this test's own, removed at the end): folder test:secPatch112 with group g holding
- * config A (viewers group test:secPatch112:viewersA, member test.subject.1) and config B (no viewers
+ * <p>Setup (this test's own, removed at the end): folder test:wfViewerCheck with group g holding
+ * config A (viewers group test:wfViewerCheck:viewersA, member test.subject.1) and config B (no viewers
  * group); test.subject.0 and test.subject.1 VIEW only on g (GrouperAll READ/VIEW revoked),
  * test.subject.3 ADMIN.  None of them is wheel or in the workflow editors group.  Workflow is off
  * by default (advisory H1), so workflow.enable=true goes in the database config for the test and the
@@ -64,7 +64,7 @@ import junit.textui.TestRunner;
 public class WorkflowConfigViewerHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch112";
+  private static final String STEM_NAME = "test:wfViewerCheck";
 
   /** owner group of both configs */
   private static final String GROUP_NAME = STEM_NAME + ":g";
@@ -73,10 +73,10 @@ public class WorkflowConfigViewerHttpTest extends TestCase {
   private static final String VIEWERS_A_NAME = STEM_NAME + ":viewersA";
 
   /** config A id, name and description (distinct strings to look for in responses) */
-  private static final String[] CONFIG_A = {"secPatch112a", "secPatch112Alpha", "secPatch112 description alpha"};
+  private static final String[] CONFIG_A = {"wfViewerCheckA", "wfViewerCheckAlpha", "wfViewerCheck description alpha"};
 
   /** config B id, name and description */
-  private static final String[] CONFIG_B = {"secPatch112b", "secPatch112Bravo", "secPatch112 description bravo"};
+  private static final String[] CONFIG_B = {"wfViewerCheckB", "wfViewerCheckBravo", "wfViewerCheck description bravo"};
 
   /**
    * @param args

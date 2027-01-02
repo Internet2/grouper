@@ -61,14 +61,14 @@ public class RuleReferencedObjectAuthorizationTest extends GrouperTest {
   }
 
   /**
-   * set up: SUBJ0 is ADMIN of test188:mine and may write rule attributes; test188:private hides its
+   * set up: SUBJ0 is ADMIN of ruleRefCheck:mine and may write rule attributes; ruleRefCheck:private hides its
    * members (GrouperAll READ and VIEW revoked) and has SUBJ2 as a member
    */
   private void setUpGroups() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      Group mine = new GroupSave(rootSession).assignName("test188:mine").assignCreateParentStemsIfNotExist(true).save();
-      Group privateGroup = new GroupSave(rootSession).assignName("test188:private").assignCreateParentStemsIfNotExist(true).save();
+      Group mine = new GroupSave(rootSession).assignName("ruleRefCheck:mine").assignCreateParentStemsIfNotExist(true).save();
+      Group privateGroup = new GroupSave(rootSession).assignName("ruleRefCheck:private").assignCreateParentStemsIfNotExist(true).save();
       privateGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       privateGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
       privateGroup.addMember(SubjectTestHelper.SUBJ2, false);
@@ -92,8 +92,8 @@ public class RuleReferencedObjectAuthorizationTest extends GrouperTest {
 
     GrouperSession subj0Session = GrouperSession.start(SubjectTestHelper.SUBJ0);
     try {
-      Group mine = GroupFinder.findByName(subj0Session, "test188:mine", true);
-      Group privateGroup = findAsRoot("test188:private");
+      Group mine = GroupFinder.findByName(subj0Session, "ruleRefCheck:mine", true);
+      Group privateGroup = findAsRoot("ruleRefCheck:private");
       try {
         RuleApi.vetoMembershipIfNotInGroup(SubjectTestHelper.SUBJ0, mine, privateGroup, "rule.entity.must.be.in.private", "Must be in private");
         fail("rule referencing a group the act-as subject cannot read must be invalid");
@@ -109,12 +109,12 @@ public class RuleReferencedObjectAuthorizationTest extends GrouperTest {
     // a name that does not exist: same message (no existence oracle)
     subj0Session = GrouperSession.start(SubjectTestHelper.SUBJ0);
     try {
-      RuleDefinition missing = vetoIfNotInGroupRule("test188:mine", "test188:doesNotExist");
+      RuleDefinition missing = vetoIfNotInGroupRule("ruleRefCheck:mine", "ruleRefCheck:doesNotExist");
       String error = missing.validate();
       assertTrue("missing reference gets the same message: " + error,
           error != null && error.startsWith(RuleReferencedObjectAuthorization.NOT_ALLOWED_MESSAGE));
 
-      RuleDefinition forbidden = vetoIfNotInGroupRule("test188:mine", "test188:private");
+      RuleDefinition forbidden = vetoIfNotInGroupRule("ruleRefCheck:mine", "ruleRefCheck:private");
       String forbiddenError = forbidden.validate();
       assertTrue("forbidden reference: " + forbiddenError,
           forbiddenError != null && forbiddenError.startsWith(RuleReferencedObjectAuthorization.NOT_ALLOWED_MESSAGE));
@@ -125,15 +125,15 @@ public class RuleReferencedObjectAuthorizationTest extends GrouperTest {
     // positive control: with READ on the private group the same rule is fine
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      findAsRoot("test188:private").grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
+      findAsRoot("ruleRefCheck:private").grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
     } finally {
       GrouperSession.stopQuietly(rootSession);
     }
     subj0Session = GrouperSession.start(SubjectTestHelper.SUBJ0);
     try {
-      Group mine = GroupFinder.findByName(subj0Session, "test188:mine", true);
+      Group mine = GroupFinder.findByName(subj0Session, "ruleRefCheck:mine", true);
       AttributeAssign rule = RuleApi.vetoMembershipIfNotInGroup(SubjectTestHelper.SUBJ0, mine,
-          findAsRoot("test188:private"), "rule.entity.must.be.in.private", "Must be in private");
+          findAsRoot("ruleRefCheck:private"), "rule.entity.must.be.in.private", "Must be in private");
       assertNotNull(rule);
     } finally {
       GrouperSession.stopQuietly(subj0Session);
@@ -150,14 +150,14 @@ public class RuleReferencedObjectAuthorizationTest extends GrouperTest {
 
     GrouperSession subj0Session = GrouperSession.start(SubjectTestHelper.SUBJ0);
     try {
-      RuleDefinition copy = copyMembersRule("test188:mine", "test188:private", SubjectTestHelper.SUBJ0.getSourceId(),
+      RuleDefinition copy = copyMembersRule("ruleRefCheck:mine", "ruleRefCheck:private", SubjectTestHelper.SUBJ0.getSourceId(),
           SubjectTestHelper.SUBJ0.getId());
       String error = copy.validate();
       assertTrue("check owner the act-as subject cannot read: " + error,
           error != null && error.startsWith(RuleReferencedObjectAuthorization.NOT_ALLOWED_MESSAGE));
 
       // the rule's own owner as check owner is not a cross-object reference
-      RuleDefinition own = copyMembersRule("test188:mine", "test188:mine", SubjectTestHelper.SUBJ0.getSourceId(),
+      RuleDefinition own = copyMembersRule("ruleRefCheck:mine", "ruleRefCheck:mine", SubjectTestHelper.SUBJ0.getSourceId(),
           SubjectTestHelper.SUBJ0.getId());
       String ownError = own.validate();
       assertTrue("own owner is not checked: " + ownError,
@@ -168,7 +168,7 @@ public class RuleReferencedObjectAuthorizationTest extends GrouperTest {
 
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      RuleDefinition asRoot = copyMembersRule("test188:mine", "test188:private", SubjectFinder.findRootSubject().getSourceId(),
+      RuleDefinition asRoot = copyMembersRule("ruleRefCheck:mine", "ruleRefCheck:private", SubjectFinder.findRootSubject().getSourceId(),
           SubjectFinder.findRootSubject().getId());
       String error = RuleReferencedObjectAuthorization.validate(asRoot);
       assertNull("act as GrouperSystem is not checked", error);

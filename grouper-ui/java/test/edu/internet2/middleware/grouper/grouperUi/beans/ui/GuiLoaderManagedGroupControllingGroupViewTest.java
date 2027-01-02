@@ -40,7 +40,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue loaderManagedGroupControllingGroupDisclosure: a group managed by a
+ * <p>GRP-7579: a group managed by a
  * multi-group loader job carries the controlling loader group's UUID in its loader metadata.
  * UiV2GrouperLoader.setupLoaderManagedGroup (called for the group header on every group screen
  * when the user can see the loader, and for the Loader tab) resolves that group in a root
@@ -53,8 +53,8 @@ import junit.textui.TestRunner;
  * <p>The logged in user is set in an in-memory UI request (GrouperUiFilter thread locals), and
  * setupLoaderManagedGroup is called the way UiV2Group.retrieveGroupHelper calls it.</p>
  *
- * <p>Setup: SUBJ0 is ADMIN of test:loader155:managed and has nothing on
- * test:loader155private:controlling (EveryEntity VIEW/READ revoked).  The managed group has the
+ * <p>Setup: SUBJ0 is ADMIN of test:loaderControl:managed and has nothing on
+ * test:loaderControlPrivate:controlling (EveryEntity VIEW/READ revoked).  The managed group has the
  * loader metadata (loaded=true, group id=controlling), as a SQL_GROUP_LIST job writes it.  No
  * loader job is run.</p>
  */
@@ -82,7 +82,7 @@ public class GuiLoaderManagedGroupControllingGroupViewTest extends GrouperTest {
   }
 
   /** description of the private controlling group, must never be rendered without VIEW */
-  private static final String SECRET_DESCRIPTION = "loader155SecretDescription";
+  private static final String SECRET_DESCRIPTION = "loaderControlSecretDescription";
 
   /** group managed by the loader job, SUBJ0 ADMIN */
   private Group managed;
@@ -101,12 +101,12 @@ public class GuiLoaderManagedGroupControllingGroupViewTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.controlling = new GroupSave(grouperSession).assignName("test:loader155private:controlling")
+      this.controlling = new GroupSave(grouperSession).assignName("test:loaderControlPrivate:controlling")
           .assignDescription(SECRET_DESCRIPTION).assignCreateParentStemsIfNotExist(true).save();
       this.controlling.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       this.controlling.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
 
-      this.managed = new GroupSave(grouperSession).assignName("test:loader155:managed")
+      this.managed = new GroupSave(grouperSession).assignName("test:loaderControl:managed")
           .assignCreateParentStemsIfNotExist(true).save();
       this.managed.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.ADMIN, false);
 
@@ -254,7 +254,7 @@ public class GuiLoaderManagedGroupControllingGroupViewTest extends GrouperTest {
       assertNotNull(html);
       assertFalse(html, html.contains(this.controlling.getId()));
       assertFalse(html, html.contains("controlling"));
-      assertFalse(html, html.contains("loader155private"));
+      assertFalse(html, html.contains("loaderControlPrivate"));
       assertFalse(html, html.contains(SECRET_DESCRIPTION));
     }
   }

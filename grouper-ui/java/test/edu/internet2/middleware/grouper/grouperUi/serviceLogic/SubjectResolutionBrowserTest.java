@@ -51,7 +51,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own, in
- * the example JDBC subject table (source jdbc): subject secPatch29a (resolvable, payload name,
+ * the example JDBC subject table (source jdbc): subject subjectResolutionEscapeA (resolvable, payload name,
  * description and login id) and a member whose subject id is a payload and whose subject row is
  * deleted (unresolvable, payload name and description); both subjects, both members and the
  * subject resolution marker the UI puts on the unresolvable member are deleted at the end.</p>
@@ -62,28 +62,28 @@ import junit.textui.TestRunner;
 public class SubjectResolutionBrowserTest extends TestCase {
 
   /** resolvable subject id */
-  private static final String SUBJECT_ID_A = "secPatch29a";
+  private static final String SUBJECT_ID_A = "subjectResolutionEscapeA";
 
   /** name of the resolvable subject */
-  private static final String NAME_A = "<img id=secPatch29xssAname src=x onerror=alert(291)>";
+  private static final String NAME_A = "<img id=subjectResolutionEscapeXssAname src=x onerror=alert(1)>";
 
   /** description of the resolvable subject */
-  private static final String DESCRIPTION_A = "<img id=secPatch29xssAdesc src=x onerror=alert(292)>";
+  private static final String DESCRIPTION_A = "<img id=subjectResolutionEscapeXssAdesc src=x onerror=alert(2)>";
 
   /** login id (identifier0) of the resolvable subject */
-  private static final String LOGIN_ID_A = "<img id=secPatch29xssAlogin src=x onerror=alert(293)>";
+  private static final String LOGIN_ID_A = "<img id=subjectResolutionEscapeXssAlogin src=x onerror=alert(3)>";
 
   /** unresolvable subject id: closes the attribute and adds an img if the link text is not escaped */
-  private static final String SUBJECT_ID_B = "secPatch29b\"><img id=secPatch29xssBid src=x onerror=alert(294)>";
+  private static final String SUBJECT_ID_B = "subjectResolutionEscapeB\"><img id=subjectResolutionEscapeXssBid src=x onerror=alert(4)>";
 
   /** member name of the unresolvable subject */
-  private static final String NAME_B = "<img id=secPatch29xssBname src=x onerror=alert(295)>";
+  private static final String NAME_B = "<img id=subjectResolutionEscapeXssBname src=x onerror=alert(5)>";
 
   /** member description of the unresolvable subject */
-  private static final String DESCRIPTION_B = "<img id=secPatch29xssBdesc src=x onerror=alert(296)>";
+  private static final String DESCRIPTION_B = "<img id=subjectResolutionEscapeXssBdesc src=x onerror=alert(6)>";
 
   /** any element a payload would add */
-  private static final String XSS_SELECTOR = "[id^=secPatch29xss]";
+  private static final String XSS_SELECTOR = "[id^=subjectResolutionEscapeXss]";
 
   /**
    * @param args
@@ -146,7 +146,7 @@ public class SubjectResolutionBrowserTest extends TestCase {
    */
   private static void createData() {
     insertSubject(SUBJECT_ID_A, NAME_A, DESCRIPTION_A, LOGIN_ID_A);
-    insertSubject(SUBJECT_ID_B, NAME_B, DESCRIPTION_B, "secPatch29bLogin");
+    insertSubject(SUBJECT_ID_B, NAME_B, DESCRIPTION_B, "subjectResolutionEscapeBLogin");
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       // the member rows copy name, description and identifier0 from the subject
@@ -320,8 +320,8 @@ public class SubjectResolutionBrowserTest extends TestCase {
       // 6.x/7.x put the operation in href (and onclick); 4.26.0 has href="#" and only
       // onclick="return guiV2link('operation=...')", so match either attribute (no tag: an <a> today
       // in every release, but menu/link tags have changed between releases)
-      Locator link = page.locator("[href*='UiV2Subject.viewSubject'][href*='subjectId=secPatch29b'], "
-          + "[onclick*='UiV2Subject.viewSubject'][onclick*='subjectId=secPatch29b']");
+      Locator link = page.locator("[href*='UiV2Subject.viewSubject'][href*='subjectId=subjectResolutionEscapeB'], "
+          + "[onclick*='UiV2Subject.viewSubject'][onclick*='subjectId=subjectResolutionEscapeB']");
       link.first().waitFor();
       assertEquals("subject id link text", SUBJECT_ID_B, link.first().textContent().trim());
       String linkHref = link.first().getAttribute("href");

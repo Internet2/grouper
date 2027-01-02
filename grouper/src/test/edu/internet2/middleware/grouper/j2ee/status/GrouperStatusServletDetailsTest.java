@@ -166,10 +166,10 @@ public class GrouperStatusServletDetailsTest extends TestCase {
    */
   public void testInvalidDiagnosticTypeEscaped() {
     override("ws.diagnostic.sourceIpAddresses", "10.1.2.0/24");
-    StatusCall call = callStatus("<b id=secPatch195>x</b>", "10.1.2.3");
-    assertFalse("markup must not be echoed: " + call, call.body.contains("<b id=secPatch195>"));
-    if (call.body.contains("secPatch195")) {
-      assertTrue("escaped echo expected: " + call, call.body.contains("&lt;b id=secPatch195&gt;"));
+    StatusCall call = callStatus("<b id=statusEcho>x</b>", "10.1.2.3");
+    assertFalse("markup must not be echoed: " + call, call.body.contains("<b id=statusEcho>"));
+    if (call.body.contains("statusEcho")) {
+      assertTrue("escaped echo expected: " + call, call.body.contains("&lt;b id=statusEcho&gt;"));
     }
   }
 

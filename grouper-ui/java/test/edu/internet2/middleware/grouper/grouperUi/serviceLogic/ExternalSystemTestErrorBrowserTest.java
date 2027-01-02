@@ -44,7 +44,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * one Database external system (secPatch37) in the database config, pointing at the Grouper
+ * one Database external system (extSysTestError) in the database config, pointing at the Grouper
  * database itself (connection from grouper.hibernate.properties), whose test query returns the
  * payload and whose expected value is SAFE, so the test reports a mismatch that contains the
  * payload; deleted at the end.  No table is needed: the query selects a literal.</p>
@@ -55,10 +55,10 @@ import junit.textui.TestRunner;
 public class ExternalSystemTestErrorBrowserTest extends TestCase {
 
   /** external system config id this test creates and deletes */
-  private static final String CONFIG_ID = "secPatch37";
+  private static final String CONFIG_ID = "extSysTestError";
 
   /** payload the test query returns; if it is not escaped it adds an img */
-  private static final String PAYLOAD = "\"><img id=secPatch37xss src=x onerror=alert(37)>";
+  private static final String PAYLOAD = "\"><img id=extSysTestErrorXss src=x onerror=alert(1)>";
 
   /**
    * @param args
@@ -85,7 +85,7 @@ public class ExternalSystemTestErrorBrowserTest extends TestCase {
 
   // ---------------------------------------------------------------- config helpers
 
-  /** suffixes (after db.secPatch37.) of the keys this test stores, so cleanup deletes exactly those */
+  /** suffixes (after db.extSysTestError.) of the keys this test stores, so cleanup deletes exactly those */
   private static final String[] KEY_SUFFIXES = {"url", "user", "pass", "driver", "testQuery", "testExpectedValue"};
 
   /**
@@ -181,7 +181,7 @@ public class ExternalSystemTestErrorBrowserTest extends TestCase {
   }
 
   /**
-   * open the external systems screen (an allowed screen operation), open secPatch37's actions
+   * open the external systems screen (an allowed screen operation), open extSysTestError's actions
    * menu and click Test, the way a user would (the test operation is not an allowed deep link)
    * @param page
    * @param baseUrl
@@ -232,7 +232,7 @@ public class ExternalSystemTestErrorBrowserTest extends TestCase {
       String baseUrl = uiBaseUrl();
       login(page, baseUrl);
 
-      // the running UI reads database config through a cache; retry until it sees secPatch37
+      // the running UI reads database config through a cache; retry until it sees extSysTestError
       String messageText = null;
       RuntimeException last = null;
       for (int i = 0; i < 6 && messageText == null; i++) {
@@ -247,7 +247,7 @@ public class ExternalSystemTestErrorBrowserTest extends TestCase {
         throw new RuntimeException("connection test never ran for " + CONFIG_ID, last);
       }
 
-      assertEquals("payload must not add an element", 0, page.locator("#secPatch37xss").count());
+      assertEquals("payload must not add an element", 0, page.locator("#extSysTestErrorXss").count());
       assertTrue("mismatch message must show the payload as literal text: " + messageText,
           messageText.contains(PAYLOAD));
 

@@ -43,7 +43,7 @@ import junit.textui.TestRunner;
 public class RuleSubjectActAsInheritedPrivilegeShapeTest extends GrouperTest {
 
   /** an EL a non-wheel author must not get evaluated as GrouperSystem */
-  private static final String RULE_EL = "${ruleElUtils.addMemberToGroupName('test187:protected', 'jdbc', 'test.subject.0', null)}";
+  private static final String RULE_EL = "${ruleElUtils.addMemberToGroupName('ruleActAsShape:protected', 'jdbc', 'test.subject.0', null)}";
 
   /**
    *
@@ -75,8 +75,8 @@ public class RuleSubjectActAsInheritedPrivilegeShapeTest extends GrouperTest {
     GrouperSession rootSession = GrouperSession.startRootSession();
     Stem folder = null;
     try {
-      folder = new StemSave(rootSession).assignName("test187:folder").assignCreateParentStemsIfNotExist(true).save();
-      new GroupSave(rootSession).assignName("test187:protected").assignCreateParentStemsIfNotExist(true).save();
+      folder = new StemSave(rootSession).assignName("ruleActAsShape:folder").assignCreateParentStemsIfNotExist(true).save();
+      new GroupSave(rootSession).assignName("ruleActAsShape:protected").assignCreateParentStemsIfNotExist(true).save();
     } finally {
       GrouperSession.stopQuietly(rootSession);
     }
@@ -92,7 +92,7 @@ public class RuleSubjectActAsInheritedPrivilegeShapeTest extends GrouperTest {
 
       RuleDefinition sqlLike = inheritedRule(folder, RuleCheckType.groupCreate, RuleThenEnum.assignGroupPrivilegeToGroupId);
       sqlLike.getIfCondition().setIfConditionEnum(RuleIfConditionEnum.nameMatchesSqlLikeString.name());
-      sqlLike.getIfCondition().setIfConditionEnumArg0("test187:folder:%");
+      sqlLike.getIfCondition().setIfConditionEnumArg0("ruleActAsShape:folder:%");
       assertTrue("name pattern condition", RuleSubjectActAs.allowedToActAs(sqlLike, SubjectTestHelper.SUBJ0, root));
 
       RuleDefinition stemRule = inheritedRule(folder, RuleCheckType.stemCreate, RuleThenEnum.assignStemPrivilegeToStemId);
@@ -108,7 +108,7 @@ public class RuleSubjectActAsInheritedPrivilegeShapeTest extends GrouperTest {
       // another if condition (it reads another group as GrouperSystem)
       RuleDefinition otherIf = inheritedRule(folder, RuleCheckType.groupCreate, RuleThenEnum.assignGroupPrivilegeToGroupId);
       otherIf.getIfCondition().setIfConditionEnum(RuleIfConditionEnum.groupHasNoImmediateEnabledMembership.name());
-      otherIf.getIfCondition().setIfOwnerName("test187:protected");
+      otherIf.getIfCondition().setIfOwnerName("ruleActAsShape:protected");
       assertFalse("other if condition", RuleSubjectActAs.allowedToActAs(otherIf, SubjectTestHelper.SUBJ0, root));
 
       // a then EL next to the then enum
@@ -134,8 +134,8 @@ public class RuleSubjectActAsInheritedPrivilegeShapeTest extends GrouperTest {
     GrouperSession rootSession = GrouperSession.startRootSession();
     Stem folder = null;
     try {
-      folder = new StemSave(rootSession).assignName("test187:hookFolder").assignCreateParentStemsIfNotExist(true).save();
-      new GroupSave(rootSession).assignName("test187:protected").assignCreateParentStemsIfNotExist(true).save();
+      folder = new StemSave(rootSession).assignName("ruleActAsShape:hookFolder").assignCreateParentStemsIfNotExist(true).save();
+      new GroupSave(rootSession).assignName("ruleActAsShape:protected").assignCreateParentStemsIfNotExist(true).save();
       folder.grantPriv(SubjectTestHelper.SUBJ0, NamingPrivilege.STEM_ADMIN, false);
       RuleUtils.ruleTypeAttributeDef().getPrivilegeDelegate().grantPriv(SubjectTestHelper.SUBJ0, AttributeDefPrivilege.ATTR_UPDATE, false);
       RuleUtils.ruleAttrAttributeDef().getPrivilegeDelegate().grantPriv(SubjectTestHelper.SUBJ0, AttributeDefPrivilege.ATTR_UPDATE, false);

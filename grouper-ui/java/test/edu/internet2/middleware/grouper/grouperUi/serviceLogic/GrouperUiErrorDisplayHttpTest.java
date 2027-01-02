@@ -51,8 +51,8 @@ import junit.textui.TestRunner;
  * validation message (group already exists) is still shown with its specific text and no error id,
  * and a valid newGroupSubmit by the same user creates the group (SQL).</p>
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch68 (test.subject.0 has CREATE)
- * with group secPatch68:secretSalaryReview68.</p>
+ * <p>Setup (this test's own, removed at the end): folder errorDisplayCheck (test.subject.0 has CREATE)
+ * with group errorDisplayCheck:secretSalaryReview.</p>
  *
  * <p>Runs only with junit.test.tomcat=true.  Extends TestCase (not GrouperTest, which resets
  * the database the running UI uses).  Plain HTTP requests, dev form login, OWASP CSRF token
@@ -61,16 +61,16 @@ import junit.textui.TestRunner;
 public class GrouperUiErrorDisplayHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch68";
+  private static final String STEM_NAME = "errorDisplayCheck";
 
   /** existing group whose name must not leak */
-  private static final String SECRET_GROUP = STEM_NAME + ":secretSalaryReview68";
+  private static final String SECRET_GROUP = STEM_NAME + ":secretSalaryReview";
 
   /** group the positive control creates */
-  private static final String CREATED_GROUP = STEM_NAME + ":created68";
+  private static final String CREATED_GROUP = STEM_NAME + ":createdByRequest";
 
   /** marker sent as the group type; must not come back */
-  private static final String MARKER = "secPatch68leakMarker";
+  private static final String MARKER = "errorDisplayCheckLeakMarker";
 
   /** user with CREATE on the folder, not wheel */
   private static final String USER = "test.subject.0";
@@ -264,7 +264,7 @@ public class GrouperUiErrorDisplayHttpTest extends TestCase {
   /**
    * delete the groups and the folder
    */
-  private static void cleanUp68() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -309,7 +309,7 @@ public class GrouperUiErrorDisplayHttpTest extends TestCase {
     if (!GrouperTest.tomcatRunTests()) {
       return;
     }
-    cleanUp68();
+    cleanUp();
     try {
       String stemId;
       GrouperSession rootSession = GrouperSession.startRootSession();
@@ -329,29 +329,29 @@ public class GrouperUiErrorDisplayHttpTest extends TestCase {
 
       // attack 1: bogus group type, the enum lookup error would repeat it
       SimpleHttpResponse badType = user.postAjax(newGroupPath, "parentFolderComboName=" + enc(stemId)
-          + "&displayExtension=" + enc("bogus68") + "&groupType%5B%5D=" + enc(MARKER));
+          + "&displayExtension=" + enc("bogusRequest") + "&groupType%5B%5D=" + enc(MARKER));
       assertGenericError(badType, "bogus group type", MARKER);
-      assertEquals("no group created by the bogus request", 0, groupCountLike(STEM_NAME + ":bogus68%"));
+      assertEquals("no group created by the bogus request", 0, groupCountLike(STEM_NAME + ":bogusRequest%"));
 
       // attack 2: custom UI for a group that has none (handler throws a RuntimeException)
       SimpleHttpResponse customUi = user.postAjax("/grouperUi/app/UiV2CustomUi.customUiGroup",
           "groupId=" + enc(SECRET_GROUP));
-      assertGenericError(customUi, "custom UI of a group without one", "secretSalaryReview68");
+      assertGenericError(customUi, "custom UI of a group without one", "secretSalaryReview");
 
       // control: a handled validation message keeps its specific text and has no error id
       SimpleHttpResponse exists = user.postAjax(newGroupPath, "parentFolderComboName=" + enc(stemId)
-          + "&displayExtension=" + enc("secretSalaryReview68") + "&groupType%5B%5D=group");
+          + "&displayExtension=" + enc("secretSalaryReview") + "&groupType%5B%5D=group");
       assertTrue("already exists text shown: " + describe(exists), exists.body().contains("already exists"));
       assertFalse("validation message has no error id: " + describe(exists), exists.body().contains("error id:"));
       assertEquals("still one secret group", 1, groupCount(SECRET_GROUP));
 
       // positive control: a valid create by the same user works
       SimpleHttpResponse created = user.postAjax(newGroupPath, "parentFolderComboName=" + enc(stemId)
-          + "&displayExtension=" + enc("created68") + "&groupType%5B%5D=group");
+          + "&displayExtension=" + enc("createdByRequest") + "&groupType%5B%5D=group");
       assertFalse("valid create shows no error id: " + describe(created), created.body().contains("error id:"));
       assertEquals("valid create made the group: " + describe(created), 1, groupCount(CREATED_GROUP));
     } finally {
-      cleanUp68();
+      cleanUp();
     }
   }
 

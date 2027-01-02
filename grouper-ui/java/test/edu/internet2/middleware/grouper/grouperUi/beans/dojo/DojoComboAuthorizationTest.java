@@ -38,7 +38,7 @@ import edu.internet2.middleware.grouper.ui.util.GrouperUiConfig;
 import edu.internet2.middleware.subject.Subject;
 
 /**
- * Security issue subjectApiDiagnosticsAutocompleteAuthorization: the subject API diagnostics
+ * GRP-7576: the subject API diagnostics
  * autocomplete (UiV2Admin.subjectApiDiagnosticsActAsCombo) searched subjects as GrouperSystem for
  * any logged-in UI user.  DojoComboLogic.logic now runs DojoComboAuthorization first, which applies
  * the diagnostics feature check (wheel/root, or member of

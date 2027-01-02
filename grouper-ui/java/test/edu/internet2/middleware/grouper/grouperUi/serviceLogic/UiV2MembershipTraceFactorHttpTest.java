@@ -45,7 +45,7 @@ import junit.textui.TestRunner;
  * placeholder.  Before the fix the trace rendered the factor's uuid, name, path and description
  * for any user with READ on the composite owner.
  *
- * <p>Setup (as root, through the API from this JVM): folder secPatch133 with groups left, right
+ * <p>Setup (as root, through the API from this JVM): folder traceFactorCheck with groups left, right
  * (every EveryEntity access privilege revoked) and owner = left UNION right (member in left only).
  * test.subject.1 is a member of left and right (so of owner).  test.subject.2 has READ on owner and
  * left only; test.subject.3 has READ on owner and left and VIEW on right.</p>
@@ -63,7 +63,7 @@ import junit.textui.TestRunner;
 public class UiV2MembershipTraceFactorHttpTest extends TestCase {
 
   /** folder under test */
-  private static final String STEM_NAME = "secPatch133";
+  private static final String STEM_NAME = "traceFactorCheck";
 
   /** the hidden factor */
   private static final String RIGHT_NAME = STEM_NAME + ":rightHiddenFactor";
@@ -270,7 +270,7 @@ public class UiV2MembershipTraceFactorHttpTest extends TestCase {
   /**
    * delete the folder and everything in it
    */
-  private static void cleanUp133() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -286,7 +286,7 @@ public class UiV2MembershipTraceFactorHttpTest extends TestCase {
    * as root: left, right (private), owner = left intersect right, memberships and privileges
    * @return ids: owner, right
    */
-  private static String[] setUp133() {
+  private static String[] setUpData() {
     // composite memberships are computed by a daemon unless the group name matches this regex, and
     // the daemons are off when testing against a local Tomcat: compute this test's synchronously
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("composites.synchronousCalculationGroupNameRegex", "^" + STEM_NAME + ":.*$");
@@ -334,9 +334,9 @@ public class UiV2MembershipTraceFactorHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp133();
+    cleanUp();
     try {
-      String[] ids = setUp133();
+      String[] ids = setUpData();
       String ownerId = ids[0];
       String rightId = ids[1];
       String body = "groupId=" + enc(ownerId) + "&subjectId=" + enc(MEMBER) + "&sourceId=jdbc&field=members";
@@ -361,9 +361,9 @@ public class UiV2MembershipTraceFactorHttpTest extends TestCase {
         assertTrue(allowed + " gets the factor link: " + describe(trace), trace.body().contains(rightId));
       }
 
-      System.out.println("secPatch133: reader got the placeholder, factor viewer and root got the factor");
+      System.out.println("traceFactorCheck: reader got the placeholder, factor viewer and root got the factor");
     } finally {
-      cleanUp133();
+      cleanUp();
     }
   }
 

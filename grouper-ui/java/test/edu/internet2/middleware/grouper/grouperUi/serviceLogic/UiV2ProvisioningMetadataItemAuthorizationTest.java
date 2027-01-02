@@ -117,7 +117,7 @@ public class UiV2ProvisioningMetadataItemAuthorizationTest extends GrouperTest {
   protected void setUp() {
     super.setUp();
 
-    this.targetName = "junitProv18_" + (System.currentTimeMillis() % 1000000);
+    this.targetName = "junitProvMdItemAuth_" + (System.currentTimeMillis() % 1000000);
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {

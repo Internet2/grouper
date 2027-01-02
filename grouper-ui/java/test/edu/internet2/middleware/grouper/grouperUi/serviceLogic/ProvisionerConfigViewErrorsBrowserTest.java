@@ -41,7 +41,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * one SQL provisioner config (secPatch84) in the database config, deleted at the end.</p>
+ * one SQL provisioner config (provErrorsFilter) in the database config, deleted at the end.</p>
  *
  * <p>Login is the UI's form login as GrouperSystem/pass (local dev).  Uses the raw Playwright API
  * (not GrouperPage) so the same file works on releases without the app.browser helpers.</p>
@@ -49,10 +49,10 @@ import junit.textui.TestRunner;
 public class ProvisionerConfigViewErrorsBrowserTest extends TestCase {
 
   /** provisioner config id this test creates and deletes */
-  private static final String CONFIG_ID = "secPatch84";
+  private static final String CONFIG_ID = "provErrorsFilter";
 
   /** attribute-breaking payload; if it is not escaped it closes the value and adds an img */
-  private static final String PAYLOAD = "\"><img id=secPatch84xss src=x onerror=alert(84)>";
+  private static final String PAYLOAD = "\"><img id=provErrorsFilterXss src=x onerror=alert(1)>";
 
   /**
    * @param args
@@ -81,7 +81,7 @@ public class ProvisionerConfigViewErrorsBrowserTest extends TestCase {
 
   /**
    * store one grouper-loader.properties key in the database config
-   * @param suffix after provisioner.secPatch84.
+   * @param suffix after provisioner.provErrorsFilter.
    * @param value
    */
   private static void storeKey(String suffix, String value) {
@@ -94,7 +94,7 @@ public class ProvisionerConfigViewErrorsBrowserTest extends TestCase {
       {"class", "edu.internet2.middleware.grouper.app.sqlProvisioning.SqlProvisioner"},
       {"dbExternalSystemConfigId", "grouper"},
       {"operateOnGrouperGroups", "true"},
-      {"groupTableName", "secpatch84_groups"},
+      {"groupTableName", "prov_errors_filter_groups"},
       {"groupTableIdColumn", "id"},
       {"hasTargetGroupLink", "false"},
       {"numberOfGroupAttributes", "1"},
@@ -207,10 +207,10 @@ public class ProvisionerConfigViewErrorsBrowserTest extends TestCase {
     page.locator("#" + inputId).waitFor();
     page.locator("#" + inputId).fill(PAYLOAD);
     // mark the box so we can tell when the submit has replaced it with a freshly rendered one
-    page.evaluate("id => document.getElementById(id).setAttribute('data-secpatch-old', 'true')", inputId);
+    page.evaluate("id => document.getElementById(id).setAttribute('data-test-stale', 'true')", inputId);
     // [type=submit] without a tag: an <input> in every release today, a <button> would match too
     page.locator("#provisionerConfigViewErrors [type=submit]").click();
-    page.locator("#" + inputId + ":not([data-secpatch-old])").waitFor();
+    page.locator("#" + inputId + ":not([data-test-stale])").waitFor();
     return page.locator("#" + inputId).inputValue();
   }
 
@@ -243,7 +243,7 @@ public class ProvisionerConfigViewErrorsBrowserTest extends TestCase {
       String baseUrl = uiBaseUrl();
       login(page, baseUrl);
 
-      // the running UI reads database config through a cache; retry until it sees secPatch84
+      // the running UI reads database config through a cache; retry until it sees provErrorsFilter
       String groupValue = null;
       RuntimeException last = null;
       for (int i = 0; i < 6 && groupValue == null; i++) {
@@ -259,11 +259,11 @@ public class ProvisionerConfigViewErrorsBrowserTest extends TestCase {
       }
 
       assertEquals("group filter box must hold the payload as literal text", PAYLOAD, groupValue);
-      assertEquals("payload must not add an element", 0, page.locator("#secPatch84xss").count());
+      assertEquals("payload must not add an element", 0, page.locator("#provErrorsFilterXss").count());
 
       String entityValue = submitPayload(page, baseUrl, "provisionerConfigErrorEntityId");
       assertEquals("entity filter box must hold the payload as literal text", PAYLOAD, entityValue);
-      assertEquals("payload must not add an element", 0, page.locator("#secPatch84xss").count());
+      assertEquals("payload must not add an element", 0, page.locator("#provErrorsFilterXss").count());
 
       // give a late onerror a moment to fire before checking
       Thread.sleep(1000);

@@ -216,17 +216,17 @@ public class GrouperWorkflowHtmlSanitizerTest extends GrouperTest {
    */
   public void testValidatorRejectsReporterForm() {
 
-    Group group = new GroupSave(grouperSession).assignName("workflow:test57")
+    Group group = new GroupSave(grouperSession).assignName("workflow:sanitizerCheck")
         .assignCreateParentStemsIfNotExist(true).assignTypeOfGroup(TypeOfGroup.group).save();
 
     String invalidFormError = GrouperTextContainer.retrieveFromRequest().getText().get("workflowConfigInvalidConfigForm");
 
     List<String> errors = new GrouperWorkflowConfigValidator().validate(
-        buildConfig(group, "test57unsafe", REPORTER_FORM), group, true);
+        buildConfig(group, "sanitizerUnsafe", REPORTER_FORM), group, true);
     assertTrue(errors.toString(), errors.contains(invalidFormError));
 
     errors = new GrouperWorkflowConfigValidator().validate(
-        buildConfig(group, "test57safe", PLAIN_FORM), group, true);
+        buildConfig(group, "sanitizerSafe", PLAIN_FORM), group, true);
     assertFalse(errors.toString(), errors.contains(invalidFormError));
   }
 
@@ -243,7 +243,7 @@ public class GrouperWorkflowHtmlSanitizerTest extends GrouperTest {
     config.setWorkflowConfigApprovalsString(approvalStatesString);
     config.setWorkflowApprovalStates(GrouperWorkflowApprovalStates.buildApprovalStatesFromJsonString(approvalStatesString));
     config.setOwnerGroup(ownerGroup);
-    config.setWorkflowConfigDescription("test 57");
+    config.setWorkflowConfigDescription("sanitizer test");
     config.setWorkflowConfigEnabled(GrouperWorkflowConstants.WORKFLOW_CONFIG_ENABLED_TRUE);
     config.setWorkflowConfigForm(form);
     config.setWorkflowConfigId(workflowId);

@@ -47,16 +47,16 @@ import edu.internet2.middleware.subject.Subject;
 public class AccessPrivilegeListReadTest extends GrouperTest {
 
   /** group under test */
-  private static final String GROUP_NAME = "test172:serviceFolder:privLeakGroup";
+  private static final String GROUP_NAME = "privListRead:serviceFolder:privLeakGroup";
 
   /** second group (same privileges), so the multi-group HQL path is used too */
-  private static final String GROUP2_NAME = "test172:serviceFolder:privLeakGroup2";
+  private static final String GROUP2_NAME = "privListRead:serviceFolder:privLeakGroup2";
 
   /** service folder */
-  private static final String SERVICE_FOLDER = "test172:serviceFolder";
+  private static final String SERVICE_FOLDER = "privListRead:serviceFolder";
 
   /** service name */
-  private static final String SERVICE_NAME = "test172:serviceFolder:myService172";
+  private static final String SERVICE_NAME = "privListRead:serviceFolder:myService";
 
   /**
    * @param args
@@ -109,7 +109,7 @@ public class AccessPrivilegeListReadTest extends GrouperTest {
       }
 
       AttributeDef serviceDef = new AttributeDefSave(rootSession).assignCreateParentStemsIfNotExist(true)
-          .assignAttributeDefType(AttributeDefType.service).assignName(SERVICE_FOLDER + ":serviceDef172")
+          .assignAttributeDefType(AttributeDefType.service).assignName(SERVICE_FOLDER + ":serviceDef")
           .assignToStem(true).save();
       AttributeDefName service = new AttributeDefNameSave(rootSession, serviceDef)
           .assignCreateParentStemsIfNotExist(true).assignName(SERVICE_NAME).save();

@@ -44,8 +44,8 @@ import junit.textui.TestRunner;
  * of private groups holding privileges on it or that it holds privileges on, and a READ user saw
  * private member groups.
  *
- * <p>Setup (as root, through the API from this JVM): folder secPatch132 with group team and group
- * visibleMember; folder secPatch132private with groups target, holder and member, with every
+ * <p>Setup (as root, through the API from this JVM): folder summaryRelatedCheck with group team and group
+ * visibleMember; folder summaryRelatedCheckPrivate with groups target, holder and member, with every
  * EveryEntity access privilege revoked.  team has READ on target, holder has UPDATE on team,
  * member and visibleMember are members of team.  test.subject.0 has ADMIN on team and VIEW on
  * visibleMember; test.subject.2 has READ on team and VIEW on visibleMember.</p>
@@ -65,10 +65,10 @@ import junit.textui.TestRunner;
 public class UiV2GroupSummaryRelatedGroupsHttpTest extends TestCase {
 
   /** folder with the viewed group */
-  private static final String STEM_NAME = "secPatch132";
+  private static final String STEM_NAME = "summaryRelatedCheck";
 
   /** folder with the private related groups */
-  private static final String PRIVATE_STEM_NAME = "secPatch132private";
+  private static final String PRIVATE_STEM_NAME = "summaryRelatedCheckPrivate";
 
   /** ADMIN on team */
   private static final String TEAM_ADMIN = "test.subject.0";
@@ -285,7 +285,7 @@ public class UiV2GroupSummaryRelatedGroupsHttpTest extends TestCase {
   /**
    * delete both folders and everything in them
    */
-  private static void cleanUp132() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       for (String stemName : new String[] {STEM_NAME, PRIVATE_STEM_NAME}) {
@@ -319,7 +319,7 @@ public class UiV2GroupSummaryRelatedGroupsHttpTest extends TestCase {
    * as root: the groups, privileges and memberships
    * @return ids: team, target, holder, member, visibleMember
    */
-  private static String[] setUp132() {
+  private static String[] setUpData() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Subject teamAdmin = SubjectFinder.findById(TEAM_ADMIN, true);
@@ -360,9 +360,9 @@ public class UiV2GroupSummaryRelatedGroupsHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp132();
+    cleanUp();
     try {
-      String[] ids = setUp132();
+      String[] ids = setUpData();
       String teamId = ids[0];
       String[] privateIds = new String[] {ids[1], ids[2], ids[3]};
       String[] privateNames = new String[] {PRIVATE_STEM_NAME + ":target", PRIVATE_STEM_NAME + ":holder",
@@ -396,9 +396,9 @@ public class UiV2GroupSummaryRelatedGroupsHttpTest extends TestCase {
             rootMore.body().contains(privateIds[i]));
       }
 
-      System.out.println("secPatch132: admin and reader got no private related group, root got all");
+      System.out.println("summaryRelatedCheck: admin and reader got no private related group, root got all");
     } finally {
-      cleanUp132();
+      cleanUp();
     }
   }
 

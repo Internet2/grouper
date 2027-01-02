@@ -68,7 +68,7 @@ public class GshTemplateUploadCleanupTest extends TestCase {
    */
   private static GrouperUploadedFile upload(String fileName) {
     return new GrouperUploadedFile(GrouperUploadedFileFakePart.file("config_gsh_input_upload", fileName,
-        "harmless secPatch145".getBytes(StandardCharsets.UTF_8)));
+        "harmless uploadCleanup".getBytes(StandardCharsets.UTF_8)));
   }
 
   /**
@@ -122,7 +122,7 @@ public class GshTemplateUploadCleanupTest extends TestCase {
    * @throws Exception
    */
   public void testFailedWriteLeavesNothing() throws Exception {
-    String name = "secPatch145failed" + GrouperUuid.getUuid() + ".txt";
+    String name = "uploadCleanupFailed" + GrouperUuid.getUuid() + ".txt";
     int dirsBefore = countUploadDirs();
 
     GrouperUploadedFileFakePart failingPart = new GrouperUploadedFileFakePart("config_gsh_input_upload", name,
@@ -134,7 +134,7 @@ public class GshTemplateUploadCleanupTest extends TestCase {
         OutputStream outputStream = new FileOutputStream(fileName);
         outputStream.write(1);
         outputStream.close();
-        throw new IOException("secPatch145 write fails");
+        throw new IOException("uploadCleanup write fails");
       }
     };
 
@@ -169,7 +169,7 @@ public class GshTemplateUploadCleanupTest extends TestCase {
    * @throws Exception
    */
   public void testDeleteUploadsAfterRun() throws Exception {
-    String name = "secPatch145run" + GrouperUuid.getUuid() + ".txt";
+    String name = "uploadCleanupRun" + GrouperUuid.getUuid() + ".txt";
     int dirsBefore = countUploadDirs();
     File file = GshTemplateFileUpload.writeUpload(upload(name));
     File directory = file.getParentFile();
@@ -177,7 +177,7 @@ public class GshTemplateUploadCleanupTest extends TestCase {
     assertEquals(dirsBefore + 1, countUploadDirs());
 
     // a file the template was given some other way (not a FILE form element) is not ours to delete
-    File notAnUpload = File.createTempFile("secPatch145notUpload", ".txt");
+    File notAnUpload = File.createTempFile("uploadCleanupNotUpload", ".txt");
     try {
       Map<String, GshTemplateInputConfigAndValue> inputs = new LinkedHashMap<String, GshTemplateInputConfigAndValue>();
       inputs.put("gsh_input_upload", input("gsh_input_upload", ConfigItemFormElement.FILE, file));
@@ -206,9 +206,9 @@ public class GshTemplateUploadCleanupTest extends TestCase {
    * @throws Exception
    */
   public void testDeleteUploadOfStringInput() throws Exception {
-    String name = "secPatch145string" + GrouperUuid.getUuid() + ".txt";
+    String name = "uploadCleanupString" + GrouperUuid.getUuid() + ".txt";
     File file = GshTemplateFileUpload.writeUpload(upload(name));
-    assertEquals("harmless secPatch145", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+    assertEquals("harmless uploadCleanup", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
     GshTemplateFileUpload.deleteUpload(file);
     assertFalse(file.exists());
     assertFalse(file.getParentFile().exists());
@@ -226,13 +226,13 @@ public class GshTemplateUploadCleanupTest extends TestCase {
    */
   public void testDeleteUploadOfOlderLayouts() throws Exception {
     File randomDirectory = Files.createTempDirectory(GrouperUuid.getUuid()).toFile();
-    File inRandomDirectory = new File(randomDirectory, "secPatch145old.txt");
+    File inRandomDirectory = new File(randomDirectory, "uploadCleanupOld.txt");
     Files.write(inRandomDirectory.toPath(), "x".getBytes(StandardCharsets.UTF_8));
     GshTemplateFileUpload.deleteUpload(inRandomDirectory);
     assertFalse(inRandomDirectory.exists());
     assertFalse(randomDirectory.exists());
 
-    File direct = File.createTempFile("secPatch145direct", "");
+    File direct = File.createTempFile("uploadCleanupDirect", "");
     GshTemplateFileUpload.deleteUpload(direct);
     assertFalse(direct.exists());
     assertTrue("java.io.tmpdir is never deleted", tmpDir().isDirectory());
@@ -244,7 +244,7 @@ public class GshTemplateUploadCleanupTest extends TestCase {
    * @throws Exception
    */
   public void testDeleteUploadStaysInTempDirectory() throws Exception {
-    File outer = Files.createTempDirectory("secPatch145outer").toFile();
+    File outer = Files.createTempDirectory("uploadCleanupOuter").toFile();
     File inner = new File(outer, "inner");
     assertTrue(inner.mkdir());
     File deep = new File(inner, "deep.txt");
@@ -280,8 +280,8 @@ public class GshTemplateUploadCleanupTest extends TestCase {
    * @throws Exception
    */
   public void testDeleteUnusedUploads() throws Exception {
-    File used = GshTemplateFileUpload.writeUpload(upload("secPatch145used" + GrouperUuid.getUuid() + ".txt"));
-    File hidden = GshTemplateFileUpload.writeUpload(upload("secPatch145hidden" + GrouperUuid.getUuid() + ".txt"));
+    File used = GshTemplateFileUpload.writeUpload(upload("uploadCleanupUsed" + GrouperUuid.getUuid() + ".txt"));
+    File hidden = GshTemplateFileUpload.writeUpload(upload("uploadCleanupHidden" + GrouperUuid.getUuid() + ".txt"));
     try {
       Map<String, GshTemplateInputConfigAndValue> allInputs = new LinkedHashMap<String, GshTemplateInputConfigAndValue>();
       allInputs.put("used", input("used", ConfigItemFormElement.FILE, used));

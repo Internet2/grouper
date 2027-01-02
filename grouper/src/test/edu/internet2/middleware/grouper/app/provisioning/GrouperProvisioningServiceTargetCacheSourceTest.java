@@ -86,9 +86,9 @@ public class GrouperProvisioningServiceTargetCacheSourceTest extends GrouperTest
     super.setUp();
 
     String suffix = this.getName() + "_" + (System.currentTimeMillis() % 1000000);
-    this.targetName = "junitProv85_" + suffix;
-    this.viewersName = "test:provisioning85:viewers_" + suffix;
-    this.assignersName = "test:provisioning85:assigners_" + suffix;
+    this.targetName = "junitProvTargetCache_" + suffix;
+    this.viewersName = "test:provTargetCache:viewers_" + suffix;
+    this.assignersName = "test:provTargetCache:assigners_" + suffix;
 
     // an ldap provisioner that is never run, only used for its view / assign settings
     Map<String, String> loader = GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap();
@@ -104,7 +104,7 @@ public class GrouperProvisioningServiceTargetCacheSourceTest extends GrouperTest
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
       // a group whose uuid is the jdbc subject's id gives a second subject with the same id
-      new GroupSave().assignName("test:provisioning85:sameId").assignUuid(SHARED_ID)
+      new GroupSave().assignName("test:provTargetCache:sameId").assignUuid(SHARED_ID)
         .assignCreateParentStemsIfNotExist(true).save();
       this.sourceA = SubjectFinder.findByIdAndSource(SHARED_ID, "g:gsa", true);
       this.sourceB = SubjectFinder.findByIdAndSource(SHARED_ID, "jdbc", true);
@@ -241,7 +241,7 @@ public class GrouperProvisioningServiceTargetCacheSourceTest extends GrouperTest
     Group targetGroup;
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      targetGroup = new GroupSave().assignName("test:provisioning85:targetGroup").assignCreateParentStemsIfNotExist(true).save();
+      targetGroup = new GroupSave().assignName("test:provTargetCache:targetGroup").assignCreateParentStemsIfNotExist(true).save();
       targetGroup.grantPriv(this.sourceB, AccessPrivilege.ADMIN, false);
     } finally {
       GrouperSession.stopQuietly(rootSession);
@@ -281,7 +281,7 @@ public class GrouperProvisioningServiceTargetCacheSourceTest extends GrouperTest
     Group targetGroup;
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      targetGroup = new GroupSave().assignName("test:provisioning85:allowedGroup").assignCreateParentStemsIfNotExist(true).save();
+      targetGroup = new GroupSave().assignName("test:provTargetCache:allowedGroup").assignCreateParentStemsIfNotExist(true).save();
       targetGroup.grantPriv(this.sourceB, AccessPrivilege.ADMIN, false);
     } finally {
       GrouperSession.stopQuietly(rootSession);

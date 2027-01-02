@@ -60,10 +60,10 @@ import junit.textui.TestRunner;
  * offered rows unmodified; the plain row is removed, the excludes-group row is skipped with an
  * info message, and A is listed as recently deprovisioned.</p>
  *
- * <p>Setup (this test's own, removed at the end): affiliation secPatch09 (appended to
+ * <p>Setup (this test's own, removed at the end): affiliation deprovUserCheck (appended to
  * deprovisioning.affiliations in database config, restored in finally) with its managers group
  * (test.subject.0, not wheel locally) and deprovisioned users group under etc:deprovisioning; jdbc
- * subjects secPatch09u1 (deprovisioned) and secPatch09u2 (bystander); folder secPatch09 with g1
+ * subjects deprovUserCheckU1 (deprovisioned) and deprovUserCheckU2 (bystander); folder deprovUserCheck with g1
  * (u1), other (u2), and policy = includes minus excludes (u1 in excludes).</p>
  *
  * <p>Runs only with junit.test.tomcat=true.  Extends TestCase (not GrouperTest, which
@@ -73,19 +73,19 @@ import junit.textui.TestRunner;
 public class UiV2DeprovisionUserHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch09";
+  private static final String STEM_NAME = "deprovUserCheck";
 
   /** affiliation this test adds to deprovisioning.affiliations */
-  private static final String AFFILIATION = "secPatch09";
+  private static final String AFFILIATION = "deprovUserCheck";
 
   /** the deprovisioning manager (not wheel locally) */
   private static final String MANAGER_USER = "test.subject.0";
 
   /** subject being deprovisioned (jdbc row this test inserts) */
-  private static final String USER1 = "secPatch09u1";
+  private static final String USER1 = "deprovUserCheckU1";
 
   /** bystander whose membership uuid is forged into the request (jdbc row this test inserts) */
-  private static final String USER2 = "secPatch09u2";
+  private static final String USER2 = "deprovUserCheckU2";
 
   /** config key */
   private static final String AFFILIATIONS_KEY = "deprovisioning.affiliations";
@@ -382,7 +382,7 @@ public class UiV2DeprovisionUserHttpTest extends TestCase {
    * once the config is gone (deleteAffiliationGroups true)
    * @param deleteAffiliationGroups
    */
-  private static void cleanUp09(boolean deleteAffiliationGroups) {
+  private static void cleanUp(boolean deleteAffiliationGroups) {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       // the composite first, then the other groups and the folder
@@ -422,7 +422,7 @@ public class UiV2DeprovisionUserHttpTest extends TestCase {
           try {
             HibernateSession.bySqlStatic().executeSql("delete from grouper_members where id = ?", listOf(memberId));
           } catch (RuntimeException re) {
-            System.out.println("secPatch09: member row " + memberId + " still referenced, left in place: " + re.getMessage());
+            System.out.println("deprovUserCheck: member row " + memberId + " still referenced, left in place: " + re.getMessage());
           }
         }
       }
@@ -487,7 +487,7 @@ public class UiV2DeprovisionUserHttpTest extends TestCase {
     boolean configStored = false;
     assertTrue("a previous run left " + AFFILIATION + " in " + AFFILIATIONS_KEY + ": " + priorAffiliations,
         priorAffiliations == null || !priorAffiliations.contains(AFFILIATION));
-    cleanUp09(false);
+    cleanUp(false);
     UiSession manager = null;
     try {
       // ---- setup: the affiliation groups first (they must exist before any JVM sees the config)
@@ -605,12 +605,12 @@ public class UiV2DeprovisionUserHttpTest extends TestCase {
     } finally {
       // fixtures first, then the config, then (once the UI no longer has the affiliation) the
       // affiliation groups, the audit rows and the subjects
-      cleanUp09(false);
+      cleanUp(false);
       if (configStored) {
         storeAffiliations(priorAffiliations);
         waitUntilUiDropsAffiliation(manager);
       }
-      cleanUp09(true);
+      cleanUp(true);
     }
   }
 

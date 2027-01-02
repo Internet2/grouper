@@ -30,7 +30,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue creatorModifierSubjectLabelStoredXss: the "More" details panel of the group,
+ * <p>GRP-7582: the "More" details panel of the group,
  * folder and attribute definition headers prints the creator and last editor with
  * ${grouper:subjectStringLabelShort2fromMemberId(...)} and no escaping.  The function returned
  * the subject's plain-text screen label (subject name, or the screenLabel2 EL result, e.g. a
@@ -44,7 +44,7 @@ import junit.textui.TestRunner;
 public class GrouperUiFunctionsSubjectLabelEscapingTest extends GrouperTest {
 
   /** proof payload: short enough for the default 40 character label cap */
-  private static final String PAYLOAD = "sec168<img id=sec168xss src=x>";
+  private static final String PAYLOAD = "subjLabelXss<img id=subjLabelImg src=x>";
 
   /**
    * @param args
@@ -83,23 +83,23 @@ public class GrouperUiFunctionsSubjectLabelEscapingTest extends GrouperTest {
   public void testSubjectLabelFromMemberIdIsEscaped() {
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Group payloadGroup = new GroupSave(grouperSession).assignName("test168:payloadGroup")
+      Group payloadGroup = new GroupSave(grouperSession).assignName("subjLabelCheck:payloadGroup")
           .assignDisplayExtension(PAYLOAD).assignCreateParentStemsIfNotExist(true).save();
-      Group plainGroup = new GroupSave(grouperSession).assignName("test168:plainGroup")
-          .assignDisplayExtension("Plain group 168").assignCreateParentStemsIfNotExist(true).save();
+      Group plainGroup = new GroupSave(grouperSession).assignName("subjLabelCheck:plainGroup")
+          .assignDisplayExtension("Plain group").assignCreateParentStemsIfNotExist(true).save();
 
       new UiRequest(grouperSession.getSubject());
 
       String label = GrouperUiFunctions.subjectStringLabelShort2fromMemberId(payloadGroup.toMember().getUuid());
       assertNotNull(label);
       // the label must still show the value, as text
-      assertTrue(label, label.contains("sec168"));
+      assertTrue(label, label.contains("subjLabelXss"));
       assertTrue(label, label.contains("&lt;img"));
       assertFalse(label, label.contains("<"));
 
       String plainLabel = GrouperUiFunctions.subjectStringLabelShort2fromMemberId(plainGroup.toMember().getUuid());
       // 5.x and later label a group by its display extension; 4.x by its whole display name
-      assertTrue(plainLabel, "Plain group 168".equals(plainLabel) || "test168:Plain group 168".equals(plainLabel));
+      assertTrue(plainLabel, "Plain group".equals(plainLabel) || "subjLabelCheck:Plain group".equals(plainLabel));
 
       // blank member id is still blank
       assertEquals("", GrouperUiFunctions.subjectStringLabelShort2fromMemberId(null));

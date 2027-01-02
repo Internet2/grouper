@@ -40,7 +40,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue uiFolderTreeVisibilityAuthorization: UiV2Main.folderMenu and
+ * <p>GRP-7579: UiV2Main.folderMenu and
  * UiV2Main.folderMenuObjectPath resolved any folder uuid or name with the static StemFinder (a
  * lookup, not an authorization check) and returned its display name, uuid and uuid path, so any
  * logged in user could list hidden folders and test whether a folder name exists.</p>
@@ -49,8 +49,8 @@ import junit.textui.TestRunner;
  * GrouperUiFilter's thread locals; the JSON the handler prints is captured from the response
  * writer.</p>
  *
- * <p>Setup: hidden folder test:hidden96 (display HIDDEN_TREE_96) with child test:hidden96:child
- * (display CHILD_SECRET_96).  SUBJ0 has nothing on or in them.  SUBJ1 has stemView on the child.
+ * <p>Setup: hidden folder test:hiddenTree (display HIDDEN_TREE_NAME) with child test:hiddenTree:child
+ * (display CHILD_SECRET_NAME).  SUBJ0 has nothing on or in them.  SUBJ1 has stemView on the child.
  * SUBJ2 has VIEW on a group inside the child.  GrouperAll has no naming privilege on them.</p>
  *
  * <p>Each subject is only ever checked in one role: the stem view privilege table is computed per
@@ -94,9 +94,9 @@ public class UiV2MainFolderTreeAuthorizationTest extends GrouperTest {
     super.setUp();
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.hidden = new StemSave(grouperSession).assignName("test:hidden96").assignDisplayExtension("HIDDEN_TREE_96")
+      this.hidden = new StemSave(grouperSession).assignName("test:hiddenTree").assignDisplayExtension("HIDDEN_TREE_NAME")
           .assignCreateParentStemsIfNotExist(true).save();
-      this.child = new StemSave(grouperSession).assignName("test:hidden96:child").assignDisplayExtension("CHILD_SECRET_96").save();
+      this.child = new StemSave(grouperSession).assignName("test:hiddenTree:child").assignDisplayExtension("CHILD_SECRET_NAME").save();
 
       // make sure nothing is visible to everyone, whatever the create-grant-all config says
       for (Stem stem : new Stem[] {this.hidden, this.child}) {
@@ -109,7 +109,7 @@ public class UiV2MainFolderTreeAuthorizationTest extends GrouperTest {
       this.child.grantPriv(SubjectTestHelper.SUBJ1, NamingPrivilege.STEM_VIEW, false);
 
       // SUBJ2: no naming privilege, but can see a group inside the child
-      Group inside = new GroupSave(grouperSession).assignName("test:hidden96:child:inside").save();
+      Group inside = new GroupSave(grouperSession).assignName("test:hiddenTree:child:inside").save();
       inside.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
       inside.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       inside.grantPriv(SubjectTestHelper.SUBJ2, AccessPrivilege.VIEW, false);
@@ -153,13 +153,13 @@ public class UiV2MainFolderTreeAuthorizationTest extends GrouperTest {
    * folder that does not exist: no path, no uuids, no existence oracle
    */
   public void testHiddenFolderLooksLikeMissingInObjectPath() {
-    String missing = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stemName", "test:hidden96:doesNotExist");
+    String missing = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stemName", "test:hiddenTree:doesNotExist");
     assertTrue(missing, missing.contains("\"error\""));
 
-    String byName = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stemName", "test:hidden96:child");
+    String byName = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stemName", "test:hiddenTree:child");
     assertEquals(missing, byName);
 
-    String parentByName = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stemName", "test:hidden96");
+    String parentByName = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stemName", "test:hiddenTree");
     assertEquals(missing, parentByName);
 
     String byUuid = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stem", this.child.getUuid());
@@ -181,14 +181,14 @@ public class UiV2MainFolderTreeAuthorizationTest extends GrouperTest {
    */
   public void testDirectPrivilegeCanNavigate() {
     String childJson = folderMenu(SubjectTestHelper.SUBJ1, this.child.getUuid());
-    assertTrue(childJson, childJson.contains("CHILD_SECRET_96"));
+    assertTrue(childJson, childJson.contains("CHILD_SECRET_NAME"));
     assertTrue(childJson, childJson.contains(this.child.getUuid()));
 
     // the parent is visible because something inside it is
     String parentJson = folderMenu(SubjectTestHelper.SUBJ1, this.hidden.getUuid());
-    assertTrue(parentJson, parentJson.contains("HIDDEN_TREE_96"));
+    assertTrue(parentJson, parentJson.contains("HIDDEN_TREE_NAME"));
 
-    String path = folderMenuObjectPath(SubjectTestHelper.SUBJ1, "stemName", "test:hidden96:child");
+    String path = folderMenuObjectPath(SubjectTestHelper.SUBJ1, "stemName", "test:hiddenTree:child");
     assertFalse(path, path.contains("\"error\""));
     assertTrue(path, path.contains(this.hidden.getUuid()));
     assertTrue(path, path.contains(this.child.getUuid()));
@@ -199,7 +199,7 @@ public class UiV2MainFolderTreeAuthorizationTest extends GrouperTest {
    */
   public void testObjectInsideCanNavigate() {
     String childJson = folderMenu(SubjectTestHelper.SUBJ2, this.child.getUuid());
-    assertTrue(childJson, childJson.contains("CHILD_SECRET_96"));
+    assertTrue(childJson, childJson.contains("CHILD_SECRET_NAME"));
 
     String path = folderMenuObjectPath(SubjectTestHelper.SUBJ2, "stem", this.child.getUuid());
     assertFalse(path, path.contains("\"error\""));
@@ -211,7 +211,7 @@ public class UiV2MainFolderTreeAuthorizationTest extends GrouperTest {
    */
   public void testRootAndRootFolder() {
     String childJson = folderMenu(SubjectFinder.findRootSubject(), this.child.getUuid());
-    assertTrue(childJson, childJson.contains("CHILD_SECRET_96"));
+    assertTrue(childJson, childJson.contains("CHILD_SECRET_NAME"));
 
     String rootPath = folderMenuObjectPath(SubjectTestHelper.SUBJ0, "stem", "root");
     assertFalse(rootPath, rootPath.contains("\"error\""));

@@ -55,7 +55,7 @@ import junit.textui.TestRunner;
  * delegate; this covers the UI wiring.  The permission limit value handlers (the other two
  * controllers of this fix) are driven by UiV2GroupPermissionLimitHttpTest (advisory M2).
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch04 with groups attackerGroup and
+ * <p>Setup (this test's own, removed at the end): folder attrValueBinding with groups attackerGroup and
  * protectedGroup, single valued string attributes attackerAttribute=attacker-original and
  * protectedAttribute=protected-original; test.subject.0 (not wheel locally) has update on the
  * attacker side and read only on the protected side.</p>
@@ -67,7 +67,7 @@ import junit.textui.TestRunner;
 public class UiV2AttributeValueBindingHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch04";
+  private static final String STEM_NAME = "attrValueBinding";
 
   /** the caller */
   private static final String ATTACKER = "test.subject.0";
@@ -280,7 +280,7 @@ public class UiV2AttributeValueBindingHttpTest extends TestCase {
   /**
    * delete the folder and everything in it
    */
-  private static void cleanUp04() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -303,7 +303,7 @@ public class UiV2AttributeValueBindingHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp04();
+    cleanUp();
     try {
       String attackerGroupId;
       String attackerAssignId;
@@ -371,7 +371,7 @@ public class UiV2AttributeValueBindingHttpTest extends TestCase {
       // step 1: edit submit with the protected value id in the hidden field (overwrite)
       SimpleHttpResponse editSubmit = session.postAjax("UiV2GroupAttributeAssignment.assignValueEditSubmit",
           "groupId=" + enc(attackerGroupId) + "&attributeAssignId=" + enc(attackerAssignId)
-          + "&attributeAssignValueId=" + enc(protectedValueId) + "&valueToEdit=" + enc("protected-modified-by-secPatch04"));
+          + "&attributeAssignValueId=" + enc(protectedValueId) + "&valueToEdit=" + enc("protected-modified-by-attrValueBinding"));
       assertRefused(editSubmit, "edit submit, foreign value id");
       assertEquals("protected value unchanged after the edit attempt", "protected-original", valueStringInDb(protectedAssignId));
       assertEquals("protected value row kept its id", protectedValueId, (String)valuesInDb(protectedAssignId).get(0)[0]);
@@ -404,10 +404,10 @@ public class UiV2AttributeValueBindingHttpTest extends TestCase {
       assertSuccess(ownDelete, "own value delete");
       assertNull("own value deleted", valueStringInDb(attackerAssignId));
       assertEquals("protected value survives everything", "protected-original", valueStringInDb(protectedAssignId));
-      System.out.println("secPatch04: 3 foreign value id requests refused, own value edited and deleted");
+      System.out.println("attrValueBinding: 3 foreign value id requests refused, own value edited and deleted");
 
     } finally {
-      cleanUp04();
+      cleanUp();
     }
   }
 

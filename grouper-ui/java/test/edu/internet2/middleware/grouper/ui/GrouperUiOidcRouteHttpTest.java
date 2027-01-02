@@ -47,7 +47,7 @@ import junit.textui.TestRunner;
  * not redirected, so the test does not look for the IdP redirect.  It uses the selector's own
  * fail-closed rule instead: when two route configs match one request, the filter fails the
  * request ("Multiple OIDC external systems cannot be enabled for UI at the same time").  Phase 1:
- * two configs (secPatch98a, secPatch98b) with the same regex for one group; every spelling of
+ * two configs (oidcRouteCheckA, oidcRouteCheckB) with the same regex for one group; every spelling of
  * that group's viewGroup must fail, another group must still render.  Phase 2: both configs
  * removed; the same spellings render again, which shows the phase 1 failures came from the route
  * match and nothing else (they also render before the configs are stored).  The regex names only this test's group, so other requests and other
@@ -60,7 +60,7 @@ import junit.textui.TestRunner;
 public class GrouperUiOidcRouteHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch98";
+  private static final String STEM_NAME = "oidcRouteCheck";
 
   /** the group the route config protects */
   private static final String PROTECTED_GROUP_NAME = STEM_NAME + ":protected";
@@ -69,7 +69,7 @@ public class GrouperUiOidcRouteHttpTest extends TestCase {
   private static final String OTHER_GROUP_NAME = STEM_NAME + ":other";
 
   /** the two route configs */
-  private static final String[] CONFIG_IDS = {"secPatch98a", "secPatch98b"};
+  private static final String[] CONFIG_IDS = {"oidcRouteCheckA", "oidcRouteCheckB"};
 
   /** keys stored per config (the regex is added at runtime) */
   private static final String[] CONFIG_SUFFIXES = {"clientId", "useForUi", "uiPathRegexes", "authorizationEndpoint"};
@@ -445,7 +445,7 @@ public class GrouperUiOidcRouteHttpTest extends TestCase {
           Thread.sleep(5000);
         }
       }
-      assertTrue("UI never loaded the secPatch98 route configs", loaded);
+      assertTrue("UI never loaded the oidcRouteCheck route configs", loaded);
 
       for (String[] spelling : spellings) {
         SimpleHttpResponse response = probe(baseUrl, spelling[1], spelling[2]);

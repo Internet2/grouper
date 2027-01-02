@@ -13,7 +13,7 @@ import junit.framework.TestCase;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue customUiUserEnvironmentTableXss: the custom UI group screen
+ * <p>GRP-7582: the custom UI group screen
  * (customUiGroup.jsp) shows members of groupCanSeeUserEnvironment a table of the user query
  * variables, and screen-state viewers a table of the text scripts.  The variable value (for a
  * url query type or allowAssignFromUrl, the cu_ request parameter itself; otherwise LDAP / SQL /

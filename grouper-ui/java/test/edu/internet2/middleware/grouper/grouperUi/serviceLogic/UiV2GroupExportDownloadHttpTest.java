@@ -70,7 +70,7 @@ import junit.textui.TestRunner;
  * an in-memory RAMJobStore scheduler in this JVM, with mail.smtp.server=testing in this JVM only,
  * to read the emailed link.</p>
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch22 with group export22,
+ * <p>Setup (this test's own, removed at the end): folder exportDownloadCheck with group exportDownloadGroup,
  * test.subject.0 (requester) and test.subject.1 READ (neither is wheel locally), test.subject.9 a
  * member.  Reports are on locally (grouperReporting.enable in grouper.properties).</p>
  *
@@ -81,10 +81,10 @@ import junit.textui.TestRunner;
 public class UiV2GroupExportDownloadHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch22";
+  private static final String STEM_NAME = "exportDownloadCheck";
 
   /** exported group */
-  private static final String GROUP_NAME = STEM_NAME + ":export22";
+  private static final String GROUP_NAME = STEM_NAME + ":exportDownloadGroup";
 
   /** requester with READ (not wheel locally) */
   private static final String REQUESTER = "test.subject.0";
@@ -398,8 +398,8 @@ public class UiV2GroupExportDownloadHttpTest extends TestCase {
       int emailsBefore = GrouperEmail.testingEmails().size();
 
       Properties quartzProperties = new Properties();
-      quartzProperties.setProperty("org.quartz.scheduler.instanceName", "secPatchExportScheduler");
-      quartzProperties.setProperty("org.quartz.scheduler.instanceId", "secPatchExport");
+      quartzProperties.setProperty("org.quartz.scheduler.instanceName", "groupExportTestScheduler");
+      quartzProperties.setProperty("org.quartz.scheduler.instanceId", "groupExportTest");
       quartzProperties.setProperty("org.quartz.threadPool.class", "org.quartz.simpl.SimpleThreadPool");
       quartzProperties.setProperty("org.quartz.threadPool.threadCount", "1");
       quartzProperties.setProperty("org.quartz.jobStore.class", "org.quartz.simpl.RAMJobStore");
@@ -465,7 +465,7 @@ public class UiV2GroupExportDownloadHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUpExport(STEM_NAME, GROUP_NAME, "export22");
+    cleanUpExport(STEM_NAME, GROUP_NAME, "exportDownloadGroup");
     try {
       String groupId;
       GrouperSession rootSession = GrouperSession.startRootSession();
@@ -530,7 +530,7 @@ public class UiV2GroupExportDownloadHttpTest extends TestCase {
       assertEquals("instance cleaned up after the download", 0, reportInstanceMarkerIds(groupId).size());
 
     } finally {
-      cleanUpExport(STEM_NAME, GROUP_NAME, "export22");
+      cleanUpExport(STEM_NAME, GROUP_NAME, "exportDownloadGroup");
     }
   }
 

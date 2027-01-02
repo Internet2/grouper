@@ -49,7 +49,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue attestationReadPathWrites: viewing attestation (UiV2Attestation.groupAttestation,
+ * <p>GRP-7585: viewing attestation (UiV2Attestation.groupAttestation,
  * retrieveGuiAttestation, GuiAttestation.convertGroupIntoGuiAttestation) used to persist
  * attestationCalculatedDaysLeft and migrate legacy metadata in a root session, for a caller who
  * only has READ on the group.  After the fix the screens compute the value in memory
@@ -101,7 +101,7 @@ public class UiV2AttestationReadPathWritesTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.group = new GroupSave().assignName("test:attest69:attested").assignCreateParentStemsIfNotExist(true).save();
+      this.group = new GroupSave().assignName("test:attestReadPath:attested").assignCreateParentStemsIfNotExist(true).save();
       this.group.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
       this.group.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.READ, false);
       this.group.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.UPDATE, false);
@@ -199,7 +199,7 @@ public class UiV2AttestationReadPathWritesTest extends GrouperTest {
     Stem stem = null;
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      stem = new StemSave().assignName("test:attest69folder").assignCreateParentStemsIfNotExist(true).save();
+      stem = new StemSave().assignName("test:attestReadPathFolder").assignCreateParentStemsIfNotExist(true).save();
       AttributeAssign assign = stem.getAttributeDelegate().assignAttribute(
           GrouperAttestationJob.retrieveAttributeDefNameValueDef()).getAttributeAssign();
       setValue(assign, GrouperAttestationJob.retrieveAttributeDefNameDirectAssignment().getName(), "true");

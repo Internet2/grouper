@@ -31,7 +31,7 @@ import junit.textui.TestRunner;
 public class UiV2DownloadFileVersionTest extends GrouperTest {
 
   /** template config id for the files this test saves, cleaned up in tearDown */
-  private static final String TEMPLATE_CONFIG_ID = "downloadVersionTest109";
+  private static final String TEMPLATE_CONFIG_ID = "downloadVersionTest";
 
   /** date segment of the shared path */
   private static final String DATE = "2026-11-04";
@@ -186,7 +186,7 @@ public class UiV2DownloadFileVersionTest extends GrouperTest {
   public void testMissingRowAndOtherSubject() {
 
     HttpSession session = newHttpSession();
-    String missingToken = UiV2DownloadFile.registerDownload(session, "noSuchFileId109", SubjectTestHelper.SUBJ0);
+    String missingToken = UiV2DownloadFile.registerDownload(session, "noSuchFileId", SubjectTestHelper.SUBJ0);
     assertNull(download(session, missingToken, 0));
 
     GrouperFile grouperFile = GshTemplateDownloadFile.save(TEMPLATE_CONFIG_ID, DATE, "mine.txt", "MINE");

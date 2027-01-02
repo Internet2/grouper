@@ -152,7 +152,7 @@ public class MessageConsumerDaemonWsUrlTest extends GrouperTest {
     HttpServer intended = startServer(intendedCalls, intendedAuth);
     HttpServer attacker = startServer(attackerCalls, new AtomicReference<String>());
 
-    String prefix = "grouper.messaging.ssrfTest82.";
+    String prefix = "grouper.messaging.wsUrlCheck.";
     GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "ws.url",
         "http://127.0.0.1:" + intended.getAddress().getPort());
     GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "ws.username", "dummyBridge");
@@ -164,7 +164,7 @@ public class MessageConsumerDaemonWsUrlTest extends GrouperTest {
       // attack: authority switch to the attacker server
       ReplyCapture replyCapture = new ReplyCapture();
       new MessageConsumerDaemon().processMessages("fakeMessagingSystem", replyCapture, "queue", "test-queue-name",
-          messages("@127.0.0.1:" + attacker.getAddress().getPort() + "/capture"), "ssrfTest82");
+          messages("@127.0.0.1:" + attacker.getAddress().getPort() + "/capture"), "wsUrlCheck");
 
       assertEquals("attacker server must not be contacted", 0, attackerCalls.get());
       assertEquals("intended server must not be contacted for a rejected path", 0, intendedCalls.get());
@@ -175,7 +175,7 @@ public class MessageConsumerDaemonWsUrlTest extends GrouperTest {
       // normal REST path still reaches only the intended server, with the credential
       replyCapture = new ReplyCapture();
       new MessageConsumerDaemon().processMessages("fakeMessagingSystem", replyCapture, "queue", "test-queue-name",
-          messages("/grouper-ws/servicesRest/json/v2_4_000/groups"), "ssrfTest82");
+          messages("/grouper-ws/servicesRest/json/v2_4_000/groups"), "wsUrlCheck");
 
       assertEquals(0, attackerCalls.get());
       assertEquals(1, intendedCalls.get());

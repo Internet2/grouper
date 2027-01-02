@@ -49,7 +49,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch28 with one group whose attestation email addresses hold the payload
+ * folder test:attestationSettingsEscape with one group whose attestation email addresses hold the payload
  * (stored through the API, the same attributes the edit screen saves), deleted at the end.</p>
  *
  * <p>Login is the UI's form login as GrouperSystem/pass (local dev).  Uses the raw Playwright API
@@ -58,13 +58,13 @@ import junit.textui.TestRunner;
 public class AttestationListOfSettingsBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch28";
+  private static final String STEM_NAME = "test:attestationSettingsEscape";
 
   /** group with attestation settings */
-  private static final String GROUP_NAME = STEM_NAME + ":secPatch28grp";
+  private static final String GROUP_NAME = STEM_NAME + ":attestationSettingsEscapeGrp";
 
   /** attribute-breaking payload; if it is not escaped it adds an img that runs onerror */
-  private static final String PAYLOAD = "\"><img id=secPatch28xss src=x onerror=alert(28)>";
+  private static final String PAYLOAD = "\"><img id=attestationSettingsEscapeXss src=x onerror=alert(1)>";
 
   /**
    * @param args
@@ -190,7 +190,7 @@ public class AttestationListOfSettingsBrowserTest extends TestCase {
     page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=" + operationAndParams);
     // the group link cell shows the group's name; that row also holds the email cell
     Locator row = page.locator("table.footable tbody tr",
-        new Page.LocatorOptions().setHasText("secPatch28grp"));
+        new Page.LocatorOptions().setHasText("attestationSettingsEscapeGrp"));
     row.first().waitFor();
     return row.first();
   }
@@ -230,13 +230,13 @@ public class AttestationListOfSettingsBrowserTest extends TestCase {
           "UiV2Attestation.viewSettingsInStem&stemId=" + stemId);
       assertTrue("folder list: email cell must show the payload as text: " + row.textContent(),
           row.textContent().contains(PAYLOAD));
-      assertEquals("folder list: payload must not add an element", 0, page.locator("#secPatch28xss").count());
+      assertEquals("folder list: payload must not add an element", 0, page.locator("#attestationSettingsEscapeXss").count());
 
       // overall settings list (groupAttestationOverallSettings.jsp includes the helper)
       row = openSettingsRow(page, baseUrl, "UiV2Attestation.allSettings");
       assertTrue("overall list: email cell must show the payload as text: " + row.textContent(),
           row.textContent().contains(PAYLOAD));
-      assertEquals("overall list: payload must not add an element", 0, page.locator("#secPatch28xss").count());
+      assertEquals("overall list: payload must not add an element", 0, page.locator("#attestationSettingsEscapeXss").count());
 
       // give a late onerror a moment to fire before checking
       Thread.sleep(1000);

@@ -58,14 +58,14 @@ import junit.textui.TestRunner;
  * A denied call returns before the root callback, so nothing is put in the ProvisioningContainer.</p>
  *
  * <p>Setup: SUBJ0 can view the target (groupAllowedToView).  SUBJ0 has only VIEW on
- * test:provisioning86:confidential and READ on test:provisioning86:readable.  Both groups are
+ * test:provMshipRead:confidential and READ on test:provMshipRead:readable.  Both groups are
  * provisioned to the target, and SUBJ1 is a member of both with membership provisioning metadata.
  * SUBJ2 is not a member of either.</p>
  *
  * <p>Before the fix the VIEW-only asserts fail (the container is filled for the confidential
  * group).</p>
  *
- * <p>Also (user decision 2026-11-13) the "provision now" handlers runGroupSync and
+ * <p>Also the "provision now" handlers runGroupSync and
  * runMembershipSync need READ on the group, not VIEW.  They return no data, so the test tells the
  * outcomes apart by where the handler stopped: a VIEW-only caller is refused at the group lookup
  * (the standard "not allowed" message, no exception), while a READ caller gets past it to the
@@ -106,7 +106,7 @@ public class UiV2ProvisioningMembershipReadTest extends GrouperTest {
   private Group readable;
 
   /** metadata item name */
-  private static final String MD = "md_testRole86";
+  private static final String MD = "md_testRole";
 
   // ---------------------------------------------------------------------------------------------
   // setup
@@ -119,7 +119,7 @@ public class UiV2ProvisioningMembershipReadTest extends GrouperTest {
   protected void setUp() {
     super.setUp();
 
-    this.targetName = "junitProv86_" + (System.currentTimeMillis() % 1000000);
+    this.targetName = "junitProvMshipRead_" + (System.currentTimeMillis() % 1000000);
 
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("provisioningInUi.enable", "true");
 
@@ -130,7 +130,7 @@ public class UiV2ProvisioningMembershipReadTest extends GrouperTest {
     String p = "provisioner." + this.targetName + ".";
     loader.put(p + "class", LdapSync.class.getName());
     loader.put(p + "ldapExternalSystemConfigId", "personLdap");
-    loader.put(p + "groupAllowedToView", "test:provisioning86:viewers");
+    loader.put(p + "groupAllowedToView", "test:provMshipRead:viewers");
     loader.put(p + "configureMetadata", "true");
     loader.put(p + "numberOfMetadata", "1");
     loader.put(p + "metadata.0.name", MD);
@@ -140,16 +140,16 @@ public class UiV2ProvisioningMembershipReadTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Group viewers = new GroupSave().assignName("test:provisioning86:viewers").assignCreateParentStemsIfNotExist(true).save();
+      Group viewers = new GroupSave().assignName("test:provMshipRead:viewers").assignCreateParentStemsIfNotExist(true).save();
       viewers.addMember(SubjectTestHelper.SUBJ0, false);
 
-      this.confidential = new GroupSave().assignName("test:provisioning86:confidential").assignCreateParentStemsIfNotExist(true).save();
+      this.confidential = new GroupSave().assignName("test:provMshipRead:confidential").assignCreateParentStemsIfNotExist(true).save();
       // make sure READ does not come from EveryEntity, whatever the create defaults are
       this.confidential.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       this.confidential.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.VIEW, false);
       this.confidential.addMember(SubjectTestHelper.SUBJ1, false);
 
-      this.readable = new GroupSave().assignName("test:provisioning86:readable").assignCreateParentStemsIfNotExist(true).save();
+      this.readable = new GroupSave().assignName("test:provMshipRead:readable").assignCreateParentStemsIfNotExist(true).save();
       this.readable.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
       this.readable.addMember(SubjectTestHelper.SUBJ1, false);
 

@@ -198,7 +198,7 @@ public class GrouperMcpInstitutionalToolsOwnerScopeTest extends GrouperTest {
   }
 
   /**
-   * the write-up's example: an owner folder outside the consent is refused and the template does
+   * the reported example: an owner folder outside the consent is refused and the template does
    * not run.  Before the fix it runs
    */
   public void testStemOwnerOutOfScopeDenied() {

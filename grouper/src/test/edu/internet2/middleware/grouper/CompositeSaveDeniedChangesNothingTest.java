@@ -47,7 +47,7 @@ import junit.textui.TestRunner;
 public class CompositeSaveDeniedChangesNothingTest extends GrouperTest {
 
   /** folder for this test's groups */
-  private static final String FOLDER = "test:compSave183";
+  private static final String FOLDER = "test:compSaveDenied";
 
   /** owner (the composite group) */
   private static final String OWNER = FOLDER + ":owner";

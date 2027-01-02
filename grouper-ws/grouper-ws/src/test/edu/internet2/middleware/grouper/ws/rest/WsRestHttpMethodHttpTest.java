@@ -55,7 +55,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local WS (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running WS uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch56 (deleted at the end), and test.subject.0 is added to
+ * folder test:wsHttpMethod (deleted at the end), and test.subject.0 is added to
  * ws.client.user.group.name (only if it was not a member, and removed again at the end).</p>
  *
  * <p>testAllowWritesWithGetOverride stores ws.rest.allowWritesWithGet=true in the database config
@@ -68,7 +68,7 @@ import junit.textui.TestRunner;
 public class WsRestHttpMethodHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch56";
+  private static final String STEM_NAME = "test:wsHttpMethod";
 
   /** group the add member requests go to */
   private static final String GROUP_NAME = STEM_NAME + ":target";

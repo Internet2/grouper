@@ -41,7 +41,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue attributeDefActionEditIdorDisclosure: UiV2AttributeDefAction.editAttributeDefAction
+ * <p>GRP-7573: UiV2AttributeDefAction.editAttributeDefAction
  * checked ATTR_ADMIN on the attributeDefId of the request, then loaded attributeDefActionId with
  * the unsecured DAO and rendered that action, all actions of its own attribute def and its
  * implication hierarchy.  So an admin of any attribute def could read the actions of a private
@@ -52,9 +52,9 @@ import junit.textui.TestRunner;
  * into GrouperUiFilter's thread locals (the same harness as the attestation issue tests).  Only
  * APIs present from 2.6.19 through 7.x.</p>
  *
- * <p>Setup: SUBJ0 is ATTR_ADMIN of test:attr153:userDef (actions assign and extra153); SUBJ0 has no
- * privilege on test:attr153private:privateDef (actions assign, secretRead153, secretWrite153,
- * secretAdmin153; secretAdmin153 implies secretWrite153 implies secretRead153).</p>
+ * <p>Setup: SUBJ0 is ATTR_ADMIN of test:attrActionBinding:userDef (actions assign and extraAction); SUBJ0 has no
+ * privilege on test:attrActionBindingPrivate:privateDef (actions assign, secretRead, secretWrite,
+ * secretAdmin; secretAdmin implies secretWrite implies secretRead).</p>
  */
 public class UiV2AttributeDefActionBindingTest extends GrouperTest {
 
@@ -103,16 +103,16 @@ public class UiV2AttributeDefActionBindingTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Stem userStem = new StemSave(grouperSession).assignName("test:attr153").assignCreateParentStemsIfNotExist(true).save();
+      Stem userStem = new StemSave(grouperSession).assignName("test:attrActionBinding").assignCreateParentStemsIfNotExist(true).save();
       this.userDef = userStem.addChildAttributeDef("userDef", AttributeDefType.attr);
-      this.userExtraAction = this.userDef.getAttributeDefActionDelegate().addAction("extra153");
+      this.userExtraAction = this.userDef.getAttributeDefActionDelegate().addAction("extraAction");
       this.userDef.getPrivilegeDelegate().grantPriv(SubjectTestHelper.SUBJ0, AttributeDefPrivilege.ATTR_ADMIN, false);
 
-      Stem privateStem = new StemSave(grouperSession).assignName("test:attr153private").assignCreateParentStemsIfNotExist(true).save();
+      Stem privateStem = new StemSave(grouperSession).assignName("test:attrActionBindingPrivate").assignCreateParentStemsIfNotExist(true).save();
       AttributeDef privateDef = privateStem.addChildAttributeDef("privateDef", AttributeDefType.perm);
-      AttributeAssignAction secretRead = privateDef.getAttributeDefActionDelegate().addAction("secretRead153");
-      this.secretWriteAction = privateDef.getAttributeDefActionDelegate().addAction("secretWrite153");
-      AttributeAssignAction secretAdmin = privateDef.getAttributeDefActionDelegate().addAction("secretAdmin153");
+      AttributeAssignAction secretRead = privateDef.getAttributeDefActionDelegate().addAction("secretRead");
+      this.secretWriteAction = privateDef.getAttributeDefActionDelegate().addAction("secretWrite");
+      AttributeAssignAction secretAdmin = privateDef.getAttributeDefActionDelegate().addAction("secretAdmin");
       secretAdmin.getAttributeAssignActionSetDelegate().addToAttributeAssignActionSet(this.secretWriteAction);
       this.secretWriteAction.getAttributeAssignActionSetDelegate().addToAttributeAssignActionSet(secretRead);
     } finally {
@@ -136,7 +136,7 @@ public class UiV2AttributeDefActionBindingTest extends GrouperTest {
   /**
    * SUBJ0 passes its own attribute def with an action id of the private attribute def: refused
    * with the not found message, and nothing of the private attribute def is put on the screen.
-   * Before the fix the edit screen was built for secretWrite153 with the private def's actions.
+   * Before the fix the edit screen was built for secretWrite with the private def's actions.
    */
   public void testForeignActionIdRefused() {
     Result result = edit(this.userDef.getId(), this.secretWriteAction.getId());
@@ -171,8 +171,8 @@ public class UiV2AttributeDefActionBindingTest extends GrouperTest {
     assertNull("no error expected: " + result.errorMessage, result.errorMessage);
     assertNotNull(result.attributeAssignAction);
     assertEquals(this.userExtraAction.getId(), result.attributeAssignAction.getId());
-    assertEquals("extra153", result.action);
-    assertTrue("own actions expected: " + result.actions, result.actions != null && result.actions.contains("extra153")
+    assertEquals("extraAction", result.action);
+    assertTrue("own actions expected: " + result.actions, result.actions != null && result.actions.contains("extraAction")
         && result.actions.contains("assign"));
   }
 

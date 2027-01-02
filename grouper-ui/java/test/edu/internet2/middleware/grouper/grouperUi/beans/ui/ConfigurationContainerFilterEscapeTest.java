@@ -5,7 +5,7 @@ import junit.textui.TestRunner;
 
 /**
  * Regression test for the reflected XSS in the configuration editor and configuration history
- * filter boxes (security issue configurationFilterReflectedXss).  configure.jsp and history.jsp
+ * filter boxes (GRP-7582).  configure.jsp and history.jsp
  * print ConfigurationContainer.getFilter() into a double-quoted HTML value attribute with plain
  * EL, and the filter comes from the request, so the getter must return the HTML-escaped value.
  * Plain JUnit, no database or servlet needed.

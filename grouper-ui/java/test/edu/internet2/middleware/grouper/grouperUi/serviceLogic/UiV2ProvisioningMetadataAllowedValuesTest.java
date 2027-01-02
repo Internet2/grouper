@@ -57,7 +57,7 @@ import junit.textui.TestRunner;
  *
  * <p>Setup: an offline LDAP provisioner with a group item and a membership item, both dropdowns
  * with the options reader and member.  SUBJ0 is a target assigner (not wheel) and ADMIN of
- * test:provisioning87:teamGroup; SUBJ1 is a member of that group.</p>
+ * test:provMdAllowed:teamGroup; SUBJ1 is a member of that group.</p>
  *
  * <p>Before the fix the test does not compile (the helper class does not exist); with the helper
  * but without the setMetadataValues check, the "owner" saves are stored and the save asserts
@@ -109,7 +109,7 @@ public class UiV2ProvisioningMetadataAllowedValuesTest extends GrouperTest {
   protected void setUp() {
     super.setUp();
 
-    this.targetName = "junitProv87_" + (System.currentTimeMillis() % 1000000);
+    this.targetName = "junitProvMdAllowed_" + (System.currentTimeMillis() % 1000000);
 
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("provisioningInUi.enable", "true");
 
@@ -120,8 +120,8 @@ public class UiV2ProvisioningMetadataAllowedValuesTest extends GrouperTest {
     String p = "provisioner." + this.targetName + ".";
     loader.put(p + "class", LdapSync.class.getName());
     loader.put(p + "ldapExternalSystemConfigId", "personLdap");
-    loader.put(p + "groupAllowedToAssign", "test:provisioning87:assigners");
-    loader.put(p + "groupAllowedToView", "test:provisioning87:assigners");
+    loader.put(p + "groupAllowedToAssign", "test:provMdAllowed:assigners");
+    loader.put(p + "groupAllowedToView", "test:provMdAllowed:assigners");
     loader.put(p + "configureMetadata", "true");
     loader.put(p + "numberOfMetadata", "2");
     loader.put(p + "metadata.0.name", MD_GROUP);
@@ -137,10 +137,10 @@ public class UiV2ProvisioningMetadataAllowedValuesTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Group assigners = new GroupSave().assignName("test:provisioning87:assigners").assignCreateParentStemsIfNotExist(true).save();
+      Group assigners = new GroupSave().assignName("test:provMdAllowed:assigners").assignCreateParentStemsIfNotExist(true).save();
       assigners.addMember(SubjectTestHelper.SUBJ0, false);
 
-      this.teamGroup = new GroupSave().assignName("test:provisioning87:teamGroup").assignCreateParentStemsIfNotExist(true).save();
+      this.teamGroup = new GroupSave().assignName("test:provMdAllowed:teamGroup").assignCreateParentStemsIfNotExist(true).save();
       this.teamGroup.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.ADMIN, false);
       this.teamGroup.addMember(SubjectTestHelper.SUBJ1, false);
     } finally {

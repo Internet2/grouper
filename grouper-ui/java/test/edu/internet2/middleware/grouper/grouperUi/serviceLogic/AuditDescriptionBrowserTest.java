@@ -57,7 +57,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch67 with one group, and two audit rows (a membership add on the group for
+ * folder test:auditDescriptionEscape with one group, and two audit rows (a membership add on the group for
  * test.subject.0, and a folder privilege delete) whose description is the payload; the audit rows,
  * group and folder are deleted at the end.  The audit rows are written directly (same labels the
  * API uses) so the description is exactly the payload; a real description change would only
@@ -72,13 +72,13 @@ import junit.textui.TestRunner;
 public class AuditDescriptionBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch67";
+  private static final String STEM_NAME = "test:auditDescriptionEscape";
 
   /** group this test creates and deletes */
-  private static final String GROUP_NAME = STEM_NAME + ":secPatch67grp";
+  private static final String GROUP_NAME = STEM_NAME + ":auditDescriptionEscapeGrp";
 
   /** attribute-breaking payload; if it is not escaped it adds an img that runs onerror */
-  private static final String PAYLOAD = "\"><img id=secPatch67xss src=x onerror=alert(67)>";
+  private static final String PAYLOAD = "\"><img id=auditDescriptionEscapeXss src=x onerror=alert(1)>";
 
   /** ids of the audit rows this test wrote, deleted in cleanup */
   private final List<String> auditIds = new ArrayList<String>();
@@ -226,7 +226,7 @@ public class AuditDescriptionBrowserTest extends TestCase {
     page.locator("input[name=showExtendedResults]").check();
     page.locator("#auditLogSubmitButtonId").click();
     // escaped, the payload is cell text; unescaped, the cell has an img and this never appears
-    Locator cell = page.locator("td", new Page.LocatorOptions().setHasText("secPatch67xss"));
+    Locator cell = page.locator("td", new Page.LocatorOptions().setHasText("auditDescriptionEscapeXss"));
     cell.first().waitFor();
     return cell.first();
   }
@@ -242,7 +242,7 @@ public class AuditDescriptionBrowserTest extends TestCase {
   private static void assertScreen(Page page, String baseUrl, String label, String operationAndParams) {
     Locator cell = openExtendedAudits(page, baseUrl, operationAndParams);
     assertEquals(label + ": description must show the payload as text", PAYLOAD, cell.textContent().trim());
-    assertEquals(label + ": payload must not add an element", 0, page.locator("#secPatch67xss").count());
+    assertEquals(label + ": payload must not add an element", 0, page.locator("#auditDescriptionEscapeXss").count());
     Locator row = page.locator("tr", new Page.LocatorOptions().setHas(cell));
     assertTrue(label + ": audit text in the row must still render links",
         // any element with an href (the guiSubjectShortLink / guiGroupShortLink text), not a tag

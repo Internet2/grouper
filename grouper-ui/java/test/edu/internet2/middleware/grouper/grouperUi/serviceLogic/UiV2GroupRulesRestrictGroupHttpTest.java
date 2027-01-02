@@ -47,10 +47,10 @@ import junit.textui.TestRunner;
  * restrict group with the same ADMIN sees the controls, adds a rule (saved) and deletes it.
  * RuleRestrictRulesUiGroupTest covers only RuleUiRestrictGroup; this covers the UI bean wiring.
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch50 with secPatch50:rulesEditors
- * (GrouperAll VIEW/READ revoked, test.subject.7 member) and secPatch50:mine (test.subject.6 and
+ * <p>Setup (this test's own, removed at the end): folder rulesRestrictCheck with rulesRestrictCheck:rulesEditors
+ * (GrouperAll VIEW/READ revoked, test.subject.7 member) and rulesRestrictCheck:mine (test.subject.6 and
  * test.subject.7 ADMIN).  Database config rules.restrictRulesUiToMembersOfThisGroupName =
- * secPatch50:rulesEditors while the test runs, restored in finally.  test.subject.6/7 instead of
+ * rulesRestrictCheck:rulesEditors while the test runs, restored in finally.  test.subject.6/7 instead of
  * the usual 0/1 because the UI caches the gate answer per subject for 5 minutes
  * (GuiRuleDefinition.rulesEditors), so a recent rules screen by another test would answer from the
  * cache, and this test's denial is not left cached for subjects other tests use.</p>
@@ -62,7 +62,7 @@ import junit.textui.TestRunner;
 public class UiV2GroupRulesRestrictGroupHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch50";
+  private static final String STEM_NAME = "rulesRestrictCheck";
 
   /** the restrict group */
   private static final String RULES_EDITORS = STEM_NAME + ":rulesEditors";
@@ -275,7 +275,7 @@ public class UiV2GroupRulesRestrictGroupHttpTest extends TestCase {
   /**
    * delete the folder and everything in it (the rules are attribute assignments on its group)
    */
-  private static void cleanUp50() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -295,7 +295,7 @@ public class UiV2GroupRulesRestrictGroupHttpTest extends TestCase {
   private static String addRuleBody(String groupId) {
     return "groupId=" + enc(groupId) + "&grouperRulePattern=VetoIfTooManyMembers"
         + "&" + enc("config_VetoIfTooManyMembers.limit") + "=1000"
-        + "&" + enc("config_VetoIfTooManyMembers.message") + "=" + enc("secPatch50 too many members");
+        + "&" + enc("config_VetoIfTooManyMembers.message") + "=" + enc("rulesRestrictCheck too many members");
   }
 
   // ---------------------------------------------------------------- test
@@ -309,7 +309,7 @@ public class UiV2GroupRulesRestrictGroupHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp50();
+    cleanUp();
     String[] priorConfig = dbConfigRow(CONFIG_KEY);
     boolean configStored = false;
     try {
@@ -372,7 +372,7 @@ public class UiV2GroupRulesRestrictGroupHttpTest extends TestCase {
         if (!excludedRules.body().contains("UiV2Group.editRuleOnGroup") || System.currentTimeMillis() - started > 330000) {
           break;
         }
-        System.out.println("secPatch50: excluded user still sees rule controls (cached gate answer?), waiting");
+        System.out.println("rulesRestrictCheck: excluded user still sees rule controls (cached gate answer?), waiting");
         Thread.sleep(30000);
       }
       assertFalse("excluded admin sees no add rule control: " + describe(excludedRules),
@@ -407,7 +407,7 @@ public class UiV2GroupRulesRestrictGroupHttpTest extends TestCase {
       assertTrue("editor deletes the rule: " + describe(editorDelete), isSuccess(editorDelete));
       assertEquals("rule deleted by the editor", 0, ruleIdsInDb(mineId).size());
 
-      System.out.println("secPatch50: excluded admin saw no controls, forged add/delete refused; editor added and deleted");
+      System.out.println("rulesRestrictCheck: excluded admin saw no controls, forged add/delete refused; editor added and deleted");
     } finally {
       if (configStored) {
         GrouperSession rootSession = GrouperSession.startRootSession();
@@ -421,7 +421,7 @@ public class UiV2GroupRulesRestrictGroupHttpTest extends TestCase {
           GrouperSession.stopQuietly(rootSession);
         }
       }
-      cleanUp50();
+      cleanUp();
     }
   }
 

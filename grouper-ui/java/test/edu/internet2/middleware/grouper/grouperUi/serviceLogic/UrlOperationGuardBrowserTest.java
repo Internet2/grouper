@@ -47,7 +47,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch52 with one group, deleted at the end.  The victim is GrouperSystem (form
+ * folder test:urlOpGuardCheck with one group, deleted at the end.  The victim is GrouperSystem (form
  * login GrouperSystem/pass, local dev) and the subject the link tries to add is test.subject.0.</p>
  *
  * <p>Uses the raw Playwright API (not GrouperPage) so the same file works on releases without the
@@ -56,7 +56,7 @@ import junit.textui.TestRunner;
 public class UrlOperationGuardBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch52";
+  private static final String STEM_NAME = "test:urlOpGuardCheck";
 
   /** group the crafted link tries to add a member to */
   private static final String GROUP_NAME = STEM_NAME + ":group";
@@ -291,8 +291,8 @@ public class UrlOperationGuardBrowserTest extends TestCase {
       login(page, baseUrl);
 
       String[][] craftedLinks = new String[][] {
-          {"UiV2ProvisionerConfiguration.diagnostics", "&provisionerConfigId=secPatch52NoSuchProvisioner"
-              + "&provisionerInitted=true&diagnosticsGroupNameName=test%3AsecPatch52Diagnostics"
+          {"UiV2ProvisionerConfiguration.diagnostics", "&provisionerConfigId=urlOpGuardCheckNoSuchProvisioner"
+              + "&provisionerInitted=true&diagnosticsGroupNameName=test%3AurlOpGuardCheckDiagnostics"
               + "&diagnosticsSubjectIdOrIdentifierName=" + SUBJECT_ID},
       };
       for (String[] craftedLink : craftedLinks) {
@@ -308,7 +308,7 @@ public class UrlOperationGuardBrowserTest extends TestCase {
 
       // the daemon jobs screen loads from the URL (refresh, bookmark), and the action params do not make it refused
       consoleWarnings.clear();
-      page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=UiV2Admin.daemonJobs&action=runNow&jobName=secPatch52NoSuchJob");
+      page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=UiV2Admin.daemonJobs&action=runNow&jobName=urlOpGuardCheckNoSuchJob");
       page.locator("#daemonJobsResultsId").waitFor(new com.microsoft.playwright.Locator.WaitForOptions()
           .setState(com.microsoft.playwright.options.WaitForSelectorState.ATTACHED));
       assertEquals("daemon jobs from the URL must not be refused", 0, page.getByText(NOT_ALLOWED_TEXT).count());

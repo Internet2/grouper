@@ -60,10 +60,10 @@ public class GshTemplatePasswordInputMaskTest extends GrouperTest {
   private static final String PREFIX = "grouperGshTemplate." + CONFIG_ID + ".";
 
   /** the secret typed into the password input */
-  private static final String SECRET = "S3cretPassValue176";
+  private static final String SECRET = "S3cretPassValue";
 
   /** the value typed into the text input */
-  private static final String PLAIN = "plainValue176";
+  private static final String PLAIN = "plainInputValue";
 
   /** root session */
   private GrouperSession rootSession;
@@ -84,7 +84,7 @@ public class GshTemplatePasswordInputMaskTest extends GrouperTest {
   protected void setUp() {
     super.setUp();
     this.rootSession = GrouperSession.startRootSession();
-    this.ownerStem = new StemSave(this.rootSession).assignName("test176").save();
+    this.ownerStem = new StemSave(this.rootSession).assignName("passwordMask").save();
 
     // a folder template run by anyone, as GrouperSystem, no transaction so the audit is always written
     config(PREFIX + "enabled", "true");

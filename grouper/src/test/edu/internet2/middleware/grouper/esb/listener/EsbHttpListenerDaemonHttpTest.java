@@ -86,22 +86,22 @@ import junit.textui.TestRunner;
  *
  * <p>Extends TestCase, not GrouperTest (GrouperTest resets the database the running
  * Tomcat shares).  Skipped unless junit.test.tomcat=true, like the other live tests, although it
- * does not call Tomcat.  Creates and deletes folder secPatch35 and a temp realm file.  Same file
+ * does not call Tomcat.  Creates and deletes folder esbListenerCheck and a temp realm file.  Same file
  * for every release.  The XMPP part of the fix (mainline only) is not covered here.</p>
  */
 public class EsbHttpListenerDaemonHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch35";
+  private static final String STEM_NAME = "esbListenerCheck";
 
   /** group the ESB event adds the subject to */
   private static final String GROUP_NAME = STEM_NAME + ":esbListenerProof";
 
   /** realm user with the grouper role */
-  private static final String GOOD_USER = "secPatch35esbUser";
+  private static final String GOOD_USER = "esbListenerCheckEsbUser";
 
   /** password of the realm user (test value, only in a temp file) */
-  private static final String GOOD_PASS = "secPatch35pass";
+  private static final String GOOD_PASS = "esbListenerCheckPass";
 
   /** timeout for waits, ms */
   private static final long TIMEOUT_MILLIS = 15000;
@@ -177,7 +177,7 @@ public class EsbHttpListenerDaemonHttpTest extends TestCase {
     private final CountDownLatch started = new CountDownLatch(1);
 
     public String getName() {
-      return "secPatch35JobDoneListener";
+      return "esbListenerCheckJobDoneListener";
     }
 
     public void jobToBeExecuted(JobExecutionContext context) {
@@ -220,8 +220,8 @@ public class EsbHttpListenerDaemonHttpTest extends TestCase {
 
       // private in-memory scheduler, so the job is not stored in the shared clustered Quartz tables
       Properties quartzProperties = new Properties();
-      quartzProperties.setProperty("org.quartz.scheduler.instanceName", "secPatch35Scheduler");
-      quartzProperties.setProperty("org.quartz.scheduler.instanceId", "secPatch35");
+      quartzProperties.setProperty("org.quartz.scheduler.instanceName", "esbListenerCheckScheduler");
+      quartzProperties.setProperty("org.quartz.scheduler.instanceId", "esbListenerCheck");
       quartzProperties.setProperty("org.quartz.threadPool.class", "org.quartz.simpl.SimpleThreadPool");
       quartzProperties.setProperty("org.quartz.threadPool.threadCount", "2");
       quartzProperties.setProperty("org.quartz.jobStore.class", "org.quartz.simpl.RAMJobStore");
@@ -251,7 +251,7 @@ public class EsbHttpListenerDaemonHttpTest extends TestCase {
       assertFalse(isMember());
 
       // ---------- step 2: with a realm file, Basic auth is required before any change
-      realmFile = File.createTempFile("secPatch35EsbRealm", ".properties");
+      realmFile = File.createTempFile("esbListenerCheckEsbRealm", ".properties");
       Writer writer = new FileWriter(realmFile);
       try {
         writer.write(GOOD_USER + ": " + GOOD_PASS + ",grouper\n");
@@ -344,7 +344,7 @@ public class EsbHttpListenerDaemonHttpTest extends TestCase {
   }
 
   /**
-   * create the test group (and the secPatch35 folder)
+   * create the test group (and the esbListenerCheck folder)
    * @return the group
    */
   private static Group createGroup() {

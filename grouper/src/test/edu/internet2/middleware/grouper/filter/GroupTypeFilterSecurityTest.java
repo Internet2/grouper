@@ -29,10 +29,10 @@ import edu.internet2.middleware.subject.Subject;
 public class GroupTypeFilterSecurityTest extends GrouperTest {
 
   /** group with the type */
-  private static final String GROUP_NAME = "test190:secretFolder:secretGroup";
+  private static final String GROUP_NAME = "typeFilterCheck:secretFolder:secretGroup";
 
   /** legacy group type */
-  private static final String TYPE_NAME = "test190GroupType";
+  private static final String TYPE_NAME = "typeFilterCheckType";
 
   /**
    * @param args

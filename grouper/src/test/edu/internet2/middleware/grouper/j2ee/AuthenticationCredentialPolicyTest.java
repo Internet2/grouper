@@ -56,7 +56,7 @@ public class AuthenticationCredentialPolicyTest extends GrouperTest {
   }
 
   /** password for every test credential (no colon, see grouper.authentication.splitBasicAuthOnFirstColon) */
-  private static final String PASS = "secPatch141Pass";
+  private static final String PASS = "credPolicyCheckPass";
 
   /** an address inside 10.0.0.0/8 */
   private static final String IP_INSIDE = "10.1.2.3";
@@ -117,7 +117,7 @@ public class AuthenticationCredentialPolicyTest extends GrouperTest {
    * @return the username
    */
   private String createCredential(String label, Long expiresAt, String allowedFromCidrs) {
-    String username = "secPatch141_" + label + "_" + System.currentTimeMillis() + "_" + (counter++);
+    String username = "credPolicyCheck_" + label + "_" + System.currentTimeMillis() + "_" + (counter++);
     this.usernames.add(username);
     new GrouperPasswordSave().assignApplication(GrouperPassword.Application.UI)
       .assignUsername(username).assignPassword(PASS)

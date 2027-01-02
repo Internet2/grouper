@@ -100,7 +100,7 @@ public class UiV2AdminJobHistoryTooltipTest extends TestCase {
    * a job name (group name) and status with markup come out as text; the br separators stay
    */
   public void testHostileJobNameEscaped() {
-    String jobName = "SQL_SIMPLE__test:</div><img id=\"secPatch143xss\" src=x onerror=alert(143)>__abc123";
+    String jobName = "SQL_SIMPLE__test:</div><img id=\"jobTooltipEscapeXss\" src=x onerror=alert(2)>__abc123";
     String status = "SUCCESS<script>alert(1)</script>";
     String tooltip = UiV2AdminJobHistoryTooltip.tooltipHtml(log(jobName, status),
         "2001/09/09 01:46:40", "2001/09/09 01:46:47", "null", text());
@@ -108,9 +108,9 @@ public class UiV2AdminJobHistoryTooltipTest extends TestCase {
     assertFalse(tooltip, tooltip.contains("<img"));
     assertFalse(tooltip, tooltip.contains("</div>"));
     assertFalse(tooltip, tooltip.contains("<script"));
-    assertFalse(tooltip, tooltip.contains("\"secPatch143xss\""));
+    assertFalse(tooltip, tooltip.contains("\"jobTooltipEscapeXss\""));
     assertTrue(tooltip, tooltip.startsWith(
-        "SQL_SIMPLE__test:&lt;/div&gt;&lt;img id=&quot;secPatch143xss&quot; src=x onerror=alert(143)&gt;__abc123<br/>"));
+        "SQL_SIMPLE__test:&lt;/div&gt;&lt;img id=&quot;jobTooltipEscapeXss&quot; src=x onerror=alert(2)&gt;__abc123<br/>"));
     assertTrue(tooltip, tooltip.contains("Status: SUCCESS&lt;script&gt;alert(1)&lt;/script&gt;<br/>"));
 
     // the only markup left is the br separators

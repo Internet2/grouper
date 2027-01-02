@@ -69,7 +69,7 @@ import junit.textui.TestRunner;
  * GroupMembersExportRequestLimiter.scheduleOneShot) in an in-memory RAMJobStore scheduler in this
  * JVM, with mail.smtp.server=testing in this JVM only so the email can be read.</p>
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch65 with group export65a,
+ * <p>Setup (this test's own, removed at the end): folder exportEmailCheck with group exportEmailGroup,
  * test.subject.0 (not wheel locally) READ, test.subject.9 a member.  Reports are on locally
  * (grouperReporting.enable in grouper.properties); the test fails if the UI says they are off.</p>
  *
@@ -80,10 +80,10 @@ import junit.textui.TestRunner;
 public class UiV2GroupExportEmailHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch65";
+  private static final String STEM_NAME = "exportEmailCheck";
 
   /** exported group */
-  private static final String GROUP_NAME = STEM_NAME + ":export65a";
+  private static final String GROUP_NAME = STEM_NAME + ":exportEmailGroup";
 
   /** requester with READ (not wheel locally) */
   private static final String REQUESTER = "test.subject.0";
@@ -384,8 +384,8 @@ public class UiV2GroupExportEmailHttpTest extends TestCase {
       int emailsBefore = GrouperEmail.testingEmails().size();
 
       Properties quartzProperties = new Properties();
-      quartzProperties.setProperty("org.quartz.scheduler.instanceName", "secPatchExportScheduler");
-      quartzProperties.setProperty("org.quartz.scheduler.instanceId", "secPatchExport");
+      quartzProperties.setProperty("org.quartz.scheduler.instanceName", "groupExportTestScheduler");
+      quartzProperties.setProperty("org.quartz.scheduler.instanceId", "groupExportTest");
       quartzProperties.setProperty("org.quartz.threadPool.class", "org.quartz.simpl.SimpleThreadPool");
       quartzProperties.setProperty("org.quartz.threadPool.threadCount", "1");
       quartzProperties.setProperty("org.quartz.jobStore.class", "org.quartz.simpl.RAMJobStore");
@@ -440,7 +440,7 @@ public class UiV2GroupExportEmailHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUpExport(STEM_NAME, GROUP_NAME, "export65a");
+    cleanUpExport(STEM_NAME, GROUP_NAME, "exportEmailGroup");
     try {
       String groupId;
       GrouperSession rootSession = GrouperSession.startRootSession();
@@ -489,7 +489,7 @@ public class UiV2GroupExportEmailHttpTest extends TestCase {
       assertEquals("nothing left in the shared store", 0, sharedStoreJobs(groupId).size());
 
     } finally {
-      cleanUpExport(STEM_NAME, GROUP_NAME, "export65a");
+      cleanUpExport(STEM_NAME, GROUP_NAME, "exportEmailGroup");
     }
   }
 

@@ -25,13 +25,13 @@ import junit.textui.TestRunner;
 public class GshTemplateDecorationAuthorizationTest extends GrouperTest {
 
   /** template config id */
-  private static final String CONFIG_ID = "gshTest24template";
+  private static final String CONFIG_ID = "tmplDecorAuthTemplate";
 
   /** set when the template's decorateTemplateForUiDisplay runs */
-  private static final String DECORATED_PROPERTY = "gshTest24decorated";
+  private static final String DECORATED_PROPERTY = "tmplDecorAuthDecorated";
 
   /** set when the template's gshRunLogic runs */
-  private static final String RAN_PROPERTY = "gshTest24ran";
+  private static final String RAN_PROPERTY = "tmplDecorAuthRan";
 
   /** owner group the user can VIEW */
   private Group ownerGroup;
@@ -78,8 +78,8 @@ public class GshTemplateDecorationAuthorizationTest extends GrouperTest {
     System.clearProperty(RAN_PROPERTY);
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
-    this.ownerGroup = new GroupSave(grouperSession).assignName("test:gshTest24owner").assignCreateParentStemsIfNotExist(true).save();
-    this.otherGroup = new GroupSave(grouperSession).assignName("test:gshTest24other").assignCreateParentStemsIfNotExist(true).save();
+    this.ownerGroup = new GroupSave(grouperSession).assignName("test:tmplDecorAuthOwner").assignCreateParentStemsIfNotExist(true).save();
+    this.otherGroup = new GroupSave(grouperSession).assignName("test:tmplDecorAuthOther").assignCreateParentStemsIfNotExist(true).save();
     // the user can see the owner group, like a group they created
     this.ownerGroup.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.VIEW, false);
 
@@ -98,7 +98,7 @@ public class GshTemplateDecorationAuthorizationTest extends GrouperTest {
         + "import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateV2;\n"
         + "import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateV2input;\n"
         + "import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateV2output;\n"
-        + "public class GshTest24DecoratorProof extends GshTemplateV2 {\n"
+        + "public class TmplDecorAuthDecoratorProof extends GshTemplateV2 {\n"
         + "  public void decorateTemplateForUiDisplay(GshTemplateDecorateForUiInput gshTemplateDecorateForUiInput) {\n"
         + "    System.setProperty(\"" + DECORATED_PROPERTY + "\", \"true\");\n"
         + "  }\n"
@@ -175,7 +175,7 @@ public class GshTemplateDecorationAuthorizationTest extends GrouperTest {
     assertTrue(preflight(SubjectFinder.findRootSubject(), this.ownerGroup));
 
     // specifiedGroup: only members of the run group
-    Group runGroup = new GroupSave(grouperSession).assignName("test:gshTest24runners").assignCreateParentStemsIfNotExist(true).save();
+    Group runGroup = new GroupSave(grouperSession).assignName("test:tmplDecorAuthRunners").assignCreateParentStemsIfNotExist(true).save();
     runGroup.addMember(SubjectTestHelper.SUBJ1, false);
     config("securityRunType", "specifiedGroup");
     config("groupUuidCanRun", runGroup.getName());
@@ -242,7 +242,7 @@ public class GshTemplateDecorationAuthorizationTest extends GrouperTest {
   }
 
   /**
-   * open item 2026-11-12: who may run the template is checked before the owner is looked up as root, so a caller
+   * who may run the template is checked before the owner is looked up as root, so a caller
    * who may not run a wheel template gets the same answer for a private group and a missing one; and an everyone or
    * specifiedGroup template needs VIEW on the owner group
    */
@@ -261,11 +261,11 @@ public class GshTemplateDecorationAuthorizationTest extends GrouperTest {
     GshTemplateOutput privateOutput = new GshTemplateOutput();
     assertFalse(preflight(SubjectTestHelper.SUBJ0, this.otherGroup.getName(), privateOutput));
     GshTemplateOutput missingOutput = new GshTemplateOutput();
-    assertFalse(preflight(SubjectTestHelper.SUBJ0, "test:gshTest24doesNotExist", missingOutput));
+    assertFalse(preflight(SubjectTestHelper.SUBJ0, "test:tmplDecorAuthDoesNotExist", missingOutput));
     assertEquals("no existence oracle", validationText(missingOutput), validationText(privateOutput));
 
     // specifiedGroup: a member of the run group still needs VIEW on the owner group
-    Group runGroup = new GroupSave(GrouperSession.staticGrouperSession()).assignName("test:gshTest24runners").assignCreateParentStemsIfNotExist(true).save();
+    Group runGroup = new GroupSave(GrouperSession.staticGrouperSession()).assignName("test:tmplDecorAuthRunners").assignCreateParentStemsIfNotExist(true).save();
     runGroup.addMember(SubjectTestHelper.SUBJ1, false);
     config("securityRunType", "specifiedGroup");
     config("groupUuidCanRun", runGroup.getName());

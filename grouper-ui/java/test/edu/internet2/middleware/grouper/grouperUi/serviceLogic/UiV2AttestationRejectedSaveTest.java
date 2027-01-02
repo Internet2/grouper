@@ -45,7 +45,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue attestationRejectedSavePartialState: UiV2Attestation.editStemAttestationSave
+ * <p>GRP-7585: UiV2Attestation.editStemAttestationSave
  * assigned the folder's attestation marker before it checked the caller's READ on the referenced
  * report and authorized group, with no transaction around the save, so a denied save left a
  * committed, empty marker.  After the fix the references are checked before any write, references
@@ -54,9 +54,9 @@ import junit.textui.TestRunner;
  * <p>Handlers are called directly with an in-memory request, session, response and servlet set
  * into GrouperUiFilter's thread locals.  Stored state is read back as root from fresh objects.</p>
  *
- * <p>Setup: SUBJ0 is STEM_ADMIN of the target folder (no marker), can READ test:attest107:readable
+ * <p>Setup: SUBJ0 is STEM_ADMIN of the target folder (no marker), can READ test:attestRejected:readable
  * and the viewers group of the readable report, and cannot READ or VIEW
- * test:attest107private:unreadable or see the private report.</p>
+ * test:attestRejectedPrivate:unreadable or see the private report.</p>
  */
 public class UiV2AttestationRejectedSaveTest extends GrouperTest {
 
@@ -112,24 +112,24 @@ public class UiV2AttestationRejectedSaveTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.target = new StemSave().assignName("test:attest107:target").assignCreateParentStemsIfNotExist(true).save();
+      this.target = new StemSave().assignName("test:attestRejected:target").assignCreateParentStemsIfNotExist(true).save();
       this.target.grantPriv(SubjectTestHelper.SUBJ0, NamingPrivilege.STEM_ADMIN, false);
 
-      this.readable = new GroupSave().assignName("test:attest107:readable").assignCreateParentStemsIfNotExist(true).save();
+      this.readable = new GroupSave().assignName("test:attestRejected:readable").assignCreateParentStemsIfNotExist(true).save();
       this.readable.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
       this.readable.addMember(SubjectTestHelper.SUBJ0, false);
 
-      this.unreadable = new GroupSave().assignName("test:attest107private:unreadable").assignCreateParentStemsIfNotExist(true).save();
+      this.unreadable = new GroupSave().assignName("test:attestRejectedPrivate:unreadable").assignCreateParentStemsIfNotExist(true).save();
       this.unreadable.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       this.unreadable.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
 
       // reports live on a folder; viewers group decides isCanRead
       // reports live on the target folder: advisory M5 accepts only report configurations on the attested folder
       Stem reportStem = this.target;
-      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attest107readable", this.readable.getId()), reportStem);
-      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attest107private", this.unreadable.getId()), reportStem);
-      this.readableReport = GrouperReportConfigService.getGrouperReportConfigBean(reportStem, "attest107readable");
-      this.privateReport = GrouperReportConfigService.getGrouperReportConfigBean(reportStem, "attest107private");
+      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attestRejectedReadable", this.readable.getId()), reportStem);
+      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attestRejectedPrivate", this.unreadable.getId()), reportStem);
+      this.readableReport = GrouperReportConfigService.getGrouperReportConfigBean(reportStem, "attestRejectedReadable");
+      this.privateReport = GrouperReportConfigService.getGrouperReportConfigBean(reportStem, "attestRejectedPrivate");
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }

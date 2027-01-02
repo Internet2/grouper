@@ -52,31 +52,31 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * the folder test:secPatch126 with two groups; deleted at the end (the type assignments go with
+ * the folder test:objTypeEscape with two groups; deleted at the end (the type assignments go with
  * them).</p>
  */
 public class ObjectTypeSettingsViewBrowserTest extends TestCase {
 
   /** folder this test creates and deletes, also gets the org type */
-  private static final String STEM_NAME = "test:secPatch126";
+  private static final String STEM_NAME = "test:objTypeEscape";
 
   /** group with the policy type (data owner and member description) */
-  private static final String POLICY_GROUP_NAME = STEM_NAME + ":secPatch126policy";
+  private static final String POLICY_GROUP_NAME = STEM_NAME + ":objTypeEscapePolicy";
 
   /** group with the app type (service name) */
-  private static final String APP_GROUP_NAME = STEM_NAME + ":secPatch126app";
+  private static final String APP_GROUP_NAME = STEM_NAME + ":objTypeEscapeApp";
 
   /** data owner payload */
-  private static final String DATA_OWNER = "secPatch126owner<img id=secPatch126xss1 src=x onerror=alert(1261)>";
+  private static final String DATA_OWNER = "objTypeEscapeOwner<img id=objTypeEscapeXss1 src=x onerror=alert(1)>";
 
   /** member description payload */
-  private static final String MEMBER_DESCRIPTION = "secPatch126desc<img id=secPatch126xss2 src=x onerror=alert(1262)>";
+  private static final String MEMBER_DESCRIPTION = "objTypeEscapeDesc<img id=objTypeEscapeXss2 src=x onerror=alert(2)>";
 
   /** service name payload */
-  private static final String SERVICE_NAME = "secPatch126svc<img id=secPatch126xss3 src=x onerror=alert(1263)>";
+  private static final String SERVICE_NAME = "objTypeEscapeSvc<img id=objTypeEscapeXss3 src=x onerror=alert(3)>";
 
   /** folder data owner payload */
-  private static final String FOLDER_DATA_OWNER = "secPatch126folder<img id=secPatch126xss4 src=x onerror=alert(1264)>";
+  private static final String FOLDER_DATA_OWNER = "objTypeEscapeFolder<img id=objTypeEscapeXss4 src=x onerror=alert(4)>";
 
   /**
    * @param args
@@ -120,7 +120,7 @@ public class ObjectTypeSettingsViewBrowserTest extends TestCase {
       new GdgTypeGroupSave().assignGroup(appGroup).assignType("app")
           .assignServiceName(SERVICE_NAME).save();
       new GdgTypeStemSave().assignStem(stem).assignType("org")
-          .assignDataOwner(FOLDER_DATA_OWNER).assignMemberDescription("secPatch126 folder members").save();
+          .assignDataOwner(FOLDER_DATA_OWNER).assignMemberDescription("objTypeEscape folder members").save();
       return new String[] {policyGroup.getId(), appGroup.getId(), stem.getId()};
     } finally {
       GrouperSession.stopQuietly(rootSession);
@@ -212,7 +212,7 @@ public class ObjectTypeSettingsViewBrowserTest extends TestCase {
     // give a late onerror a moment to fire before checking
     Thread.sleep(1000);
     for (int i = 1; i <= 4; i++) {
-      Locator injected = page.locator("#secPatch126xss" + i);
+      Locator injected = page.locator("#objTypeEscapeXss" + i);
       if (injected.count() > 0) {
         // say where it landed: the markup around the injected element
         Object where = injected.first().evaluate("e => (e.parentElement && e.parentElement.parentElement ? e.parentElement.parentElement : e.parentElement || e).outerHTML");
@@ -262,7 +262,7 @@ public class ObjectTypeSettingsViewBrowserTest extends TestCase {
           FOLDER_DATA_OWNER);
 
       browser.close();
-      System.out.println("^secPatch126 object type views checked: policy group, app group, org folder");
+      System.out.println("^objTypeEscape object type views checked: policy group, app group, org folder");
     } finally {
       deleteData();
     }

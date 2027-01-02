@@ -64,7 +64,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local WS (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running WS uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch32 (deleted at the end), and test.subject.3 and test.subject.4 are added to
+ * folder test:wsAttrDefAction (deleted at the end), and test.subject.3 and test.subject.4 are added to
  * ws.client.user.group.name (only if not members, and removed again at the end).</p>
  *
  * <p>Uses HttpURLConnection and Java 8 APIs only.</p>
@@ -72,7 +72,7 @@ import junit.textui.TestRunner;
 public class AttributeDefActionAuthorizationHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch32";
+  private static final String STEM_NAME = "test:wsAttrDefAction";
 
   /** the attribute definition whose actions are changed */
   private static final String ATTR_DEF_NAME = STEM_NAME + ":actionTestDef";

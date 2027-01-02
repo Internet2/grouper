@@ -45,7 +45,7 @@ import org.w3c.dom.NodeList;
 public class GrouperXmlSecureFactoryTest extends TestCase {
 
   /** marker written to a local file that an XXE payload tries to read */
-  private static final String MARKER = "GROUPER_BPLG_XXE_MARKER_144";
+  private static final String MARKER = "GROUPER_BPLG_XXE_MARKER";
 
   /**
    * run from the IDE
@@ -71,7 +71,7 @@ public class GrouperXmlSecureFactoryTest extends TestCase {
   @Override
   protected void setUp() throws Exception {
     super.setUp();
-    this.markerFile = File.createTempFile("grouperXxe144_", ".txt");
+    this.markerFile = File.createTempFile("grouperXxe_", ".txt");
     this.markerFile.deleteOnExit();
     OutputStream outputStream = new FileOutputStream(this.markerFile);
     try {
@@ -158,7 +158,7 @@ public class GrouperXmlSecureFactoryTest extends TestCase {
   public void testExternalHttpGeneralEntityRejected() {
     String xml = "<?xml version=\"1.0\"?>\n"
         + "<!DOCTYPE string [\n"
-        + "  <!ENTITY xxe SYSTEM \"http://127.0.0.1:1/grouperXxe144\">\n"
+        + "  <!ENTITY xxe SYSTEM \"http://127.0.0.1:1/grouperXxe\">\n"
         + "]>\n"
         + "<string>&xxe;</string>";
     assertRejected("external http entity", xml);
@@ -177,7 +177,7 @@ public class GrouperXmlSecureFactoryTest extends TestCase {
     assertRejected("external parameter entity", xmlParam);
 
     String xmlDtd = "<?xml version=\"1.0\"?>\n"
-        + "<!DOCTYPE string SYSTEM \"http://127.0.0.1:1/grouperXxe144.dtd\">\n"
+        + "<!DOCTYPE string SYSTEM \"http://127.0.0.1:1/grouperXxe.dtd\">\n"
         + "<string>x</string>";
     assertRejected("external DTD", xmlDtd);
   }

@@ -66,10 +66,10 @@ import junit.textui.TestRunner;
  * listed deprovisioned subject on the group report (loses membership and ADMIN, report refreshes
  * without them), and on the folder report (loses STEM_ADMIN, the folder report is shown).</p>
  *
- * <p>Setup (this test's own, removed at the end): affiliation secPatch46 (appended to
+ * <p>Setup (this test's own, removed at the end): affiliation deprovReportCheck (appended to
  * deprovisioning.affiliations in database config, restored in finally) with its managers and
- * deprovisioned users groups under etc:deprovisioning; jdbc subjects secPatch46a (active ADMIN)
- * and secPatch46b (deprovisioned); folder secPatch46 with group g and folder f, both configured
+ * deprovisioned users groups under etc:deprovisioning; jdbc subjects deprovReportCheckA (active ADMIN)
+ * and deprovReportCheckB (deprovisioned); folder deprovReportCheck with group g and folder f, both configured
  * to deprovision for the affiliation; test.subject.0 (not wheel locally) UPDATE+READ on g and
  * STEM_ADMIN on f.</p>
  *
@@ -80,7 +80,7 @@ import junit.textui.TestRunner;
 public class UiV2DeprovisioningReportHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch46";
+  private static final String STEM_NAME = "deprovReportCheck";
 
   /** group with the report */
   private static final String GROUP_NAME = STEM_NAME + ":g";
@@ -89,16 +89,16 @@ public class UiV2DeprovisioningReportHttpTest extends TestCase {
   private static final String FOLDER_NAME = STEM_NAME + ":f";
 
   /** affiliation this test adds to deprovisioning.affiliations */
-  private static final String AFFILIATION = "secPatch46";
+  private static final String AFFILIATION = "deprovReportCheck";
 
   /** the report user: UPDATE+READ on g, STEM_ADMIN on f (not wheel locally) */
   private static final String REPORT_USER = "test.subject.0";
 
   /** active ADMIN of g, not deprovisioned (jdbc row this test inserts) */
-  private static final String ACTIVE_ADMIN = "secPatch46a";
+  private static final String ACTIVE_ADMIN = "deprovReportCheckA";
 
   /** deprovisioned member and ADMIN of g, STEM_ADMIN of f (jdbc row this test inserts) */
-  private static final String DEPROVISIONED = "secPatch46b";
+  private static final String DEPROVISIONED = "deprovReportCheckB";
 
   /** config key */
   private static final String AFFILIATIONS_KEY = "deprovisioning.affiliations";
@@ -422,7 +422,7 @@ public class UiV2DeprovisioningReportHttpTest extends TestCase {
    * once the config is gone (deleteAffiliationGroups true)
    * @param deleteAffiliationGroups
    */
-  private static void cleanUp46(boolean deleteAffiliationGroups) {
+  private static void cleanUp(boolean deleteAffiliationGroups) {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Group group = GroupFinder.findByName(rootSession, GROUP_NAME, false);
@@ -458,7 +458,7 @@ public class UiV2DeprovisioningReportHttpTest extends TestCase {
           try {
             HibernateSession.bySqlStatic().executeSql("delete from grouper_members where id = ?", listOf(memberId));
           } catch (RuntimeException re) {
-            System.out.println("secPatch46: member row " + memberId + " still referenced, left in place: " + re.getMessage());
+            System.out.println("deprovReportCheck: member row " + memberId + " still referenced, left in place: " + re.getMessage());
           }
         }
       }
@@ -539,7 +539,7 @@ public class UiV2DeprovisioningReportHttpTest extends TestCase {
     boolean configStored = false;
     assertTrue("a previous run left " + AFFILIATION + " in " + AFFILIATIONS_KEY + ": " + priorAffiliations,
         priorAffiliations == null || !priorAffiliations.contains(AFFILIATION));
-    cleanUp46(false);
+    cleanUp(false);
     UiSession reportUser = null;
     try {
       // ---- setup: the affiliation groups first (they must exist before any JVM sees the config)
@@ -664,12 +664,12 @@ public class UiV2DeprovisioningReportHttpTest extends TestCase {
     } finally {
       // fixtures first, then the config, then (once the UI no longer has the affiliation) the
       // affiliation groups and the subjects
-      cleanUp46(false);
+      cleanUp(false);
       if (configStored) {
         storeAffiliations(priorAffiliations);
         waitUntilUiDropsAffiliation(reportUser);
       }
-      cleanUp46(true);
+      cleanUp(true);
     }
   }
 

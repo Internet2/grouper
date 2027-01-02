@@ -44,7 +44,7 @@ import junit.textui.TestRunner;
  * count only membership activity of descendant groups the user can READ.  Before the fix anyone
  * who could see the folder got the add and remove counts of every group under it.
  *
- * <p>Setup (as root, through the API from this JVM): folder secPatch134_&lt;millis&gt; (new name each
+ * <p>Setup (as root, through the API from this JVM): folder historyChartCheck_&lt;millis&gt; (new name each
  * run, so point in time rows of earlier runs do not count) with group hidden (every EveryEntity
  * access privilege revoked: 3 members added, 1 removed) and group visible (2 members added).
  * test.subject.1 has STEM_VIEW on the folder and READ on visible only.  The temp change log is
@@ -60,7 +60,7 @@ import junit.textui.TestRunner;
 public class UiV2StemHistoryChartHttpTest extends TestCase {
 
   /** folder under test, new each run */
-  private static final String STEM_NAME = "secPatch134_" + System.currentTimeMillis();
+  private static final String STEM_NAME = "historyChartCheck_" + System.currentTimeMillis();
 
   /** STEM_VIEW on the folder, READ on the visible group */
   private static final String STEM_VIEWER = "test.subject.1";
@@ -258,7 +258,7 @@ public class UiV2StemHistoryChartHttpTest extends TestCase {
   /**
    * delete the folder and everything in it
    */
-  private static void cleanUp134() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -274,7 +274,7 @@ public class UiV2StemHistoryChartHttpTest extends TestCase {
    * as root: the folder, the groups, the membership changes, then point in time rows
    * @return the folder id
    */
-  private static String setUp134() {
+  private static String setUpData() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Subject stemViewer = SubjectFinder.findById(STEM_VIEWER, true);
@@ -338,9 +338,9 @@ public class UiV2StemHistoryChartHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp134();
+    cleanUp();
     try {
-      String stemId = setUp134();
+      String stemId = setUpData();
       String body = "stemId=" + enc(stemId) + "&dateRangeType=relative&dateFromRelative=1"
           + "&dateFromRelativeScale=days&action=graph";
 
@@ -361,9 +361,9 @@ public class UiV2StemHistoryChartHttpTest extends TestCase {
       assertEquals("root gets all adds: " + describe(rootChart), 5, directSum(rootChart.body(), "memberAddData"));
       assertEquals("root gets the remove: " + describe(rootChart), 1, directSum(rootChart.body(), "memberDeleteData"));
 
-      System.out.println("secPatch134: viewer got 2 adds 0 removes, root got 5 adds 1 remove");
+      System.out.println("historyChartCheck: viewer got 2 adds 0 removes, root got 5 adds 1 remove");
     } finally {
-      cleanUp134();
+      cleanUp();
     }
   }
 

@@ -126,8 +126,8 @@ public class UiV2ProvisioningSyncRowBindingTest extends GrouperTest {
     super.setUp();
 
     long suffix = System.currentTimeMillis() % 1000000;
-    this.targetA = "junitProv89a_" + suffix;
-    this.targetB = "junitProv89b_" + suffix;
+    this.targetA = "junitProvSyncRowA_" + suffix;
+    this.targetB = "junitProvSyncRowB_" + suffix;
 
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("provisioningInUi.enable", "true");
 
@@ -138,20 +138,20 @@ public class UiV2ProvisioningSyncRowBindingTest extends GrouperTest {
     String p = "provisioner." + this.targetA + ".";
     loader.put(p + "class", LdapSync.class.getName());
     loader.put(p + "ldapExternalSystemConfigId", "personLdap");
-    loader.put(p + "groupAllowedToView", "test:provisioning89:viewers");
+    loader.put(p + "groupAllowedToView", "test:provSyncRow:viewers");
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Group viewers = new GroupSave().assignName("test:provisioning89:viewers").assignCreateParentStemsIfNotExist(true).save();
+      Group viewers = new GroupSave().assignName("test:provSyncRow:viewers").assignCreateParentStemsIfNotExist(true).save();
       viewers.addMember(SubjectTestHelper.SUBJ0, false);
 
-      this.cover = new GroupSave().assignName("test:provisioning89:cover").assignCreateParentStemsIfNotExist(true).save();
+      this.cover = new GroupSave().assignName("test:provSyncRow:cover").assignCreateParentStemsIfNotExist(true).save();
       // READ, so the membership pages open whether or not advisory M1 (READ instead of VIEW) is applied
       this.cover.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
       this.cover.addMember(SubjectTestHelper.SUBJ1, false);
       this.cover.addMember(SubjectTestHelper.SUBJ2, false);
 
-      this.protectedGroup = new GroupSave().assignName("test:provisioning89:protected").assignCreateParentStemsIfNotExist(true).save();
+      this.protectedGroup = new GroupSave().assignName("test:provSyncRow:protected").assignCreateParentStemsIfNotExist(true).save();
       this.protectedGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       this.protectedGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
       this.protectedGroup.addMember(SubjectTestHelper.SUBJ2, false);
@@ -159,10 +159,10 @@ public class UiV2ProvisioningSyncRowBindingTest extends GrouperTest {
       GcGrouperSync syncA = GcGrouperSyncDao.retrieveOrCreateByProvisionerName(null, this.targetA);
       GcGrouperSync syncB = GcGrouperSyncDao.retrieveOrCreateByProvisionerName(null, this.targetB);
 
-      this.allowedRow = syncRow(grouperSession, syncA, this.cover, SubjectTestHelper.SUBJ1, "ALLOWED_89");
-      this.otherSubjectRow = syncRow(grouperSession, syncA, this.cover, SubjectTestHelper.SUBJ2, "OTHER_SUBJECT_89");
-      this.otherGroupRow = syncRow(grouperSession, syncA, this.protectedGroup, SubjectTestHelper.SUBJ2, "OTHER_GROUP_89");
-      this.otherTargetRow = syncRow(grouperSession, syncB, this.cover, SubjectTestHelper.SUBJ1, "OTHER_TARGET_89");
+      this.allowedRow = syncRow(grouperSession, syncA, this.cover, SubjectTestHelper.SUBJ1, "ALLOWED_ROW");
+      this.otherSubjectRow = syncRow(grouperSession, syncA, this.cover, SubjectTestHelper.SUBJ2, "OTHER_SUBJECT_ROW");
+      this.otherGroupRow = syncRow(grouperSession, syncA, this.protectedGroup, SubjectTestHelper.SUBJ2, "OTHER_GROUP_ROW");
+      this.otherTargetRow = syncRow(grouperSession, syncB, this.cover, SubjectTestHelper.SUBJ1, "OTHER_TARGET_ROW");
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }
@@ -231,7 +231,7 @@ public class UiV2ProvisioningSyncRowBindingTest extends GrouperTest {
       GcGrouperSyncMembership membership = allowed.getGcGrouperSyncMembership();
       assertNotNull(endpoint + " allowed row loaded", membership);
       assertEquals(this.allowedRow[1], membership.getId());
-      assertEquals("ALLOWED_89", membership.getMembershipId());
+      assertEquals("ALLOWED_ROW", membership.getMembershipId());
       assertEquals(this.cover.getId(), membership.getGrouperSyncGroup().getGroupId());
       assertEquals(this.allowedRow[0], membership.getGrouperSyncMember().getId());
 
@@ -263,7 +263,7 @@ public class UiV2ProvisioningSyncRowBindingTest extends GrouperTest {
     assertNotNull(allowed);
     assertNotNull("allowed row loaded", allowed.getGcGrouperSyncMember());
     assertEquals(this.allowedRow[0], allowed.getGcGrouperSyncMember().getId());
-    assertEquals("ALLOWED_89", allowed.getGcGrouperSyncMember().getEntityAttributeValueCache0());
+    assertEquals("ALLOWED_ROW", allowed.getGcGrouperSyncMember().getEntityAttributeValueCache0());
 
     // SUBJ2's row in target A, SUBJ1's row in target B, an unknown id
     for (String substitute : new String[] {this.otherSubjectRow[0], this.otherTargetRow[0], "abc123notThere"}) {

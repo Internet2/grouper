@@ -57,8 +57,8 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch30 (policyUsers with test.subject.1, protectedGroup with test.subject.0 as
- * ADMIN) and two restricted policies secPatch30restricted / secPatch30restricted2 in the database
+ * folder test:lifecyclePolicyCheck (policyUsers with test.subject.1, protectedGroup with test.subject.0 as
+ * ADMIN) and two restricted policies lifecyclePolicyCheckRestricted / lifecyclePolicyCheckRestricted2 in the database
  * config, all deleted at the end (the audit entries stay).</p>
  *
  * <p>Login is the UI's form login as test.subject.0/pass (local dev).  Uses the raw Playwright API
@@ -67,7 +67,7 @@ import junit.textui.TestRunner;
 public class GroupEditUserLifecyclePolicyBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch30";
+  private static final String STEM_NAME = "test:lifecyclePolicyCheck";
 
   /** group whose members may use the restricted policies */
   private static final String POLICY_USERS_NAME = STEM_NAME + ":policyUsers";
@@ -76,13 +76,13 @@ public class GroupEditUserLifecyclePolicyBrowserTest extends TestCase {
   private static final String PROTECTED_NAME = STEM_NAME + ":protectedGroup";
 
   /** restricted policy assigned to the protected group */
-  private static final String RESTRICTED = "secPatch30restricted";
+  private static final String RESTRICTED = "lifecyclePolicyCheckRestricted";
 
   /** restricted policy name */
-  private static final String RESTRICTED_NAME = "secPatch30 restricted policy";
+  private static final String RESTRICTED_NAME = "lifecyclePolicyCheck restricted policy";
 
   /** second restricted policy, never assigned */
-  private static final String RESTRICTED2 = "secPatch30restricted2";
+  private static final String RESTRICTED2 = "lifecyclePolicyCheckRestricted2";
 
   /** policy config keys this test stores, so cleanup deletes exactly those */
   private static final String[] POLICY_KEY_SUFFIXES = {"name", "description", "isPublic", "groupIdOrName"};
@@ -136,10 +136,10 @@ public class GroupEditUserLifecyclePolicyBrowserTest extends TestCase {
           .assignCreateParentStemsIfNotExist(true).save();
       policyUsers.addMember(SubjectFinder.findByIdAndSource("test.subject.1", "jdbc", true), false);
       Group protectedGroup = new GroupSave(rootSession).assignName(PROTECTED_NAME)
-          .assignDescription("secPatch30 start").assignCreateParentStemsIfNotExist(true).save();
+          .assignDescription("lifecyclePolicyCheck start").assignCreateParentStemsIfNotExist(true).save();
       protectedGroup.grantPriv(SubjectFinder.findByIdAndSource("test.subject.0", "jdbc", true), AccessPrivilege.ADMIN, false);
       configPolicy(RESTRICTED, RESTRICTED_NAME);
-      configPolicy(RESTRICTED2, "secPatch30 restricted policy 2");
+      configPolicy(RESTRICTED2, "lifecyclePolicyCheck restricted policy 2");
       UserLifecycleService.savePolicyConfigOnGroup(protectedGroup, RESTRICTED, SubjectFinder.findRootSubject());
       assertEquals(RESTRICTED, UserLifecycleService.retrieveExistingPolicyConfigId(protectedGroup));
       return protectedGroup.getId();
@@ -333,28 +333,28 @@ public class GroupEditUserLifecyclePolicyBrowserTest extends TestCase {
           page.locator("input[name=userLifecyclePolicy][value=" + RESTRICTED2 + "]").count());
 
       // 2. change only the description: the policy stays
-      page.locator("#groupDescription").fill("secPatch30 desc 1");
+      page.locator("#groupDescription").fill("lifecyclePolicyCheck desc 1");
       page.locator("#editGroupSaveButton").click();
-      waitForDescription("secPatch30 desc 1");
+      waitForDescription("lifecyclePolicyCheck desc 1");
       assertEquals("description-only save keeps the policy", RESTRICTED, assignedPolicy());
 
       // 3. tamper: the None radio submits the other restricted policy; refused, nothing saved
       openEdit(page, baseUrl, groupId);
       page.evaluate("() => { var r = document.getElementById('ulp_none'); r.value = '" + RESTRICTED2 + "'; r.checked = true; }");
-      page.locator("#groupDescription").fill("secPatch30 desc 2");
+      page.locator("#groupDescription").fill("lifecyclePolicyCheck desc 2");
       page.locator("#editGroupSaveButton").click();
       page.getByText("not allowed to assign that user lifecycle policy").first().waitFor();
       // give a (wrong) save time to land before checking nothing changed
       Thread.sleep(2000);
-      assertEquals("refused save keeps the description", "secPatch30 desc 1", protectedGroup().getDescription());
+      assertEquals("refused save keeps the description", "lifecyclePolicyCheck desc 1", protectedGroup().getDescription());
       assertEquals("refused save keeps the policy", RESTRICTED, assignedPolicy());
 
       // 4. None removes the policy, audited with test.subject.0
       openEdit(page, baseUrl, groupId);
       page.locator("#ulp_none").check();
-      page.locator("#groupDescription").fill("secPatch30 desc 3");
+      page.locator("#groupDescription").fill("lifecyclePolicyCheck desc 3");
       page.locator("#editGroupSaveButton").click();
-      waitForDescription("secPatch30 desc 3");
+      waitForDescription("lifecyclePolicyCheck desc 3");
       assertTrue("None removes the policy", GrouperUtil.isBlank(assignedPolicy()));
 
       Member subject0Member = GrouperDAOFactory.getFactory().getMember().findBySubject("test.subject.0", "jdbc", true);

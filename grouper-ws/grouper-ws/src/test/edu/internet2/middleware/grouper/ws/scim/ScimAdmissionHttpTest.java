@@ -54,7 +54,7 @@ import edu.internet2.middleware.subject.Subject;
  * everyone and a new value would lock out other WS callers for many minutes).  Extends TestCase,
  * not GrouperTest (GrouperTest resets the database the running WS shares).</p>
  *
- * <p>Data: creates and deletes folder secPatch34 with one group that both subjects may VIEW and
+ * <p>Data: creates and deletes folder scimAdmitCheck with one group that both subjects may VIEW and
  * READ (so before the fix the outsider would get 200 with the group, and the 403 is clearly the
  * admission check).  Adds test.subject.0 to the admission group only if it is not a member and
  * removes exactly that in finally.  The outsider is the first of test.subject.9, .4, .2 that is
@@ -66,7 +66,7 @@ import edu.internet2.middleware.subject.Subject;
 public class ScimAdmissionHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch34";
+  private static final String STEM_NAME = "scimAdmitCheck";
 
   /** group both subjects may read; its id is in the SCIM URL */
   private static final String GROUP_NAME = STEM_NAME + ":scimAdmissionTarget";
@@ -194,7 +194,7 @@ public class ScimAdmissionHttpTest extends TestCase {
           allowedResult.status != 403);
       assertTrue(ALLOWED_ID + " must authenticate (not 401): " + allowedResult, allowedResult.status != 401);
 
-      System.out.println("^secPatch34 SCIM admission over HTTP: " + outsiderId + " " + outsiderResult.status
+      System.out.println("^scimAdmitCheck SCIM admission over HTTP: " + outsiderId + " " + outsiderResult.status
           + ", " + ALLOWED_ID + " " + allowedResult.status);
 
     } finally {

@@ -41,7 +41,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue attributeDefNamesBulkDeleteBypass: UiV2AttributeDefName.deleteAttributeDefNames
+ * <p>GRP-7576: UiV2AttributeDefName.deleteAttributeDefNames
  * (the "Remove selected attribute names" button of an attribute def) did not check
  * uiV2.attributeDefName.preventDeleteInUi, which the single delete honors, and deleted every
  * submitted attribute def name id even when the name belongs to another attribute def than the
@@ -52,8 +52,8 @@ import junit.textui.TestRunner;
  * into GrouperUiFilter's thread locals (the same harness as the attestation issue tests).  The UI
  * property is set in the test JVM's override map.  Only APIs present from 2.6.19 through 7.x.</p>
  *
- * <p>Setup: SUBJ0 is ATTR_ADMIN of test:attr154:defA (names nameA1, nameA2) and of
- * test:attr154:defB (name nameB1).</p>
+ * <p>Setup: SUBJ0 is ATTR_ADMIN of test:attrBulkDelete:defA (names nameA1, nameA2) and of
+ * test:attrBulkDelete:defB (name nameB1).</p>
  */
 public class UiV2AttributeDefNamesBulkDeleteTest extends GrouperTest {
 
@@ -108,7 +108,7 @@ public class UiV2AttributeDefNamesBulkDeleteTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Stem stem = new StemSave(grouperSession).assignName("test:attr154").assignCreateParentStemsIfNotExist(true).save();
+      Stem stem = new StemSave(grouperSession).assignName("test:attrBulkDelete").assignCreateParentStemsIfNotExist(true).save();
       this.defA = stem.addChildAttributeDef("defA", AttributeDefType.attr);
       AttributeDef defB = stem.addChildAttributeDef("defB", AttributeDefType.attr);
       this.defA.getPrivilegeDelegate().grantPriv(SubjectTestHelper.SUBJ0, AttributeDefPrivilege.ATTR_ADMIN, false);

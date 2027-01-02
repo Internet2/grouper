@@ -48,7 +48,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue daemonPerformanceChartNoAdminCheck: UiV2Admin.viewPerformanceChart (the daemon
+ * <p>GRP-7579: UiV2Admin.viewPerformanceChart (the daemon
  * performance chart page, 6.4.0 / 7.3.2 and later), viewLogs and viewLogsFilter (the daemon logs
  * screen, every release) rendered the job's page and the daemon "more actions" menu for any logged
  * in user, without first making the daemonJobsAllowed() check that viewPerformanceChartResults and
@@ -72,7 +72,7 @@ import junit.textui.TestRunner;
 public class UiV2AdminPerformanceChartAuthorizationTest extends GrouperTest {
 
   /** a daemon job name that is not scheduled */
-  private static final String JOB_NAME = "OTHER_JOB_securityTestNoSuchJob180";
+  private static final String JOB_NAME = "OTHER_JOB_perfChartNoSuchJob";
 
   /** the inner html handle of the more actions menu, only filled for an allowed user */
   private static final String MORE_ACTIONS_HANDLE = "#adminDaemonJobsMoreActionsId";

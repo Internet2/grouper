@@ -53,14 +53,14 @@ import junit.textui.TestRunner;
  * what it cannot: the real UI endpoint wiring.
  *
  * <p>Attack: test.subject.0 (no role in the realm, not wheel) calls the endpoint for subject
- * secPatch26 and must not see the private row value or row id (the public scalar value on the same
+ * rowPrivacyCheck and must not see the private row value or row id (the public scalar value on the same
  * page shows the screen did render).  Positive control: test.subject.2, a member of the realm's
  * readers group, sees the private row value.</p>
  *
- * <p>Setup (this test's own, removed at the end): subject secPatch26 in the example jdbc subject
- * table; folder secPatch26 with readers group secPatch26:readers (test.subject.2); entity data
- * config secPatch26* (a private realm, a public realm, a public scalar field, a private row column
- * field and row, a provider with two SQL queries) and its full sync job otherJob.secPatch26Sync, run
+ * <p>Setup (this test's own, removed at the end): subject rowPrivacyCheck in the example jdbc subject
+ * table; folder rowPrivacyCheck with readers group rowPrivacyCheck:readers (test.subject.2); entity data
+ * config rowPrivacyCheck* (a private realm, a public realm, a public scalar field, a private row column
+ * field and row, a provider with two SQL queries) and its full sync job otherJob.rowPrivacyCheckSync, run
  * once in this JVM.  The realm access check reads memberships through the sql cache tables, which the
  * change log fills; the local daemon is off, so this test writes the sql cache rows of its own
  * readers group itself and deletes them at the end.</p>
@@ -73,40 +73,40 @@ import junit.textui.TestRunner;
 public class UiV2SubjectDataRowPrivacyHttpTest extends TestCase {
 
   /** subject the provider assigns data to */
-  private static final String SUBJECT_ID = "secPatch26";
+  private static final String SUBJECT_ID = "rowPrivacyCheck";
 
   /** folder of the readers group */
-  private static final String STEM_NAME = "secPatch26";
+  private static final String STEM_NAME = "rowPrivacyCheck";
 
   /** readers group of the private realm */
   private static final String READERS_GROUP = STEM_NAME + ":readers";
 
   /** private realm, readers = READERS_GROUP */
-  private static final String PRIV_REALM = "secPatch26privRealm";
+  private static final String PRIV_REALM = "rowPrivacyCheckPrivRealm";
 
   /** public realm */
-  private static final String PUB_REALM = "secPatch26pubRealm";
+  private static final String PUB_REALM = "rowPrivacyCheckPubRealm";
 
   /** public scalar field (shows the page rendered data) */
-  private static final String PUB_FIELD = "secPatch26pubField";
+  private static final String PUB_FIELD = "rowPrivacyCheckPubField";
 
   /** private row column field */
-  private static final String ROW_FIELD = "secPatch26rowField";
+  private static final String ROW_FIELD = "rowPrivacyCheckRowField";
 
   /** private row */
-  private static final String ROW = "secPatch26privRow";
+  private static final String ROW = "rowPrivacyCheckPrivRow";
 
   /** data provider */
-  private static final String PROVIDER = "secPatch26provider";
+  private static final String PROVIDER = "rowPrivacyCheckProvider";
 
   /** full sync job (otherJob config id) */
-  private static final String JOB = "secPatch26Sync";
+  private static final String JOB = "rowPrivacyCheckSync";
 
   /** value of the public scalar field */
-  private static final String PUB_VALUE = "SECPATCH26PUBLICVALUE";
+  private static final String PUB_VALUE = "ROWPRIVACYCHECKPUBLICVALUE";
 
   /** value of the private row field */
-  private static final String PRIV_VALUE = "SECPATCH26PRIVATEVALUE";
+  private static final String PRIV_VALUE = "ROWPRIVACYCHECKPRIVATEVALUE";
 
   /** user with no role in the private realm */
   private static final String ATTACKER = "test.subject.0";
@@ -147,34 +147,34 @@ public class UiV2SubjectDataRowPrivacyHttpTest extends TestCase {
 
       {"grouperDataProvider." + PROVIDER + ".name", PROVIDER},
 
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerConfigId", PROVIDER},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQueryType", "sql"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQuerySqlConfigId", "grouper"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQuerySqlQuery",
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerConfigId", PROVIDER},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQueryType", "sql"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQuerySqlConfigId", "grouper"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQuerySqlQuery",
         "select '" + SUBJECT_ID + "' as subject_id, '" + PUB_VALUE + "' as attr_val"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQueryDataStructure", "attribute"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQuerySubjectIdAttribute", "subject_id"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQuerySubjectIdType", "subjectId"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQuerySubjectSourceId", "jdbc"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQueryNumberOfDataFields", "1"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQueryDataField.0.providerDataFieldConfigId", PUB_FIELD},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
-      {"grouperDataProviderQuery.secPatch26attrQuery.providerQueryDataField.0.providerDataFieldAttribute", "attr_val"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQueryDataStructure", "attribute"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQuerySubjectIdAttribute", "subject_id"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQuerySubjectIdType", "subjectId"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQuerySubjectSourceId", "jdbc"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQueryNumberOfDataFields", "1"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQueryDataField.0.providerDataFieldConfigId", PUB_FIELD},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
+      {"grouperDataProviderQuery.rowPrivacyCheckAttrQuery.providerQueryDataField.0.providerDataFieldAttribute", "attr_val"},
 
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerConfigId", PROVIDER},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQueryType", "sql"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQuerySqlConfigId", "grouper"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQuerySqlQuery",
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerConfigId", PROVIDER},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQueryType", "sql"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQuerySqlConfigId", "grouper"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQuerySqlQuery",
         "select '" + SUBJECT_ID + "' as subject_id, '" + PRIV_VALUE + "' as row_val"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQueryDataStructure", "row"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQueryRowConfigId", ROW},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQuerySubjectIdAttribute", "subject_id"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQuerySubjectIdType", "subjectId"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQuerySubjectSourceId", "jdbc"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQueryNumberOfDataFields", "1"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQueryDataField.0.providerDataFieldConfigId", ROW_FIELD},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
-      {"grouperDataProviderQuery.secPatch26rowQuery.providerQueryDataField.0.providerDataFieldAttribute", "row_val"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQueryDataStructure", "row"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQueryRowConfigId", ROW},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQuerySubjectIdAttribute", "subject_id"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQuerySubjectIdType", "subjectId"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQuerySubjectSourceId", "jdbc"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQueryNumberOfDataFields", "1"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQueryDataField.0.providerDataFieldConfigId", ROW_FIELD},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
+      {"grouperDataProviderQuery.rowPrivacyCheckRowQuery.providerQueryDataField.0.providerDataFieldAttribute", "row_val"},
   };
 
   /** grouper-loader.properties keys and values this test stores */
@@ -357,7 +357,7 @@ public class UiV2SubjectDataRowPrivacyHttpTest extends TestCase {
   private static void createData() {
     HibernateSession.bySqlStatic().executeSql(
         "insert into subject (subjectid, subjecttypeid, name) values (?, 'person', ?)",
-        GrouperUtil.toListObject(SUBJECT_ID, "secPatch26 entity data row privacy"));
+        GrouperUtil.toListObject(SUBJECT_ID, "rowPrivacyCheck entity data row privacy"));
     // GrouperDbConfig checks the caller may edit config, so it needs a (root) session
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
@@ -447,9 +447,9 @@ public class UiV2SubjectDataRowPrivacyHttpTest extends TestCase {
     }
 
     // synced data, children first (see the foreign keys on the grouper_data_* tables)
-    String fields = "(select internal_id from grouper_data_field where config_id like 'secPatch26%')";
-    String rows = "(select internal_id from grouper_data_row where config_id like 'secPatch26%')";
-    String like = "secPatch26%";
+    String fields = "(select internal_id from grouper_data_field where config_id like 'rowPrivacyCheck%')";
+    String rows = "(select internal_id from grouper_data_row where config_id like 'rowPrivacyCheck%')";
+    String like = "rowPrivacyCheck%";
     sql("delete from grouper_data_row_field_asn_hst where data_field_internal_id in " + fields + " and 'x' <> ?", like);
     sql("delete from grouper_data_row_field_assign where data_field_internal_id in " + fields + " and 'x' <> ?", like);
     sql("delete from grouper_data_row_assign_hst where data_row_internal_id in " + rows + " and 'x' <> ?", like);
@@ -462,7 +462,7 @@ public class UiV2SubjectDataRowPrivacyHttpTest extends TestCase {
     sql("delete from grouper_data_field where config_id like ?", like);
     sql("delete from grouper_data_row where config_id like ?", like);
     sql("delete from grouper_data_provider where config_id like ?", like);
-    // the sync job's bookkeeping rows (grouper_sync named dataProvider_secPatch26provider)
+    // the sync job's bookkeeping rows (grouper_sync named dataProvider_rowPrivacyCheckProvider)
     for (String table : new String[] {"grouper_sync_log", "grouper_sync_member", "grouper_sync_job"}) {
       sql("delete from " + table + " where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?)",
           "dataProvider_" + PROVIDER);

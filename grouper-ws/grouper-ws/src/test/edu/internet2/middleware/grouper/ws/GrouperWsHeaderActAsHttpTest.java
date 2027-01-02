@@ -55,9 +55,9 @@ import junit.textui.TestRunner;
  * <p>Subjects: A1 = test.subject.5 (header caller, not in ws.client.user.group.name),
  * A2 = test.subject.8 (header caller, in it), B = test.subject.6 (header target, in it, and in
  * ws.act.as.group so it may body-act-as anyone), C = test.subject.7 (the only one who can view
- * test:secPatch33:cOnlyGroup).  ws.client.user.group.name and ws.act.as.group are the local ones
+ * test:headerActAsCheck:cOnlyGroup).  ws.client.user.group.name and ws.act.as.group are the local ones
  * (etc:wsGroup, etc:wsActAsGroup); ws.grouper.act.as.group is stored in the database config as
- * test:secPatch33:headerCallers::::test:secPatch33:headerTargets and deleted at the end.</p>
+ * test:headerActAsCheck:headerCallers::::test:headerActAsCheck:headerTargets and deleted at the end.</p>
  *
  * <p>The WS reads its config at most every ws.config.secondsBetweenUpdateChecks (600 s by
  * default) plus the database config refresh, so the test first waits (up to 12 minutes) until
@@ -75,7 +75,7 @@ import junit.textui.TestRunner;
 public class GrouperWsHeaderActAsHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch33";
+  private static final String STEM_NAME = "test:headerActAsCheck";
 
   /** header callers (A1, A2) */
   private static final String HEADER_CALLERS = STEM_NAME + ":headerCallers";

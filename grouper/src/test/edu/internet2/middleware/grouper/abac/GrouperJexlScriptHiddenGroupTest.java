@@ -25,7 +25,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * Security patch 120 (GRP-7542): a scripted group's script could use a group the user cannot
+ * GRP-7542: a scripted group's script could use a group the user cannot
  * READ (one not in the sql cache yet, named by an old name, or made later), and the analysis
  * told the user whether a group they cannot see exists.  Adapted from GrouperAbacScriptedGroupTest
  * in commit 79de898a461f so the same file compiles and runs on every patched release (5.13.x, whose

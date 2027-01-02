@@ -21,7 +21,7 @@ import edu.internet2.middleware.grouper.util.GrouperUtil;
 import junit.textui.TestRunner;
 
 /**
- * Security patch 119 (GRP-7472): the built-in UI templates (new service, policy group) run
+ * GRP-7472: the built-in UI templates (new service, policy group) run
  * ServiceActionType.grouperType and ServiceActionType.inheritedPrivilege with a root session.
  * The caller now needs STEM_ADMIN on the folder (or ADMIN on the group) first, and the stem
  * action needs STEM_ADMIN on a folder that already exists.  Same file for every release (no
@@ -62,10 +62,10 @@ public class ServiceActionTypePrivilegeTest extends GrouperTest {
   private void setupObjects() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      this.base = new StemSave(rootSession).assignName("test119:base").assignCreateParentStemsIfNotExist(true).save();
-      this.existingGroup = new GroupSave(rootSession).assignName("test119:base:existingGroup").save();
-      this.mine0 = new GroupSave(rootSession).assignName("test119:mine0").assignCreateParentStemsIfNotExist(true).save();
-      this.mine1 = new GroupSave(rootSession).assignName("test119:mine1").assignCreateParentStemsIfNotExist(true).save();
+      this.base = new StemSave(rootSession).assignName("svcActionPriv:base").assignCreateParentStemsIfNotExist(true).save();
+      this.existingGroup = new GroupSave(rootSession).assignName("svcActionPriv:base:existingGroup").save();
+      this.mine0 = new GroupSave(rootSession).assignName("svcActionPriv:mine0").assignCreateParentStemsIfNotExist(true).save();
+      this.mine1 = new GroupSave(rootSession).assignName("svcActionPriv:mine1").assignCreateParentStemsIfNotExist(true).save();
 
       // SUBJ0: CREATE on the folder (enough to open the template screen), READ/UPDATE on the existing group
       this.base.grantPriv(SubjectTestHelper.SUBJ0, NamingPrivilege.CREATE, false);
@@ -89,7 +89,7 @@ public class ServiceActionTypePrivilegeTest extends GrouperTest {
    */
   private static ServiceAction serviceAction(ServiceActionType serviceActionType, String... nameValues) {
     ServiceAction serviceAction = new ServiceAction();
-    serviceAction.setId("test119_" + serviceActionType.name());
+    serviceAction.setId("svcActionPriv_" + serviceActionType.name());
     serviceAction.setServiceActionType(serviceActionType);
     List<ServiceActionArgument> args = new ArrayList<ServiceActionArgument>();
     for (int i = 0; i < nameValues.length; i += 2) {
@@ -108,7 +108,7 @@ public class ServiceActionTypePrivilegeTest extends GrouperTest {
     GrouperSession session0 = GrouperSession.start(SubjectTestHelper.SUBJ0);
     try {
       ServiceActionType.inheritedPrivilege.createTemplateItem(serviceAction(ServiceActionType.inheritedPrivilege,
-          "groupName", "test119:mine0", "parentStemName", "test119:base",
+          "groupName", "svcActionPriv:mine0", "parentStemName", "svcActionPriv:base",
           "internalPrivilegeName", "admin", "templateItemType", "Groups"));
       fail("SUBJ0 has only CREATE on the folder and must not be able to add an inherited privilege rule");
     } catch (InsufficientPrivilegeException ipe) {
@@ -130,7 +130,7 @@ public class ServiceActionTypePrivilegeTest extends GrouperTest {
     GrouperSession session1 = GrouperSession.start(SubjectTestHelper.SUBJ1);
     try {
       ServiceActionType.inheritedPrivilege.createTemplateItem(serviceAction(ServiceActionType.inheritedPrivilege,
-          "groupName", "test119:mine1", "parentStemName", "test119:base",
+          "groupName", "svcActionPriv:mine1", "parentStemName", "svcActionPriv:base",
           "internalPrivilegeName", "admin", "templateItemType", "Groups"));
     } finally {
       GrouperSession.stopQuietly(session1);
@@ -157,14 +157,14 @@ public class ServiceActionTypePrivilegeTest extends GrouperTest {
     try {
       try {
         ServiceActionType.grouperType.createTemplateItem(serviceAction(ServiceActionType.grouperType,
-            "stemName", "test119:base", "type", "app"));
+            "stemName", "svcActionPriv:base", "type", "app"));
         fail("SUBJ0 has only CREATE on the folder and must not be able to assign an object type to it");
       } catch (InsufficientPrivilegeException ipe) {
         // expected
       }
       try {
         ServiceActionType.grouperType.createTemplateItem(serviceAction(ServiceActionType.grouperType,
-            "groupName", "test119:base:existingGroup", "type", "ref"));
+            "groupName", "svcActionPriv:base:existingGroup", "type", "ref"));
         fail("SUBJ0 has only READ/UPDATE on the group and must not be able to assign an object type to it");
       } catch (InsufficientPrivilegeException ipe) {
         // expected
@@ -172,7 +172,7 @@ public class ServiceActionTypePrivilegeTest extends GrouperTest {
       try {
         // an existing folder: the template's stem action must not carry on for a non-admin
         ServiceActionType.stem.createTemplateItem(serviceAction(ServiceActionType.stem,
-            "stemName", "test119:base", "stemDisplayName", "test119:base", "stemDescription", "x"));
+            "stemName", "svcActionPriv:base", "stemDisplayName", "svcActionPriv:base", "stemDescription", "x"));
         fail("SUBJ0 has only CREATE on the existing folder");
       } catch (InsufficientPrivilegeException ipe) {
         // expected
@@ -188,9 +188,9 @@ public class ServiceActionTypePrivilegeTest extends GrouperTest {
     GrouperSession session1 = GrouperSession.start(SubjectTestHelper.SUBJ1);
     try {
       ServiceActionType.grouperType.createTemplateItem(serviceAction(ServiceActionType.grouperType,
-          "stemName", "test119:base", "type", "app"));
+          "stemName", "svcActionPriv:base", "type", "app"));
       ServiceActionType.stem.createTemplateItem(serviceAction(ServiceActionType.stem,
-          "stemName", "test119:base", "stemDisplayName", "test119:base", "stemDescription", "x"));
+          "stemName", "svcActionPriv:base", "stemDisplayName", "svcActionPriv:base", "stemDescription", "x"));
     } finally {
       GrouperSession.stopQuietly(session1);
     }

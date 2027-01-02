@@ -64,7 +64,7 @@ import junit.textui.TestRunner;
  * metadata cleaned up, the legitimate cleanup path), and on again.</li>
  * </ul>
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch19 with sqlGroup and managedGroup
+ * <p>Setup (this test's own, removed at the end): folder loaderTypeCheck with sqlGroup and managedGroup
  * (loaderMetadata with grouperLoaderMetadataGroupId = sqlGroup); test.subject.0 VIEW on both;
  * test.subject.1 ADMIN on sqlGroup (allowed to edit JEXL loaders by default:
  * grouper.abac.edit.if.in.group is blank) and not in the loader editors group
@@ -79,7 +79,7 @@ import junit.textui.TestRunner;
 public class UiV2GrouperLoaderTypeAuthorizationHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch19";
+  private static final String STEM_NAME = "loaderTypeCheck";
 
   /** VIEW only */
   private static final String VIEWER = "test.subject.0";
@@ -88,7 +88,7 @@ public class UiV2GrouperLoaderTypeAuthorizationHttpTest extends TestCase {
   private static final String GROUP_ADMIN = "test.subject.1";
 
   /** marker query string, distinctive so it can be looked for in responses */
-  private static final String QUERY = "select 'secPatch19Query' as subject_id from grouper_groups where 1 = 0";
+  private static final String QUERY = "select 'loaderTypeCheckQuery' as subject_id from grouper_groups where 1 = 0";
 
   /** grouperLoaderEditTypeRequired */
   private static final String TYPE_REQUIRED = "Source type is required";
@@ -338,7 +338,7 @@ public class UiV2GrouperLoaderTypeAuthorizationHttpTest extends TestCase {
   /**
    * delete the folder and everything in it
    */
-  private static void cleanUp19() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -361,7 +361,7 @@ public class UiV2GrouperLoaderTypeAuthorizationHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp19();
+    cleanUp();
     try {
       String sqlGroupId;
       String managedGroupId;
@@ -404,10 +404,10 @@ public class UiV2GrouperLoaderTypeAuthorizationHttpTest extends TestCase {
 
       SimpleHttpResponse rootOpen = root.postAjax("UiV2GrouperLoader.editGrouperLoader", "groupId=" + enc(sqlGroupId));
       assertTrue("GrouperSystem opens the loader edit screen with the query: " + describe(rootOpen),
-          rootOpen.body().contains("grouperMainContentDivId") && rootOpen.body().contains("secPatch19Query"));
+          rootOpen.body().contains("grouperMainContentDivId") && rootOpen.body().contains("loaderTypeCheckQuery"));
       SimpleHttpResponse rootExport = root.postAjax("UiV2GrouperLoader.exportLoaderConfig", "groupId=" + enc(sqlGroupId));
       assertTrue("GrouperSystem exports the loader config with the query: " + describe(rootExport),
-          rootExport.statusCode() == 200 && rootExport.body().contains("secPatch19Query"));
+          rootExport.statusCode() == 200 && rootExport.body().contains("loaderTypeCheckQuery"));
 
       // ---- step 1: VIEW-only user, unknown loader type on the SQL loader group
       UiSession viewer = new UiSession(baseUrl);
@@ -431,10 +431,10 @@ public class UiV2GrouperLoaderTypeAuthorizationHttpTest extends TestCase {
       groupAdmin.login(GROUP_ADMIN, "pass");
       SimpleHttpResponse adminOpen = groupAdmin.postAjax("UiV2GrouperLoader.editGrouperLoader", "groupId=" + enc(sqlGroupId));
       assertFalse("group admin does not get the SQL loader edit screen: " + describe(adminOpen),
-          adminOpen.body().contains("secPatch19Query") || adminOpen.body().contains("grouperMainContentDivId"));
+          adminOpen.body().contains("loaderTypeCheckQuery") || adminOpen.body().contains("grouperMainContentDivId"));
       SimpleHttpResponse adminExport = groupAdmin.postAjax("UiV2GrouperLoader.exportLoaderConfig", "groupId=" + enc(sqlGroupId));
       assertFalse("group admin does not get the SQL loader export: " + describe(adminExport),
-          adminExport.body().contains("secPatch19Query"));
+          adminExport.body().contains("loaderTypeCheckQuery"));
       SimpleHttpResponse adminSwitch = groupAdmin.postAjax("UiV2GrouperLoader.editGrouperLoaderSave",
           "groupId=" + enc(sqlGroupId) + "&grouperLoaderHasLoaderName=true&grouperLoaderTypeName=JEXL_SCRIPT"
           + "&grouperLoaderJexlScriptName=" + enc("${entity.memberOf('" + STEM_NAME + ":managedGroup')}"));
@@ -473,14 +473,14 @@ public class UiV2GrouperLoaderTypeAuthorizationHttpTest extends TestCase {
         }
         Thread.sleep(15000);
       }
-      System.out.println("secPatch19: loader back on with its query after " + onAttempts + " save(s), "
+      System.out.println("loaderTypeCheck: loader back on with its query after " + onAttempts + " save(s), "
           + ((System.currentTimeMillis() - onStarted) / 1000) + " s");
       assertEquals("query back: " + dumpAssigns(sqlGroupId), "[" + QUERY + "]", sqlLoaderQueryInDb(sqlGroupId).toString());
 
-      System.out.println("secPatch19: INVALID type and type switch refused, managed-group off is a no-op, "
+      System.out.println("loaderTypeCheck: INVALID type and type switch refused, managed-group off is a no-op, "
           + "open/export refused for the group admin; GrouperSystem create/resave/off/on ok");
     } finally {
-      cleanUp19();
+      cleanUp();
     }
   }
 

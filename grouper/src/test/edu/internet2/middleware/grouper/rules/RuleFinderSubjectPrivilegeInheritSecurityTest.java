@@ -74,13 +74,13 @@ public class RuleFinderSubjectPrivilegeInheritSecurityTest extends GrouperTest {
     String stemId = null;
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      Stem folder = new StemSave(rootSession).assignName("test166:folder").assignCreateParentStemsIfNotExist(true).save();
+      Stem folder = new StemSave(rootSession).assignName("ruleFinderInherit:folder").assignCreateParentStemsIfNotExist(true).save();
       stemId = folder.getUuid();
       Set<Privilege> read = GrouperUtil.toSet(AccessPrivilege.READ);
       RuleApi.inheritGroupPrivileges(folder, Scope.SUB, SubjectTestHelper.SUBJ1, read);
 
       folder.grantPriv(SubjectTestHelper.SUBJ3, NamingPrivilege.STEM_ADMIN, false);
-      Group group = new GroupSave(rootSession).assignName("test166:folder:someGroup").save();
+      Group group = new GroupSave(rootSession).assignName("ruleFinderInherit:folder:someGroup").save();
       group.grantPriv(SubjectTestHelper.SUBJ4, AccessPrivilege.ADMIN, false);
 
       assertTrue("root sees the rule", hasRuleOnStem(SubjectTestHelper.SUBJ1, true, stemId));

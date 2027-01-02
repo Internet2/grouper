@@ -40,7 +40,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue attestationAdminAuthorizationBypass (GRP-5105): group ADMIN configures
+ * <p>GRP-5105 and GRP-7576: group ADMIN configures
  * attestation; READ+UPDATE users only attest and clear the review date.  editGroupAttestation and
  * editGroupAttestationSave used to admit on UPDATE and write as root, so an updater could replace,
  * disable or remove an administrator's attestation settings.</p>
@@ -88,7 +88,7 @@ public class UiV2AttestationEditAdminTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.group = new GroupSave().assignName("test:attest106:attested").assignCreateParentStemsIfNotExist(true).save();
+      this.group = new GroupSave().assignName("test:attestEditAdmin:attested").assignCreateParentStemsIfNotExist(true).save();
       this.group.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
       this.group.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.UPDATE, false);
       this.group.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.ADMIN, false);

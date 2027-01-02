@@ -56,7 +56,7 @@ import junit.textui.TestRunner;
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own: a
  * subject row in the example JDBC subject table (source jdbc) whose id is the payload, and the
- * folder test:secPatch77 with one group that has that subject as a member; all deleted at the
+ * folder test:memberLinkEscape with one group that has that subject as a member; all deleted at the
  * end.</p>
  *
  * <p>Login is the UI's form login as GrouperSystem/pass (local dev).  Uses the raw Playwright API
@@ -65,16 +65,16 @@ import junit.textui.TestRunner;
 public class GroupContentsSubjectIdBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch77";
+  private static final String STEM_NAME = "test:memberLinkEscape";
 
   /** group with the proof member */
-  private static final String GROUP_NAME = STEM_NAME + ":secPatch77group";
+  private static final String GROUP_NAME = STEM_NAME + ":memberLinkEscapeGroup";
 
   /** subject id that closes the href attribute and adds an img if it is not escaped */
-  private static final String SUBJECT_ID = "secPatch77\"><img id=secPatch77xss src=x onerror=alert(77)>";
+  private static final String SUBJECT_ID = "memberLinkEscape\"><img id=memberLinkEscapeXss src=x onerror=alert(1)>";
 
   /** subject name, a plain value so the row can be found */
-  private static final String SUBJECT_NAME = "secPatch77 subject id xss proof";
+  private static final String SUBJECT_NAME = "memberLinkEscape subject id xss proof";
 
   /**
    * @param args
@@ -276,13 +276,13 @@ public class GroupContentsSubjectIdBrowserTest extends TestCase {
       // (handleGuiV2LinkClick), 4.26.0 links are href="#" with the url only in onclick (guiV2link).
       // No tag: menu items are <a> here in every release, but other 7.x menus became <button>
       Locator attributeLinks = page.locator(
-          "[onclick*='UiV2MembershipAttributeAssignment.viewAttributeAssignments'][onclick*='&subjectId=secPatch77']");
+          "[onclick*='UiV2MembershipAttributeAssignment.viewAttributeAssignments'][onclick*='&subjectId=memberLinkEscape']");
       // the row links sit in a closed dropdown, so wait for them in the DOM, not visible
       attributeLinks.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
 
       // give a late onerror a moment to fire before checking
       Thread.sleep(1000);
-      assertEquals("payload must not add an element", 0, page.locator("#secPatch77xss").count());
+      assertEquals("payload must not add an element", 0, page.locator("#memberLinkEscapeXss").count());
       assertTrue("no dialog may open: " + dialogs, dialogs.isEmpty());
 
       // the escaped links still carry the exact subject id
@@ -293,7 +293,7 @@ public class GroupContentsSubjectIdBrowserTest extends TestCase {
         assertEquals("attribute assignment link subject id", SUBJECT_ID, subjectIdParam(href));
       }
       Locator provisioningLinks = page.locator(
-          "[onclick*='UiV2Provisioning.viewProvisioningOnGroupMembership'][onclick*='&subjectId=secPatch77']");
+          "[onclick*='UiV2Provisioning.viewProvisioningOnGroupMembership'][onclick*='&subjectId=memberLinkEscape']");
       if (provisioningLinks.count() > 0) {
         String provisioningHref = provisioningLinks.first().getAttribute("href");
         if (provisioningHref != null && provisioningHref.contains("subjectId=")) {
@@ -310,7 +310,7 @@ public class GroupContentsSubjectIdBrowserTest extends TestCase {
       assertEquals("attribute assignment onclick subject id", SUBJECT_ID, subjectIdParam(onclickUrl));
 
       // not followed: the membership attribute screen the link opens still renders the raw subject
-      // id (one of the ~38 JSPs of the sweep listed in the issue's open items, out of scope here)
+      // id (one of many JSPs with the same pattern, out of scope here)
 
       browser.close();
     } finally {

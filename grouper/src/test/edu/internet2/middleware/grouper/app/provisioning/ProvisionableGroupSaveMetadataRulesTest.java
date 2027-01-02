@@ -99,20 +99,20 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Group assigners = new GroupSave().assignName("test:provisioning199:assigners").assignCreateParentStemsIfNotExist(true).save();
+      Group assigners = new GroupSave().assignName("test:provMetadataRules:assigners").assignCreateParentStemsIfNotExist(true).save();
       assigners.addMember(SubjectTestHelper.SUBJ0, false);
 
-      this.teamGroup = new GroupSave().assignName("test:provisioning199:teamGroup").assignCreateParentStemsIfNotExist(true).save();
+      this.teamGroup = new GroupSave().assignName("test:provMetadataRules:teamGroup").assignCreateParentStemsIfNotExist(true).save();
       this.teamGroup.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.ADMIN, false);
       this.teamGroup.addMember(SubjectTestHelper.SUBJ1, false);
       this.teamGroup.addMember(SubjectTestHelper.SUBJ2, false);
 
-      this.secretGroup = new GroupSave().assignName("test:provisioning199:secret").assignCreateParentStemsIfNotExist(true).save();
+      this.secretGroup = new GroupSave().assignName("test:provMetadataRules:secret").assignCreateParentStemsIfNotExist(true).save();
       this.secretGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       this.secretGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
       this.secretGroup.addMember(SubjectTestHelper.SUBJ1, false);
 
-      this.updatersGroup = new GroupSave().assignName("test:provisioning199:updaters").assignCreateParentStemsIfNotExist(true).save();
+      this.updatersGroup = new GroupSave().assignName("test:provMetadataRules:updaters").assignCreateParentStemsIfNotExist(true).save();
       this.updatersGroup.addMember(SubjectTestHelper.SUBJ3, false);
     } finally {
       GrouperSession.stopQuietly(grouperSession);
@@ -144,8 +144,8 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
     Map<String, String> loader = GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap();
     String p = "provisioner." + configId + ".";
     loader.put(p + "class", className);
-    loader.put(p + "groupAllowedToAssign", "test:provisioning199:assigners");
-    loader.put(p + "groupAllowedToView", "test:provisioning199:assigners");
+    loader.put(p + "groupAllowedToAssign", "test:provMetadataRules:assigners");
+    loader.put(p + "groupAllowedToView", "test:provMetadataRules:assigners");
     loader.put(p + "operateOnGrouperGroups", "true");
     loader.put(p + "operateOnGrouperEntities", "true");
     loader.put(p + "operateOnGrouperMemberships", "true");
@@ -237,10 +237,10 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
     if (!hasClass(DATADOG_CLASS)) {
       return;
     }
-    String targetName = "junitProv199dd_" + this.suffix;
+    String targetName = "junitProvMdDd_" + this.suffix;
     String p = configureProvisioner(targetName, DATADOG_CLASS);
     Map<String, String> loader = GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap();
-    loader.put(p + "datadogExternalSystemConfigId", "datadogJunit199");
+    loader.put(p + "datadogExternalSystemConfigId", "datadogJunitMd");
     loader.put(p + "datadogAddTeamAdminMetadata", "true");
     GrouperProvisioningSettings.getTargets(false);
 
@@ -254,10 +254,10 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
     if (!hasClass(TRUEFOUNDRY_CLASS)) {
       return;
     }
-    String targetName = "junitProv199tf_" + this.suffix;
+    String targetName = "junitProvMdTf_" + this.suffix;
     String p = configureProvisioner(targetName, TRUEFOUNDRY_CLASS);
     Map<String, String> loader = GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap();
-    loader.put(p + "trueFoundryExternalSystemConfigId", "trueFoundryJunit199");
+    loader.put(p + "trueFoundryExternalSystemConfigId", "trueFoundryJunitMd");
     loader.put(p + "trueFoundryAddTeamManagerMetadata", "true");
     GrouperProvisioningSettings.getTargets(false);
 
@@ -289,7 +289,7 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
     assertNull(stored(targetName).get(metadataName));
 
     // a group that does not exist: refused the same way
-    assertSaveFails("unknown group", SubjectTestHelper.SUBJ0, targetName, true, metadataName, "test:provisioning199:doesNotExist");
+    assertSaveFails("unknown group", SubjectTestHelper.SUBJ0, targetName, true, metadataName, "test:provMetadataRules:doesNotExist");
 
     // a group the user can read: fine
     saveAs(SubjectTestHelper.SUBJ0, targetName, true, metadataName, this.teamGroup.getName());
@@ -306,8 +306,8 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
     assertEquals(this.secretGroup.getName(), stored(targetName).get(metadataName));
 
     // root may name any group
-    saveAs(SubjectFinder.findRootSubject(), targetName, true, metadataName, "test:provisioning199:updaters");
-    assertEquals("test:provisioning199:updaters", stored(targetName).get(metadataName));
+    saveAs(SubjectFinder.findRootSubject(), targetName, true, metadataName, "test:provMetadataRules:updaters");
+    assertEquals("test:provMetadataRules:updaters", stored(targetName).get(metadataName));
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -319,25 +319,25 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
    * a non-wheel caller, and locked items keep their stored values
    */
   public void testLockedItemsAndOptions() {
-    String targetName = "junitProv199ldap_" + this.suffix;
+    String targetName = "junitProvMdLdap_" + this.suffix;
     String p = configureProvisioner(targetName, LDAP_CLASS);
     Map<String, String> loader = GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap();
     loader.put(p + "ldapExternalSystemConfigId", "personLdap");
     loader.put(p + "configureMetadata", "true");
     loader.put(p + "numberOfMetadata", "4");
-    loader.put(p + "metadata.0.name", "md_locked199");
+    loader.put(p + "metadata.0.name", "md_locked");
     loader.put(p + "metadata.0.valueType", "string");
     loader.put(p + "metadata.0.showForGroup", "true");
     loader.put(p + "metadata.0.groupIdThatCanUpdate", this.updatersGroup.getId());
-    loader.put(p + "metadata.1.name", "md_noChange199");
+    loader.put(p + "metadata.1.name", "md_noChange");
     loader.put(p + "metadata.1.valueType", "string");
     loader.put(p + "metadata.1.showForGroup", "true");
     loader.put(p + "metadata.1.canChange", "false");
-    loader.put(p + "metadata.2.name", "md_noUpdate199");
+    loader.put(p + "metadata.2.name", "md_noUpdate");
     loader.put(p + "metadata.2.valueType", "string");
     loader.put(p + "metadata.2.showForGroup", "true");
     loader.put(p + "metadata.2.canUpdate", "false");
-    loader.put(p + "metadata.3.name", "md_choice199");
+    loader.put(p + "metadata.3.name", "md_choice");
     loader.put(p + "metadata.3.valueType", "string");
     loader.put(p + "metadata.3.formElementType", "dropdown");
     loader.put(p + "metadata.3.dropdownValues", "reader,member");
@@ -345,34 +345,34 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
     GrouperProvisioningSettings.getTargets(false);
 
     // groupIdThatCanUpdate: SUBJ0 is not in the updaters group
-    assertSaveFails("groupIdThatCanUpdate", SubjectTestHelper.SUBJ0, targetName, true, "md_locked199", "x");
+    assertSaveFails("groupIdThatCanUpdate", SubjectTestHelper.SUBJ0, targetName, true, "md_locked", "x");
 
     // option list
-    assertSaveFails("not an option", SubjectTestHelper.SUBJ0, targetName, true, "md_choice199", "owner");
-    assertNull(stored(targetName).get("md_choice199"));
+    assertSaveFails("not an option", SubjectTestHelper.SUBJ0, targetName, true, "md_choice", "owner");
+    assertNull(stored(targetName).get("md_choice"));
 
     // first save (insert): canChange / canUpdate items may be set
-    saveAs(SubjectTestHelper.SUBJ0, targetName, true, "md_choice199", "member", "md_noChange199", "a", "md_noUpdate199", "b");
-    assertEquals("member", stored(targetName).get("md_choice199"));
-    assertEquals("a", stored(targetName).get("md_noChange199"));
-    assertEquals("b", stored(targetName).get("md_noUpdate199"));
+    saveAs(SubjectTestHelper.SUBJ0, targetName, true, "md_choice", "member", "md_noChange", "a", "md_noUpdate", "b");
+    assertEquals("member", stored(targetName).get("md_choice"));
+    assertEquals("a", stored(targetName).get("md_noChange"));
+    assertEquals("b", stored(targetName).get("md_noUpdate"));
 
     // canChange=false with a stored value, canUpdate=false on an existing assignment
-    assertSaveFails("canChange", SubjectTestHelper.SUBJ0, targetName, false, "md_noChange199", "c");
-    assertSaveFails("canUpdate", SubjectTestHelper.SUBJ0, targetName, false, "md_noUpdate199", "d");
-    assertEquals("a", stored(targetName).get("md_noChange199"));
-    assertEquals("b", stored(targetName).get("md_noUpdate199"));
+    assertSaveFails("canChange", SubjectTestHelper.SUBJ0, targetName, false, "md_noChange", "c");
+    assertSaveFails("canUpdate", SubjectTestHelper.SUBJ0, targetName, false, "md_noUpdate", "d");
+    assertEquals("a", stored(targetName).get("md_noChange"));
+    assertEquals("b", stored(targetName).get("md_noUpdate"));
 
     // root sets the locked item
-    saveAs(SubjectFinder.findRootSubject(), targetName, false, "md_locked199", "rootValue");
-    assertEquals("rootValue", stored(targetName).get("md_locked199"));
+    saveAs(SubjectFinder.findRootSubject(), targetName, false, "md_locked", "rootValue");
+    assertEquals("rootValue", stored(targetName).get("md_locked"));
 
     // a non-wheel replace-all save that leaves the locked items out keeps their stored values
-    saveAs(SubjectTestHelper.SUBJ0, targetName, true, "md_choice199", "reader");
-    assertEquals("reader", stored(targetName).get("md_choice199"));
-    assertEquals("rootValue", stored(targetName).get("md_locked199"));
-    assertEquals("a", stored(targetName).get("md_noChange199"));
-    assertEquals("b", stored(targetName).get("md_noUpdate199"));
+    saveAs(SubjectTestHelper.SUBJ0, targetName, true, "md_choice", "reader");
+    assertEquals("reader", stored(targetName).get("md_choice"));
+    assertEquals("rootValue", stored(targetName).get("md_locked"));
+    assertEquals("a", stored(targetName).get("md_noChange"));
+    assertEquals("b", stored(targetName).get("md_noUpdate"));
 
     // a member of the updaters group may change the locked item (also needs to be an assigner and ADMIN)
     GrouperSession grouperSession = GrouperSession.startRootSession();
@@ -381,7 +381,7 @@ public class ProvisionableGroupSaveMetadataRulesTest extends GrouperTest {
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }
-    saveAs(SubjectTestHelper.SUBJ0, targetName, false, "md_locked199", "updaterValue");
-    assertEquals("updaterValue", stored(targetName).get("md_locked199"));
+    saveAs(SubjectTestHelper.SUBJ0, targetName, false, "md_locked", "updaterValue");
+    assertEquals("updaterValue", stored(targetName).get("md_locked"));
   }
 }

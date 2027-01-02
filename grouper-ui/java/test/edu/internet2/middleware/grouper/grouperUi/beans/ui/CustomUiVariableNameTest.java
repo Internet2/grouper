@@ -48,10 +48,10 @@ public class CustomUiVariableNameTest extends GrouperTest {
   }
 
   /** system property the hostile name would set if its code ran */
-  private static final String PROOF_PROPERTY = "grouper.customUiProof142";
+  private static final String PROOF_PROPERTY = "grouper.customUiVariableProof";
 
   /** system property the valid script sets */
-  private static final String VALID_PROPERTY = "grouper.customUiValid142";
+  private static final String VALID_PROPERTY = "grouper.customUiVariableValid";
 
   /** the hostile parameter name from the report (the name, not the value) */
   private static final String HOSTILE_NAME = "cu_proof; java.lang.System.setProperty('" + PROOF_PROPERTY + "','executed'); //";

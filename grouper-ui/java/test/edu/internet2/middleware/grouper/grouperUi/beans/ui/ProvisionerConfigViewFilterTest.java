@@ -275,7 +275,7 @@ public class ProvisionerConfigViewFilterTest extends GrouperTest {
     GrouperSyncLogWithOwner orphanLog = new GrouperSyncLogWithOwner();
     edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncLog orphanSyncLog =
         new edu.internet2.middleware.grouperClient.jdbc.tableSync.GcGrouperSyncLog();
-    orphanSyncLog.setGrouperSyncOwnerId("secPatch116orphanOwnerId");
+    orphanSyncLog.setGrouperSyncOwnerId("provConfigViewFilterOrphanOwnerId");
     orphanSyncLog.setDescription("log text of a group that no longer resolves");
     orphanLog.setGcGrouperSyncLog(orphanSyncLog);
     withOwners.add(orphanLog);

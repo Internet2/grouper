@@ -51,7 +51,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue visualizationAbacPreviewAnalysisNoGate, two parts:</p>
+ * <p>Scripted group analysis in the visualization is limited to authorized editors (GRP-7579), two parts:</p>
  *
  * <p>1. UiV2Visualization.buildGraph with overrideAbacScript (the scripted group script preview,
  * 6.2.0 / 7.2.0 and later) ran the scripted group analysis on a script from the request for
@@ -70,8 +70,8 @@ import junit.textui.TestRunner;
  * UiV2StemViewHiddenFolderTest).  Goes in
  * grouper-ui/java/test/edu/internet2/middleware/grouper/grouperUi/serviceLogic/</p>
  *
- * <p>Setup: test:abac178 (SUBJ0 can VIEW it, SUBJ1 is an ADMIN), test:readable178 (SUBJ0 can READ),
- * test:viewOnly178 (SUBJ0 can VIEW) and secret:hidden178 (SUBJ0 has nothing), all with a member,
+ * <p>Setup: test:abacGateCheck (SUBJ0 can VIEW it, SUBJ1 is an ADMIN), test:readableDep (SUBJ0 can READ),
+ * test:viewOnlyDep (SUBJ0 can VIEW) and secret:hiddenDep (SUBJ0 has nothing), all with a member,
  * and the sql cache synced.  grouper.abac.edit.if.in.group and uiV2.loader.edit.if.in.group are
  * blank, so ADMIN on the group is enough to edit its script.</p>
  */
@@ -114,19 +114,19 @@ public class VisualizationAbacPreviewGateTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.abacGroup = new GroupSave(grouperSession).assignName("test:abac178").assignCreateParentStemsIfNotExist(true).save();
+      this.abacGroup = new GroupSave(grouperSession).assignName("test:abacGateCheck").assignCreateParentStemsIfNotExist(true).save();
       this.abacGroup.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.VIEW, false);
       this.abacGroup.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.ADMIN, false);
 
-      Group readable = new GroupSave(grouperSession).assignName("test:readable178").assignCreateParentStemsIfNotExist(true).save();
+      Group readable = new GroupSave(grouperSession).assignName("test:readableDep").assignCreateParentStemsIfNotExist(true).save();
       readable.addMember(SubjectTestHelper.SUBJ2, false);
       readable.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
 
-      Group viewOnly = new GroupSave(grouperSession).assignName("test:viewOnly178").assignCreateParentStemsIfNotExist(true).save();
+      Group viewOnly = new GroupSave(grouperSession).assignName("test:viewOnlyDep").assignCreateParentStemsIfNotExist(true).save();
       viewOnly.addMember(SubjectTestHelper.SUBJ3, false);
       viewOnly.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.VIEW, false);
 
-      Group hidden = new GroupSave(grouperSession).assignName("secret:hidden178").assignCreateParentStemsIfNotExist(true).save();
+      Group hidden = new GroupSave(grouperSession).assignName("secret:hiddenDep").assignCreateParentStemsIfNotExist(true).save();
       hidden.addMember(SubjectTestHelper.SUBJ4, false);
 
       // the sql cache, as the daemons would
@@ -167,7 +167,7 @@ public class VisualizationAbacPreviewGateTest extends GrouperTest {
     uiRequest.params.put("objectType", "group");
     uiRequest.params.put("objectId", this.abacGroup.getId());
     uiRequest.params.put("drawModule", "text");
-    uiRequest.params.put("overrideAbacScript", "entity.memberOf('test:readable178')");
+    uiRequest.params.put("overrideAbacScript", "entity.memberOf('test:readableDep')");
     uiRequest.params.put("visualizationAddMemberComboName", SubjectTestHelper.SUBJ2.getSourceId() + "||" + SubjectTestHelper.SUBJ2.getId());
     try {
       new UiV2Visualization().buildGraph(uiRequest.request, uiRequest.response);
@@ -227,20 +227,20 @@ public class VisualizationAbacPreviewGateTest extends GrouperTest {
     }
 
     // or this would test nothing
-    for (String groupName : new String[] {"secret:hidden178", "test:viewOnly178", "test:readable178"}) {
+    for (String groupName : new String[] {"secret:hiddenDep", "test:viewOnlyDep", "test:readableDep"}) {
       assertNotNull(groupName + " in the sql cache", sqlCacheGroupInternalId(groupName));
       assertFalse(groupName + " has no history yet", hasHistoryDependency(groupName));
     }
 
-    analyzeAsSubj0("entity.recentMemberOf('secret:hidden178', '700 days')");
-    assertFalse("hidden group", hasHistoryDependency("secret:hidden178"));
+    analyzeAsSubj0("entity.recentMemberOf('secret:hiddenDep', '700 days')");
+    assertFalse("hidden group", hasHistoryDependency("secret:hiddenDep"));
 
-    analyzeAsSubj0("entity.recentMemberOf('test:viewOnly178', '700 days')");
-    assertFalse("view only group", hasHistoryDependency("test:viewOnly178"));
+    analyzeAsSubj0("entity.recentMemberOf('test:viewOnlyDep', '700 days')");
+    assertFalse("view only group", hasHistoryDependency("test:viewOnlyDep"));
 
-    analyzeAsSubj0("entity.recentMemberOf('test:readable178', '700 days') || entity.recentMemberOf('secret:hidden178', '700 days')");
-    assertTrue("readable group", hasHistoryDependency("test:readable178"));
-    assertFalse("hidden group next to a readable one", hasHistoryDependency("secret:hidden178"));
+    analyzeAsSubj0("entity.recentMemberOf('test:readableDep', '700 days') || entity.recentMemberOf('secret:hiddenDep', '700 days')");
+    assertTrue("readable group", hasHistoryDependency("test:readableDep"));
+    assertFalse("hidden group next to a readable one", hasHistoryDependency("secret:hiddenDep"));
   }
 
   // ---------------------------------------------------------------------------------------------

@@ -62,21 +62,21 @@ import junit.textui.TestRunner;
  * java.io.tmpdir override, so they share java.io.tmpdir.  Extends TestCase (not GrouperTest, which resets the
  * database the running UI uses).</p>
  *
- * <p>Setup (this test's own, removed at the end): folder test:secPatch145 (test.subject.0 CREATE, so the user
- * can find it), group test:secPatch145:loaderImport, and the GSH template config grouperGshTemplate.secPatch145.*
+ * <p>Setup (this test's own, removed at the end): folder test:uploadCleanup (test.subject.0 CREATE, so the user
+ * can find it), group test:uploadCleanup:loaderImport, and the GSH template config grouperGshTemplate.uploadCleanupTemplate.*
  * (database config, grouper.properties).  Uploads use unique names per run; any copy found is deleted at the
  * end.</p>
  */
 public class GshTemplateUploadCleanupHttpTest extends TestCase {
 
   /** folder this test creates and deletes, the template owner */
-  private static final String STEM_NAME = "test:secPatch145";
+  private static final String STEM_NAME = "test:uploadCleanup";
 
   /** group whose loader config import is tried */
   private static final String GROUP_NAME = STEM_NAME + ":loaderImport";
 
   /** template config id */
-  private static final String TEMPLATE_ID = "secPatch145";
+  private static final String TEMPLATE_ID = "uploadCleanupTemplate";
 
   /** user running the template: not wheel */
   private static final String USER = "test.subject.0";
@@ -88,7 +88,7 @@ public class GshTemplateUploadCleanupHttpTest extends TestCase {
   private static final String[][] TEMPLATE_CONFIG = {
     {"enabled", "true"},
     {"templateType", "gsh"},
-    {"templateName", "secPatch145 upload cleanup test"},
+    {"templateName", "upload cleanup test"},
     {"templateDescription", "security advisory C3 http test"},
     {"runAsType", "currentUser"},
     {"securityRunType", "everyone"},
@@ -293,7 +293,7 @@ public class GshTemplateUploadCleanupHttpTest extends TestCase {
    */
   private static SimpleHttpResponse postMultipart(UiSession session, String path, Map<String, String> fields,
       String fileField, String fileName, String content) throws Exception {
-    String boundary = "----secPatch145" + UUID.randomUUID().toString().replace("-", "");
+    String boundary = "----uploadCleanup" + UUID.randomUUID().toString().replace("-", "");
     ByteArrayOutputStream body = new ByteArrayOutputStream();
     StringBuilder text = new StringBuilder();
     for (Map.Entry<String, String> field : fields.entrySet()) {
@@ -385,7 +385,7 @@ public class GshTemplateUploadCleanupHttpTest extends TestCase {
   // ---------------------------------------------------------------- config and data
 
   /**
-   * @param key after grouperGshTemplate.secPatch145.
+   * @param key after grouperGshTemplate.uploadCleanupTemplate.
    * @param value
    */
   private static void storeTemplateConfig(String key, String value) {
@@ -464,9 +464,9 @@ public class GshTemplateUploadCleanupHttpTest extends TestCase {
       // 1. a completed run.  The UI sees the new database config within seconds; retry until it does
       SimpleHttpResponse ordinary = null;
       for (int i = 0; i < 20; i++) {
-        String name = "secPatch145run-" + runId + "-" + i + ".txt";
+        String name = "uploadCleanupRun-" + runId + "-" + i + ".txt";
         uploadedNames.add(name);
-        ordinary = postMultipart(user, executePath, fields, fileField, name, "harmless secPatch145 content");
+        ordinary = postMultipart(user, executePath, fields, fileField, name, "harmless uploadCleanup content");
         if (ordinary.body().contains("Finished")) {
           break;
         }
@@ -482,9 +482,9 @@ public class GshTemplateUploadCleanupHttpTest extends TestCase {
       SimpleHttpResponse refused = null;
       String refusedName = null;
       for (int i = 0; i < 20; i++) {
-        refusedName = "secPatch145refused-" + runId + "-" + i + ".txt";
+        refusedName = "uploadCleanupRefused-" + runId + "-" + i + ".txt";
         uploadedNames.add(refusedName);
-        refused = postMultipart(user, executePath, fields, fileField, refusedName, "harmless secPatch145 content");
+        refused = postMultipart(user, executePath, fields, fileField, refusedName, "harmless uploadCleanup content");
         if (!refused.body().contains("Finished")) {
           break;
         }
@@ -527,7 +527,7 @@ public class GshTemplateUploadCleanupHttpTest extends TestCase {
       UiSession admin = new UiSession(baseUrl);
       admin.login("GrouperSystem", "pass");
 
-      String name = "secPatch145loader-" + runId + ".json";
+      String name = "uploadCleanupLoader-" + runId + ".json";
       uploadedNames.add(name);
       Map<String, String> fields = new LinkedHashMap<String, String>();
       fields.put("groupId", groupId);
@@ -591,9 +591,9 @@ public class GshTemplateUploadCleanupHttpTest extends TestCase {
       // and the upload is refused before it is written, so retry until the screen draws without that error
       SimpleHttpResponse response = null;
       for (int i = 0; i < 20; i++) {
-        String name = "secPatch145loaderEdit-" + runId + "-" + i + ".txt";
+        String name = "uploadCleanupLoaderEdit-" + runId + "-" + i + ".txt";
         uploadedNames.add(name);
-        response = postMultipart(admin, editPath, fields, fileField, name, "harmless secPatch145 content");
+        response = postMultipart(admin, editPath, fields, fileField, name, "harmless uploadCleanup content");
         if (response.statusCode() == 200 && !response.body().contains("Not allowed to run this template")
             && !response.body().contains("Cant process file upload")) {
           break;

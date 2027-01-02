@@ -51,8 +51,8 @@ import junit.textui.TestRunner;
  * class; this test covers the handler wiring, checked against the attribute and grouper_file rows
  * the running UI wrote.
  *
- * <p>Setup (this test's own, removed at the end): folder test:secPatch55 with group a, which holds
- * workflow config secPatch55 (default approvals: anyone may initiate), and group b, on which
+ * <p>Setup (this test's own, removed at the end): folder test:wfInitiateHttpCheck with group a, which holds
+ * workflow config wfInitiateHttpCheck (default approvals: anyone may initiate), and group b, on which
  * test.subject.0 has no privileges (GrouperAll VIEW/READ revoked).  Workflow is off by default
  * (advisory H1), so workflow.enable=true goes in the database config for the test and the prior
  * value is restored at the end.</p>
@@ -64,7 +64,7 @@ import junit.textui.TestRunner;
 public class WorkflowInitiateGroupHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch55";
+  private static final String STEM_NAME = "test:wfInitiateHttpCheck";
 
   /** owner group of the workflow config */
   private static final String GROUP_A_NAME = STEM_NAME + ":a";
@@ -73,7 +73,7 @@ public class WorkflowInitiateGroupHttpTest extends TestCase {
   private static final String GROUP_B_NAME = STEM_NAME + ":b";
 
   /** workflow config id */
-  private static final String WORKFLOW_ID = "secPatch55";
+  private static final String WORKFLOW_ID = "wfInitiateHttpCheck";
 
   /** requester, not wheel, no privileges on b */
   private static final String REQUESTER = "test.subject.0";
@@ -363,7 +363,7 @@ public class WorkflowInitiateGroupHttpTest extends TestCase {
         config.setWorkflowConfigDescription("security advisory H1 http test");
         config.setWorkflowConfigEnabled("true");
         config.setWorkflowConfigId(WORKFLOW_ID);
-        config.setWorkflowConfigName("secPatch55");
+        config.setWorkflowConfigName("wfInitiateHttpCheck");
         config.setWorkflowConfigSendEmail(false);
         config.setWorkflowConfigType("grouper");
         config.setWorkflowConfigViewersGroupId(groupAId);
@@ -396,7 +396,7 @@ public class WorkflowInitiateGroupHttpTest extends TestCase {
 
       // step 1 (attack): a's config, groupId swapped to b's uuid (query string and form, like the JSP)
       SimpleHttpResponse forged = requester.postAjax("/grouperUi/app/UiV2GrouperWorkflow.workflowInitiateSubmit?groupId="
-          + enc(groupBId) + "&workflowAttributeAssignId=" + enc(markerId), "notes=" + enc("secPatch55 forged"));
+          + enc(groupBId) + "&workflowAttributeAssignId=" + enc(markerId), "notes=" + enc("wfInitiateHttpCheck forged"));
       assertEquals("forged initiate: " + describe(forged), 200, forged.statusCode());
       assertTrue("forged initiate shows not allowed: " + describe(forged),
           forged.body().contains("You are not allowed to request membership of this group."));
@@ -407,7 +407,7 @@ public class WorkflowInitiateGroupHttpTest extends TestCase {
 
       // step 2 (control): the unmodified request, a's config with a's uuid
       SimpleHttpResponse legit = requester.postAjax("/grouperUi/app/UiV2GrouperWorkflow.workflowInitiateSubmit?groupId="
-          + enc(groupAId) + "&workflowAttributeAssignId=" + enc(markerId), "notes=" + enc("secPatch55 legit"));
+          + enc(groupAId) + "&workflowAttributeAssignId=" + enc(markerId), "notes=" + enc("wfInitiateHttpCheck legit"));
       assertEquals("initiate on a: " + describe(legit), 200, legit.statusCode());
       assertTrue("initiate on a succeeds: " + describe(legit), legit.body().contains("\"messageType\":\"success\""));
       assertEquals("instance created on a", assignmentsOnA + 1, assignmentsOnGroup(groupAId));

@@ -46,13 +46,13 @@ import junit.textui.TestRunner;
  * so no invitation is stored.  ExternalInviteSubmitAuthorizationTest tests the check class; this
  * test covers what it cannot: the call in the real UI handler.
  *
- * <p>Attack: test.subject.0 (UPDATE on secPatch74:invite74, not wheel) posts inviteSubmit by email
+ * <p>Attack: test.subject.0 (UPDATE on extInviteCheck:inviteTarget, not wheel) posts inviteSubmit by email
  * with an empty inviteAddGroupComboName.  It must get the "group not found" error, never "Problem
  * sending invites", and no invitation for that email may exist (SQL).  Positive control: the same
- * user invites another email to secPatch74:invite74, and that invitation is stored (SQL; the mail
+ * user invites another email to extInviteCheck:inviteTarget, and that invitation is stored (SQL; the mail
  * itself may succeed or fail with the normal error, mail is not set up locally).</p>
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch74, group secPatch74:invite74,
+ * <p>Setup (this test's own, removed at the end): folder extInviteCheck, group extInviteCheck:inviteTarget,
  * the invitations it creates.  Turns on, in DB config, grouper-ui.properties
  * inviteExternalMembers.enableInvitation and inviteExternalPeople.link-from-new-ui and
  * grouper.properties externalSubjects.enabled, and puts back the previous values in finally.</p>
@@ -64,19 +64,19 @@ import junit.textui.TestRunner;
 public class UiV2ExternalEntitiesInviteHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch74";
+  private static final String STEM_NAME = "extInviteCheck";
 
   /** group the user may invite into */
-  private static final String GROUP_NAME = STEM_NAME + ":invite74";
+  private static final String GROUP_NAME = STEM_NAME + ":inviteTarget";
 
   /** user with UPDATE on the group, not wheel */
   private static final String USER = "test.subject.0";
 
   /** email of the attack (no group) */
-  private static final String ATTACK_EMAIL = "secpatch74attack@example.org";
+  private static final String ATTACK_EMAIL = "extinvitecheckattack@example.org";
 
   /** email of the positive control */
-  private static final String OK_EMAIL = "secpatch74ok@example.org";
+  private static final String OK_EMAIL = "extinvitecheckok@example.org";
 
   /** {config file, key, value} this test turns on */
   private static final String[][] CONFIG = {
@@ -294,7 +294,7 @@ public class UiV2ExternalEntitiesInviteHttpTest extends TestCase {
   /**
    * delete this test's invitations, the group and the folder
    */
-  private static void cleanUp74() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       for (String email : new String[] {ATTACK_EMAIL, OK_EMAIL}) {
@@ -325,7 +325,7 @@ public class UiV2ExternalEntitiesInviteHttpTest extends TestCase {
    */
   private static String inviteBody(String groupComboValue, String email) {
     return "appState=" + enc("{}") + "&inviteBy=email&emailAddressesToInvite=" + enc(email)
-        + "&emailSubject=" + enc("secPatch74 invitation") + "&messageToUsers=" + enc("secPatch74 invitation")
+        + "&emailSubject=" + enc("extInviteCheck invitation") + "&messageToUsers=" + enc("extInviteCheck invitation")
         + "&inviteAddGroupComboName=" + enc(groupComboValue) + "&inviteAddGroupComboNameDisplay=" + enc(groupComboValue);
   }
 
@@ -344,7 +344,7 @@ public class UiV2ExternalEntitiesInviteHttpTest extends TestCase {
     for (int i = 0; i < CONFIG.length; i++) {
       previous[i] = dbConfigValue(CONFIG[i][0], CONFIG[i][1]);
     }
-    cleanUp74();
+    cleanUp();
     try {
       String groupId;
       GrouperSession rootSession = GrouperSession.startRootSession();
@@ -389,7 +389,7 @@ public class UiV2ExternalEntitiesInviteHttpTest extends TestCase {
       assertEquals("no invitation stored for the attack email", 0, invitationAssignIds(ATTACK_EMAIL).size());
     } finally {
       try {
-        cleanUp74();
+        cleanUp();
       } finally {
         for (int i = 0; i < CONFIG.length; i++) {
           setDbConfig(CONFIG[i][0], CONFIG[i][1], previous[i]);

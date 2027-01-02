@@ -73,12 +73,12 @@ public class GrouperWorkflowConfigViewPrivilegesTest extends GrouperTest {
     this.grouperSession = GrouperSession.startRootSessionIfNotStarted().getGrouperSession();
 
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("workflow.enable", "true");
-    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("workflow.editorsGroup", "test:wf189:editors");
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put("workflow.editorsGroup", "test:wfViewPrivs:editors");
 
-    this.privateGroup = saveGroup("test:wf189:private");
-    this.allowed1 = saveGroup("test:wf189:allowed1");
-    this.allowed2 = saveGroup("test:wf189:allowed2");
-    this.editors = saveGroup("test:wf189:editors");
+    this.privateGroup = saveGroup("test:wfViewPrivs:private");
+    this.allowed1 = saveGroup("test:wfViewPrivs:allowed1");
+    this.allowed2 = saveGroup("test:wfViewPrivs:allowed2");
+    this.editors = saveGroup("test:wfViewPrivs:editors");
 
     // SUBJ0: workflow editor with VIEW and UPDATE on the group, not ADMIN.  SUBJ1: group ADMIN
     this.editors.addMember(SubjectTestHelper.SUBJ0, false);
@@ -156,13 +156,13 @@ public class GrouperWorkflowConfigViewPrivilegesTest extends GrouperTest {
     assertFalse(this.privateGroup.hasAdmin(SubjectTestHelper.SUBJ0));
 
     // blank allowedGroupId would grant EveryEntity VIEW on a private group
-    GrouperWorkflowConfig everyoneConfig = buildConfig(this.privateGroup, "wf189a", null);
+    GrouperWorkflowConfig everyoneConfig = buildConfig(this.privateGroup, "wfViewPrivsA", null);
     List<String> errors = GrouperWorkflowConfigViewPrivileges.validateAuthor(everyoneConfig, this.privateGroup, SubjectTestHelper.SUBJ0);
     assertEquals(errors.toString(), 1, errors.size());
     assertTrue(errors.get(0), errors.get(0).contains("EveryEntity"));
 
     // a specific allowed group (by name) would grant it VIEW
-    GrouperWorkflowConfig allowedConfig = buildConfig(this.privateGroup, "wf189a", this.allowed1.getName());
+    GrouperWorkflowConfig allowedConfig = buildConfig(this.privateGroup, "wfViewPrivsA", this.allowed1.getName());
     errors = GrouperWorkflowConfigViewPrivileges.validateAuthor(allowedConfig, this.privateGroup, SubjectTestHelper.SUBJ0);
     assertEquals(errors.toString(), 1, errors.size());
 
@@ -179,13 +179,13 @@ public class GrouperWorkflowConfigViewPrivilegesTest extends GrouperTest {
     // the admin saves it (allowed1 gets VIEW); now the editor's re-save changes nothing: allowed
     GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(allowedConfig, this.privateGroup);
     assertTrue(hasImmediateView(this.allowed1.toSubject()));
-    GrouperWorkflowConfig editedConfig = buildConfig(this.privateGroup, "wf189a", this.allowed1.getName());
+    GrouperWorkflowConfig editedConfig = buildConfig(this.privateGroup, "wfViewPrivsA", this.allowed1.getName());
     editedConfig.setWorkflowConfigDescription("edited by the editor");
     errors = GrouperWorkflowConfigViewPrivileges.validateAuthor(editedConfig, this.privateGroup, SubjectTestHelper.SUBJ0);
     assertEquals(errors.toString(), 0, errors.size());
 
     // but switching the allowed group (revoke allowed1, grant allowed2) is refused
-    GrouperWorkflowConfig switchedConfig = buildConfig(this.privateGroup, "wf189a", this.allowed2.getId());
+    GrouperWorkflowConfig switchedConfig = buildConfig(this.privateGroup, "wfViewPrivsA", this.allowed2.getId());
     errors = GrouperWorkflowConfigViewPrivileges.validateAuthor(switchedConfig, this.privateGroup, SubjectTestHelper.SUBJ0);
     assertEquals(errors.toString(), 1, errors.size());
     assertTrue(errors.get(0), errors.get(0).contains("revoke VIEW"));
@@ -195,11 +195,11 @@ public class GrouperWorkflowConfigViewPrivilegesTest extends GrouperTest {
    * allowedGroupId by group name resolves as a group (SubjectFinder.findById threw before)
    */
   public void testSaveAllowedGroupByName() {
-    GrouperWorkflowConfig config = buildConfig(this.privateGroup, "wf189b", this.allowed1.getName());
+    GrouperWorkflowConfig config = buildConfig(this.privateGroup, "wfViewPrivsB", this.allowed1.getName());
     GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(config, this.privateGroup);
     assertTrue(hasImmediateView(this.allowed1.toSubject()));
     assertFalse(hasImmediateView(SubjectFinder.findAllSubject()));
-    assertNotNull(GrouperWorkflowConfigService.getWorkflowConfig(this.privateGroup, "wf189b"));
+    assertNotNull(GrouperWorkflowConfigService.getWorkflowConfig(this.privateGroup, "wfViewPrivsB"));
   }
 
   /**
@@ -211,20 +211,20 @@ public class GrouperWorkflowConfigViewPrivilegesTest extends GrouperTest {
     // the group was visible to everyone before any workflow
     this.privateGroup.grantPriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
 
-    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wf189c", null), this.privateGroup);
+    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wfViewPrivsC", null), this.privateGroup);
     assertTrue(hasImmediateView(SubjectFinder.findAllSubject()));
 
     // edit to a specific allowed group: EveryEntity VIEW stays (the old code revoked it)
-    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wf189c", this.allowed1.getId()), this.privateGroup);
+    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wfViewPrivsC", this.allowed1.getId()), this.privateGroup);
     assertTrue(hasImmediateView(SubjectFinder.findAllSubject()));
     assertTrue(hasImmediateView(this.allowed1.toSubject()));
 
     // edit with the same allowed group (by name this time): nothing revoked
-    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wf189c", this.allowed1.getName()), this.privateGroup);
+    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wfViewPrivsC", this.allowed1.getName()), this.privateGroup);
     assertTrue(hasImmediateView(this.allowed1.toSubject()));
 
     // change the allowed group: allowed1 revoked, allowed2 granted
-    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wf189c", this.allowed2.getName()), this.privateGroup);
+    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wfViewPrivsC", this.allowed2.getName()), this.privateGroup);
     assertFalse(hasImmediateView(this.allowed1.toSubject()));
     assertTrue(hasImmediateView(this.allowed2.toSubject()));
     assertTrue(hasImmediateView(SubjectFinder.findAllSubject()));
@@ -234,12 +234,12 @@ public class GrouperWorkflowConfigViewPrivilegesTest extends GrouperTest {
    * a previous allowed group that another workflow on the group still uses keeps VIEW
    */
   public void testEditKeepsViewUsedByOtherWorkflow() {
-    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wf189d", this.allowed1.getId()), this.privateGroup);
-    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wf189e", this.allowed1.getName()), this.privateGroup);
+    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wfViewPrivsD", this.allowed1.getId()), this.privateGroup);
+    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wfViewPrivsE", this.allowed1.getName()), this.privateGroup);
     assertTrue(hasImmediateView(this.allowed1.toSubject()));
 
-    // wf189d moves to allowed2, wf189e still uses allowed1
-    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wf189d", this.allowed2.getId()), this.privateGroup);
+    // wfViewPrivsD moves to allowed2, wfViewPrivsE still uses allowed1
+    GrouperWorkflowConfigService.saveOrUpdateGrouperWorkflowConfig(buildConfig(this.privateGroup, "wfViewPrivsD", this.allowed2.getId()), this.privateGroup);
     assertTrue(hasImmediateView(this.allowed1.toSubject()));
     assertTrue(hasImmediateView(this.allowed2.toSubject()));
     assertFalse(hasImmediateView(SubjectFinder.findAllSubject()));

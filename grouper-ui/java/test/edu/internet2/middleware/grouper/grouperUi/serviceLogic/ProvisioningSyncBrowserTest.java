@@ -70,18 +70,18 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * provisioner config secPatch88 in the database config, its grouper_sync rows, and folder
- * test:secPatch88 with one group (marked provisionable to secPatch88), all deleted at the end.
+ * provisioner config provSyncEscape in the database config, its grouper_sync rows, and folder
+ * test:provSyncEscape with one group (marked provisionable to provSyncEscape), all deleted at the end.
  * Login is the UI's form login as GrouperSystem/pass (local dev).  Uses the raw Playwright API
  * (not GrouperPage) so the same file works on releases without the app.browser helpers.</p>
  */
 public class ProvisioningSyncBrowserTest extends TestCase {
 
   /** provisioner config id (and sync provisioner name) this test creates and deletes */
-  private static final String CONFIG_ID = "secPatch88";
+  private static final String CONFIG_ID = "provSyncEscape";
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch88";
+  private static final String STEM_NAME = "test:provSyncEscape";
 
   /** provisionable group */
   private static final String GROUP_NAME = STEM_NAME + ":group";
@@ -90,10 +90,10 @@ public class ProvisioningSyncBrowserTest extends TestCase {
   private static final String SUBJECT_ID = "test.subject.0";
 
   /** element-breaking payload; if it is not escaped it adds an img with this id */
-  private static final String PAYLOAD = "\"><img id=secPatch88xss src=x onerror=alert(88)>";
+  private static final String PAYLOAD = "\"><img id=provSyncEscapeXss src=x onerror=alert(1)>";
 
   /** part of the payload that is in the page text only if it was escaped */
-  private static final String PAYLOAD_TEXT = "<img id=secPatch88xss";
+  private static final String PAYLOAD_TEXT = "<img id=provSyncEscapeXss";
 
   /**
    * @param args
@@ -125,7 +125,7 @@ public class ProvisioningSyncBrowserTest extends TestCase {
       {"class", "edu.internet2.middleware.grouper.app.sqlProvisioning.SqlProvisioner"},
       {"dbExternalSystemConfigId", "grouper"},
       {"operateOnGrouperGroups", "true"},
-      {"groupTableName", "secpatch88_groups"},
+      {"groupTableName", "prov_sync_escape_groups"},
       {"groupTableIdColumn", "id"},
       {"hasTargetGroupLink", "false"},
       {"numberOfGroupAttributes", "1"},
@@ -328,7 +328,7 @@ public class ProvisioningSyncBrowserTest extends TestCase {
 
   /** script: the main content shows the payload (as text) or the payload's element exists */
   private static final String PAYLOAD_RENDERED_JS = "t => { var m = document.getElementById('grouperMainContentDivId');"
-      + " return !!document.getElementById('secPatch88xss') || (m != null && m.innerText.indexOf(t) >= 0); }";
+      + " return !!document.getElementById('provSyncEscapeXss') || (m != null && m.innerText.indexOf(t) >= 0); }";
 
   /**
    * wait until the main content has rendered the payload (escaped or not), then assert it is text
@@ -345,7 +345,7 @@ public class ProvisioningSyncBrowserTest extends TestCase {
       throw new RuntimeException(screen + ": payload never rendered; page text: "
           + text.substring(0, Math.min(2000, text.length())), re);
     }
-    assertEquals(screen + ": payload must not add an element", 0, page.locator("#secPatch88xss").count());
+    assertEquals(screen + ": payload must not add an element", 0, page.locator("#provSyncEscapeXss").count());
     assertTrue(screen + ": payload must show as literal text",
         page.locator("#grouperMainContentDivId").innerText().contains(PAYLOAD_TEXT));
   }
@@ -382,9 +382,9 @@ public class ProvisioningSyncBrowserTest extends TestCase {
     page.locator("#provisionerConfigObjectTypeId").waitFor();
     page.selectOption("#provisionerConfigObjectTypeId", objectType);
     // mark the form so we can tell when the submit has replaced the screen
-    page.evaluate("() => document.getElementById('provisionerConfigObjectTypeId').setAttribute('data-secpatch-old', 'true')");
+    page.evaluate("() => document.getElementById('provisionerConfigObjectTypeId').setAttribute('data-test-stale', 'true')");
     page.locator("#provisionerConfigViewActivity [type=submit]").click();
-    page.locator("#provisionerConfigObjectTypeId:not([data-secpatch-old])").waitFor();
+    page.locator("#provisionerConfigObjectTypeId:not([data-test-stale])").waitFor();
     assertPayloadIsText(page, "activity type '" + objectType + "'");
   }
 
@@ -421,7 +421,7 @@ public class ProvisioningSyncBrowserTest extends TestCase {
         String groupTargetDetails = "UiV2Provisioning.viewProvisioningTargetDetailsOnGroup&groupId="
             + this.groupId + "&provisioningTargetName=" + CONFIG_ID;
 
-        // the running UI reads database config through a cache; retry until it sees secPatch88
+        // the running UI reads database config through a cache; retry until it sees provSyncEscape
         RuntimeException last = null;
         boolean loaded = false;
         for (int i = 0; i < 8 && !loaded; i++) {
@@ -457,9 +457,9 @@ public class ProvisioningSyncBrowserTest extends TestCase {
             + "UiV2ProvisionerConfiguration.viewProvisionerErrors&provisionerConfigId=" + CONFIG_ID);
         page.locator("#provisionerConfigErrorGroupId").waitFor();
         // mark the form so we can tell when the submit has replaced the screen
-        page.evaluate("() => document.getElementById('provisionerConfigErrorGroupId').setAttribute('data-secpatch-old', 'true')");
+        page.evaluate("() => document.getElementById('provisionerConfigErrorGroupId').setAttribute('data-test-stale', 'true')");
         page.locator("#provisionerConfigViewErrors [type=submit]").click();
-        page.locator("#provisionerConfigErrorGroupId:not([data-secpatch-old])").waitFor();
+        page.locator("#provisionerConfigErrorGroupId:not([data-test-stale])").waitFor();
         assertPayloadIsText(page, "view errors");
 
         checkScreen(page, baseUrl, "UiV2ProvisionerConfiguration.viewProvisionerJobDetails&provisionerConfigId="

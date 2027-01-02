@@ -56,7 +56,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local WS (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running WS uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch66 (deleted at the end), and test.subject.1 is added to
+ * folder test:wsJsonResponseWrapper (deleted at the end), and test.subject.1 is added to
  * ws.client.user.group.name (only if it was not a member, and removed again at the end).</p>
  *
  * <p>Sets ws.allowJsonWrapper in the database config for each test (true for the wrapper checks,
@@ -68,7 +68,7 @@ import junit.textui.TestRunner;
 public class WsRestJsonResponseWrapperHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch66";
+  private static final String STEM_NAME = "test:wsJsonResponseWrapper";
 
   /** group whose members are read */
   private static final String GROUP_NAME = STEM_NAME + ":group";

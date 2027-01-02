@@ -359,7 +359,7 @@ public class WsGrouperOauthAuthenticationTest extends GrouperTest {
   public void testDisabledOidcConfigBearerHeaderRefused() {
     // the bearer header pattern does not allow underscores in the config id, so build this config by hand;
     // grouperConfig() records each key and tearDown removes them
-    String configId = "secPatch06disabled" + System.currentTimeMillis();
+    String configId = "oauthTokenCheckDisabled" + System.currentTimeMillis();
     String prefix = "grouper.oidcExternalSystem." + configId + ".";
     grouperConfig(prefix + "enabled", "false");
     grouperConfig(prefix + "useForWs", "true");

@@ -44,9 +44,9 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * subject secPatch27 in the example JDBC subject table, entity data config secPatch27* (public
+ * subject dataFieldConfigEscape in the example JDBC subject table, entity data config dataFieldConfigEscape* (public
  * privacy realm, a scalar field, a row column field, a row, a provider with two SQL queries against
- * the grouper database) and its full sync job otherJob.secPatch27Sync, run once in this JVM.  At the
+ * the grouper database) and its full sync job otherJob.dataFieldConfigEscapeSync, run once in this JVM.  At the
  * end the config, the synced data (assignments, aliases, field/row/provider rows), the member and
  * the subject are deleted.</p>
  *
@@ -56,31 +56,31 @@ import junit.textui.TestRunner;
 public class SubjectViewDataFieldConfigContentsBrowserTest extends TestCase {
 
   /** subject the provider assigns data to */
-  private static final String SUBJECT_ID = "secPatch27";
+  private static final String SUBJECT_ID = "dataFieldConfigEscape";
 
   /** privacy realm (public, so GrouperSystem can read values) */
-  private static final String REALM = "secPatch27realm";
+  private static final String REALM = "dataFieldConfigEscapeRealm";
 
   /** scalar string field */
-  private static final String ATTR_FIELD = "secPatch27attrField";
+  private static final String ATTR_FIELD = "dataFieldConfigEscapeAttrField";
 
   /** row column string field */
-  private static final String ROW_FIELD = "secPatch27rowField";
+  private static final String ROW_FIELD = "dataFieldConfigEscapeRowField";
 
   /** data row */
-  private static final String ROW = "secPatch27row";
+  private static final String ROW = "dataFieldConfigEscapeRow";
 
   /** data provider */
-  private static final String PROVIDER = "secPatch27provider";
+  private static final String PROVIDER = "dataFieldConfigEscapeProvider";
 
   /** full sync job (otherJob config id) */
-  private static final String JOB = "secPatch27Sync";
+  private static final String JOB = "dataFieldConfigEscapeSync";
 
   /** scalar value; adds an img if it is not escaped */
-  private static final String ATTR_PAYLOAD = "<img id=secPatch27xssAttr src=x onerror=alert(271)>";
+  private static final String ATTR_PAYLOAD = "<img id=dataFieldConfigEscapeXssAttr src=x onerror=alert(1)>";
 
   /** row value; adds an img if it is not escaped */
-  private static final String ROW_PAYLOAD = "<img id=secPatch27xssRow src=x onerror=alert(272)>";
+  private static final String ROW_PAYLOAD = "<img id=dataFieldConfigEscapeXssRow src=x onerror=alert(2)>";
 
   /** grouper.properties keys and values this test stores */
   private static final String[][] GROUPER_KEYS = {
@@ -110,34 +110,34 @@ public class SubjectViewDataFieldConfigContentsBrowserTest extends TestCase {
 
       {"grouperDataProvider." + PROVIDER + ".name", PROVIDER},
 
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerConfigId", PROVIDER},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQueryType", "sql"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQuerySqlConfigId", "grouper"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQuerySqlQuery",
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerConfigId", PROVIDER},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQueryType", "sql"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQuerySqlConfigId", "grouper"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQuerySqlQuery",
         "select '" + SUBJECT_ID + "' as subject_id, '" + ATTR_PAYLOAD + "' as attr_val"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQueryDataStructure", "attribute"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQuerySubjectIdAttribute", "subject_id"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQuerySubjectIdType", "subjectId"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQuerySubjectSourceId", "jdbc"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQueryNumberOfDataFields", "1"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQueryDataField.0.providerDataFieldConfigId", ATTR_FIELD},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
-      {"grouperDataProviderQuery.secPatch27attrQuery.providerQueryDataField.0.providerDataFieldAttribute", "attr_val"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQueryDataStructure", "attribute"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQuerySubjectIdAttribute", "subject_id"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQuerySubjectIdType", "subjectId"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQuerySubjectSourceId", "jdbc"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQueryNumberOfDataFields", "1"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQueryDataField.0.providerDataFieldConfigId", ATTR_FIELD},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeAttrQuery.providerQueryDataField.0.providerDataFieldAttribute", "attr_val"},
 
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerConfigId", PROVIDER},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQueryType", "sql"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQuerySqlConfigId", "grouper"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQuerySqlQuery",
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerConfigId", PROVIDER},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQueryType", "sql"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQuerySqlConfigId", "grouper"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQuerySqlQuery",
         "select '" + SUBJECT_ID + "' as subject_id, '" + ROW_PAYLOAD + "' as row_val"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQueryDataStructure", "row"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQueryRowConfigId", ROW},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQuerySubjectIdAttribute", "subject_id"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQuerySubjectIdType", "subjectId"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQuerySubjectSourceId", "jdbc"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQueryNumberOfDataFields", "1"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQueryDataField.0.providerDataFieldConfigId", ROW_FIELD},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
-      {"grouperDataProviderQuery.secPatch27rowQuery.providerQueryDataField.0.providerDataFieldAttribute", "row_val"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQueryDataStructure", "row"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQueryRowConfigId", ROW},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQuerySubjectIdAttribute", "subject_id"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQuerySubjectIdType", "subjectId"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQuerySubjectSourceId", "jdbc"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQueryNumberOfDataFields", "1"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQueryDataField.0.providerDataFieldConfigId", ROW_FIELD},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQueryDataField.0.providerDataFieldMappingType", "attribute"},
+      {"grouperDataProviderQuery.dataFieldConfigEscapeRowQuery.providerQueryDataField.0.providerDataFieldAttribute", "row_val"},
   };
 
   /** grouper-loader.properties keys and values this test stores */
@@ -179,7 +179,7 @@ public class SubjectViewDataFieldConfigContentsBrowserTest extends TestCase {
   private static void createData() {
     HibernateSession.bySqlStatic().executeSql(
         "insert into subject (subjectid, subjecttypeid, name) values (?, 'person', ?)",
-        GrouperUtil.toListObject(SUBJECT_ID, "secPatch27 entity data xss proof"));
+        GrouperUtil.toListObject(SUBJECT_ID, "dataFieldConfigEscape entity data xss proof"));
     // GrouperDbConfig checks the caller may edit config, so it needs a (root) session
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
@@ -233,10 +233,10 @@ public class SubjectViewDataFieldConfigContentsBrowserTest extends TestCase {
     }
 
     // synced data, children first (see the foreign keys on the grouper_data_* tables)
-    String fields = "(select internal_id from grouper_data_field where config_id like 'secPatch27%')";
-    String rows = "(select internal_id from grouper_data_row where config_id like 'secPatch27%')";
-    String providers = "(select internal_id from grouper_data_provider where config_id like 'secPatch27%')";
-    String like = "secPatch27%";
+    String fields = "(select internal_id from grouper_data_field where config_id like 'dataFieldConfigEscape%')";
+    String rows = "(select internal_id from grouper_data_row where config_id like 'dataFieldConfigEscape%')";
+    String providers = "(select internal_id from grouper_data_provider where config_id like 'dataFieldConfigEscape%')";
+    String like = "dataFieldConfigEscape%";
     sql("delete from grouper_data_row_field_asn_hst where data_field_internal_id in " + fields + " and 'x' <> ?", like);
     sql("delete from grouper_data_row_field_assign where data_field_internal_id in " + fields + " and 'x' <> ?", like);
     sql("delete from grouper_data_row_assign_hst where data_row_internal_id in " + rows + " and 'x' <> ?", like);
@@ -249,7 +249,7 @@ public class SubjectViewDataFieldConfigContentsBrowserTest extends TestCase {
     sql("delete from grouper_data_field where config_id like ?", like);
     sql("delete from grouper_data_row where config_id like ?", like);
     sql("delete from grouper_data_provider where config_id like ?", like);
-    // the sync job's bookkeeping rows (grouper_sync named dataProvider_secPatch27provider)
+    // the sync job's bookkeeping rows (grouper_sync named dataProvider_dataFieldConfigEscapeProvider)
     for (String table : new String[] {"grouper_sync_log", "grouper_sync_member", "grouper_sync_job"}) {
       sql("delete from " + table + " where grouper_sync_id in (select id from grouper_sync where provisioner_name = ?)",
           "dataProvider_" + PROVIDER);
@@ -347,13 +347,13 @@ public class SubjectViewDataFieldConfigContentsBrowserTest extends TestCase {
         if (text.contains(ROW_PAYLOAD) && text.contains(ATTR_PAYLOAD)) {
           break;
         }
-        if (page.locator("[id^=secPatch27xss]").count() > 0) {
+        if (page.locator("[id^=dataFieldConfigEscapeXss]").count() > 0) {
           break;
         }
         Thread.sleep(4000);
       }
 
-      assertEquals("payload must not add an element", 0, page.locator("[id^=secPatch27xss]").count());
+      assertEquals("payload must not add an element", 0, page.locator("[id^=dataFieldConfigEscapeXss]").count());
       assertTrue("row value as literal text: " + text, text.contains(ROW_PAYLOAD));
       assertTrue("scalar value as literal text: " + text, text.contains(ATTR_PAYLOAD));
       assertTrue("row config id shown", text.contains(ROW));

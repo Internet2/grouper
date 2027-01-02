@@ -22,13 +22,13 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue groupAuditRestrictedAttributeValueDisclosure: the group / folder / subject
+ * <p>GRP-7579: the group / folder / subject
  * audit screens rendered the value stored in an attribute assign value audit row to anyone who
  * could see the row (e.g. a group ADMIN), even without ATTR_READ on the attribute definition.
  * The attribute name was already hidden (secure lookup), the value was not.</p>
  *
- * <p>Setup: group test:auditPrivacy76:auditOwner, SUBJ0 has ADMIN on it.  String attribute
- * definition test:auditPrivacy76:secretDef assignable to groups with name secretAttr; SUBJ1 has
+ * <p>Setup: group test:auditValuePrivacy:auditOwner, SUBJ0 has ADMIN on it.  String attribute
+ * definition test:auditValuePrivacy:secretDef assignable to groups with name secretAttr; SUBJ1 has
  * ATTR_READ on the definition, SUBJ0 has nothing.  GrouperAll has no attribute privileges.</p>
  *
  * <p>Audit rows are built in memory (the same constructor the API uses before saving), so the
@@ -77,8 +77,8 @@ public class GuiAuditEntryAttributeValueAccessTest extends GrouperTest {
     super.setUp();
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      Stem stem = new StemSave(grouperSession).assignName("test:auditPrivacy76").assignCreateParentStemsIfNotExist(true).save();
-      this.group = new GroupSave(grouperSession).assignName("test:auditPrivacy76:auditOwner").save();
+      Stem stem = new StemSave(grouperSession).assignName("test:auditValuePrivacy").assignCreateParentStemsIfNotExist(true).save();
+      this.group = new GroupSave(grouperSession).assignName("test:auditValuePrivacy:auditOwner").save();
       this.group.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.ADMIN, false);
 
       this.attributeDef = stem.addChildAttributeDef("secretDef", AttributeDefType.attr);
@@ -191,13 +191,13 @@ public class GuiAuditEntryAttributeValueAccessTest extends GrouperTest {
    * group ADMIN gets it without them, SUBJ1 gets it unchanged
    */
   public void testUpdateDescriptionRedactedWithoutAttrRead() {
-    String description = "Updated attribute assignment value: valueString: from: 'OLD_SECRET_76' to: '" + SECRET + "'";
+    String description = "Updated attribute assignment value: valueString: from: 'OLD_SECRET_VALUE' to: '" + SECRET + "'";
 
     AuditEntry forSubj0 = valueAuditEntry(AuditTypeBuiltin.ATTRIBUTE_ASSIGN_VALUE_UPDATE);
     forSubj0.setDescription(description);
     String subj0Description = auditEntryAs(SubjectTestHelper.SUBJ0, forSubj0).getDescription();
     assertFalse(subj0Description, subj0Description.contains(SECRET));
-    assertFalse(subj0Description, subj0Description.contains("OLD_SECRET_76"));
+    assertFalse(subj0Description, subj0Description.contains("OLD_SECRET_VALUE"));
 
     AuditEntry forSubj1 = valueAuditEntry(AuditTypeBuiltin.ATTRIBUTE_ASSIGN_VALUE_UPDATE);
     forSubj1.setDescription(description);

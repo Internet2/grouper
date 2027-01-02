@@ -22,7 +22,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * Security issue trustedJwtSubjectSourceClaim: a trusted JWT's subjectSourceId claim used to
+ * GRP-7577: a trusted JWT's subjectSourceId claim used to
  * replace the configured grouper.jwt.trusted.&lt;configId&gt;.subjectSourceIds (so a token could
  * name g:isa and log in as GrouperSystem), and it did so by changing the live set of the cached
  * config, so later tokens on the same config were looked up in the attacker's source too.

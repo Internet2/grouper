@@ -162,7 +162,7 @@ public class GrouperMcpAlternateNameScopeTest extends GrouperTest {
   }
 
   /**
-   * the write-up's reproduction: group_delete by the old name is refused, the group stays
+   * the reported reproduction: group_delete by the old name is refused, the group stays
    */
   public void testGroupDeleteByOldNameDenied() {
     GrouperSession session = GrouperSession.start(SubjectTestHelper.SUBJ0);

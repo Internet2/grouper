@@ -38,7 +38,7 @@ public class LdapGroupDnOverrideGuardTest extends GrouperTest {
   private static final String INSIDE_DN = "cn=myGroup,ou=grouperGroups,dc=example,dc=edu";
 
   /** wheel group made by this test */
-  private static final String WHEEL_GROUP = "etc:wheel201";
+  private static final String WHEEL_GROUP = "etc:wheelDnOverride";
 
   /**
    * @param args
@@ -74,7 +74,7 @@ public class LdapGroupDnOverrideGuardTest extends GrouperTest {
    */
   private static LdapSync ldapSync(boolean bushy, String baseDn) {
     LdapSync ldapSync = new LdapSync();
-    ldapSync.setConfigId("ldapProv201");
+    ldapSync.setConfigId("ldapProvDnOverride");
     LdapSyncConfiguration configuration = (LdapSyncConfiguration) ldapSync.retrieveGrouperProvisioningConfiguration();
     configuration.setAllowLdapGroupDnOverride(true);
     configuration.setGroupSearchBaseDn(baseDn);

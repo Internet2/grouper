@@ -58,8 +58,8 @@ import junit.textui.TestRunner;
  * the membership gets the end date and one audit row with the old and new disabled time, by that
  * user.</p>
  *
- * <p>Setup (this test's own, removed at the end): jdbc subject secPatch58u; folder secPatch58
- * with g1 (test.subject.0 UPDATE+READ) and g2 (test.subject.0 READ only), secPatch58u a member of
+ * <p>Setup (this test's own, removed at the end): jdbc subject importDateAuditCheckU; folder importDateAuditCheck
+ * with g1 (test.subject.0 UPDATE+READ) and g2 (test.subject.0 READ only), importDateAuditCheckU a member of
  * both.  test.subject.0 is not wheel locally.</p>
  *
  * <p>Runs only with junit.test.tomcat=true.  Extends TestCase (not GrouperTest, which
@@ -69,7 +69,7 @@ import junit.textui.TestRunner;
 public class UiV2GroupImportDateAuditHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch58";
+  private static final String STEM_NAME = "importDateAuditCheck";
 
   /** group the importing user can update */
   private static final String G1_NAME = STEM_NAME + ":g1";
@@ -81,7 +81,7 @@ public class UiV2GroupImportDateAuditHttpTest extends TestCase {
   private static final String IMPORT_USER = "test.subject.0";
 
   /** existing member whose dates the import changes (jdbc row this test inserts) */
-  private static final String MEMBER = "secPatch58u";
+  private static final String MEMBER = "importDateAuditCheckU";
 
   /**
    * @param args
@@ -326,7 +326,7 @@ public class UiV2GroupImportDateAuditHttpTest extends TestCase {
   /**
    * delete the groups, folder, this test's audit rows, and the subject
    */
-  private static void cleanUp58() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       for (String groupName : new String[] {G1_NAME, G2_NAME}) {
@@ -349,7 +349,7 @@ public class UiV2GroupImportDateAuditHttpTest extends TestCase {
         try {
           HibernateSession.bySqlStatic().executeSql("delete from grouper_members where id = ?", listOf(memberId));
         } catch (RuntimeException re) {
-          System.out.println("secPatch58: member row " + memberId + " still referenced, left in place: " + re.getMessage());
+          System.out.println("importDateAuditCheck: member row " + memberId + " still referenced, left in place: " + re.getMessage());
         }
       }
     } finally {
@@ -396,7 +396,7 @@ public class UiV2GroupImportDateAuditHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp58();
+    cleanUp();
     try {
       String g1Id;
       String g2Id;
@@ -485,7 +485,7 @@ public class UiV2GroupImportDateAuditHttpTest extends TestCase {
       assertEquals("g2 still unchanged", Arrays.asList((String)null), disabledTimestamps(G2_NAME));
 
     } finally {
-      cleanUp58();
+      cleanUp();
     }
   }
 

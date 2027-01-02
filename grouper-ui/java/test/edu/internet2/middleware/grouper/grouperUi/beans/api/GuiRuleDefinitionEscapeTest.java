@@ -37,7 +37,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue rulesEmailRecipientStoredXss: the Rules screens build their result, check and
+ * <p>GRP-7582: the Rules screens build their result, check and
  * condition text from externalized text templates that interpolated stored rule arguments (e.g.
  * the send-email recipient, thenEnumArg0) without HTML escaping, so a delegated rules author
  * could store markup that runs in the viewer's session.  After the fix the nine templates wrap the

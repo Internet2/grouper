@@ -44,7 +44,7 @@ import junit.textui.TestRunner;
  * Security advisory C3 (gshTemplateFileUploadPathTraversal), HTTP check against the running local UI:
  * a real multipart POST to UiV2Template.customTemplateExecute (through the UI filter chain and
  * GrouperRequestWrapper) for a V1 template with one FILE input.  An ordinary upload runs the
- * template; an upload named ../secPatch05proof-uuid.txt lands only as a sanitized name inside a
+ * template; an upload named ../tmplUploadPathProof-uuid.txt lands only as a sanitized name inside a
  * new grouperGshTemplateUpload* directory, never directly in java.io.tmpdir; and when the user may
  * not run the template (securityRunType=wheel) nothing is written at all.
  * GshTemplateFileUploadTest calls the two halves of GshTemplateFileUpload.writeUploadAfterAuthorization
@@ -53,9 +53,9 @@ import junit.textui.TestRunner;
  * <p>Tomcat and this JVM run as the same OS user with no java.io.tmpdir override, so they share
  * java.io.tmpdir; the ordinary upload shows that (its file appears there, unless advisory C3 already deleted it).</p>
  *
- * <p>Setup (this test's own, removed at the end): folder test:secPatch05 (test.subject.0 CREATE, so
+ * <p>Setup (this test's own, removed at the end): folder test:tmplUploadPath (test.subject.0 CREATE, so
  * the user can find it) and the GSH template
- * config grouperGshTemplate.secPatch05.* (database config, grouper.properties); the upload files
+ * config grouperGshTemplate.tmplUploadPath.* (database config, grouper.properties); the upload files
  * and their temp directories, found by this run's unique names.</p>
  *
  * <p>Runs only with junit.test.tomcat=true.  Extends TestCase (not GrouperTest, which
@@ -65,10 +65,10 @@ import junit.textui.TestRunner;
 public class GshTemplateFileUploadHttpTest extends TestCase {
 
   /** folder this test creates and deletes, the template owner */
-  private static final String STEM_NAME = "test:secPatch05";
+  private static final String STEM_NAME = "test:tmplUploadPath";
 
   /** template config id */
-  private static final String TEMPLATE_ID = "secPatch05";
+  private static final String TEMPLATE_ID = "tmplUploadPath";
 
   /** user running the template: not wheel */
   private static final String USER = "test.subject.0";
@@ -80,7 +80,7 @@ public class GshTemplateFileUploadHttpTest extends TestCase {
   private static final String[][] TEMPLATE_CONFIG = {
     {"enabled", "true"},
     {"templateType", "gsh"},
-    {"templateName", "secPatch05 upload traversal test"},
+    {"templateName", "tmplUploadPath upload traversal test"},
     {"templateDescription", "security advisory C3 http test"},
     {"runAsType", "currentUser"},
     {"securityRunType", "everyone"},
@@ -275,7 +275,7 @@ public class GshTemplateFileUploadHttpTest extends TestCase {
    */
   private static SimpleHttpResponse postMultipart(UiSession session, String path, Map<String, String> fields,
       String fileField, String fileName, String content) throws Exception {
-    String boundary = "----secPatch05" + UUID.randomUUID().toString().replace("-", "");
+    String boundary = "----tmplUploadPath" + UUID.randomUUID().toString().replace("-", "");
     ByteArrayOutputStream body = new ByteArrayOutputStream();
     StringBuilder text = new StringBuilder();
     for (Map.Entry<String, String> field : fields.entrySet()) {
@@ -352,7 +352,7 @@ public class GshTemplateFileUploadHttpTest extends TestCase {
   // ---------------------------------------------------------------- config and data
 
   /**
-   * @param key after grouperGshTemplate.secPatch05.
+   * @param key after grouperGshTemplate.tmplUploadPath.
    * @param value
    */
   private static void storeTemplateConfig(String key, String value) {
@@ -427,9 +427,9 @@ public class GshTemplateFileUploadHttpTest extends TestCase {
       SimpleHttpResponse ordinary = null;
       String ordinaryName = null;
       for (int i = 0; i < 20; i++) {
-        ordinaryName = "secPatch05ordinary-" + runId + "-" + i + ".txt";
+        ordinaryName = "tmplUploadPathOrdinary-" + runId + "-" + i + ".txt";
         uploadedNames.add(ordinaryName);
-        ordinary = postMultipart(user, executePath, fields, fileField, ordinaryName, "harmless secPatch05 content");
+        ordinary = postMultipart(user, executePath, fields, fileField, ordinaryName, "harmless tmplUploadPath content");
         if (ordinary.body().contains("Finished")) {
           break;
         }
@@ -444,9 +444,9 @@ public class GshTemplateFileUploadHttpTest extends TestCase {
       assertFalse("ordinary upload not directly in java.io.tmpdir", new File(tmpDir(), ordinaryName).exists());
 
       // step 2 (attack): ../ in the multipart file name
-      String proofName = "secPatch05proof-" + runId + ".txt";
+      String proofName = "tmplUploadPathProof-" + runId + ".txt";
       uploadedNames.add(proofName);
-      SimpleHttpResponse traversal = postMultipart(user, executePath, fields, fileField, "../" + proofName, "secPatch05 proof");
+      SimpleHttpResponse traversal = postMultipart(user, executePath, fields, fileField, "../" + proofName, "tmplUploadPath proof");
       assertEquals("traversal upload: " + describe(traversal), 200, traversal.statusCode());
       assertFalse("nothing directly in java.io.tmpdir", new File(tmpDir(), proofName).exists());
       // the fix keeps the basename on disk (GRP-6178) inside a new temp dir, and the template still runs
@@ -464,9 +464,9 @@ public class GshTemplateFileUploadHttpTest extends TestCase {
       storeTemplateConfig("securityRunType", "wheel");
       SimpleHttpResponse refusedOrdinary = null;
       for (int i = 0; i < 20; i++) {
-        String name = "secPatch05wait-" + runId + "-" + i + ".txt";
+        String name = "tmplUploadPathWait-" + runId + "-" + i + ".txt";
         uploadedNames.add(name);
-        refusedOrdinary = postMultipart(user, executePath, fields, fileField, name, "harmless secPatch05 content");
+        refusedOrdinary = postMultipart(user, executePath, fields, fileField, name, "harmless tmplUploadPath content");
         if (!refusedOrdinary.body().contains("Finished")) {
           break;
         }
@@ -475,11 +475,11 @@ public class GshTemplateFileUploadHttpTest extends TestCase {
       assertFalse("wheel-only template refused for " + USER + ": " + describe(refusedOrdinary),
           refusedOrdinary.body().contains("Finished"));
 
-      String deniedName = "secPatch05denied-" + runId + ".txt";
+      String deniedName = "tmplUploadPathDenied-" + runId + ".txt";
       uploadedNames.add(deniedName);
-      SimpleHttpResponse denied = postMultipart(user, executePath, fields, fileField, "../" + deniedName, "secPatch05 denied");
+      SimpleHttpResponse denied = postMultipart(user, executePath, fields, fileField, "../" + deniedName, "tmplUploadPath denied");
       assertFalse("template denied: " + describe(denied), denied.body().contains("Finished"));
-      System.out.println("secPatch05 denied response: " + describe(denied).substring(0, Math.min(400, describe(denied).length())));
+      System.out.println("tmplUploadPath denied response: " + describe(denied).substring(0, Math.min(400, describe(denied).length())));
       assertEquals("no file written at all when the user may not run the template: " + findUploads(deniedName),
           0, findUploads(deniedName).size());
       String ordinaryDenied = uploadedNames.get(uploadedNames.size() - 2);

@@ -60,7 +60,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local WS (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running WS uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch114 (deleted at the end), and test.subject.2 is added to
+ * folder test:requestBodyCheck (deleted at the end), and test.subject.2 is added to
  * ws.client.user.group.name (only if it was not a member, and removed again at the end).
  * The WS log line (one WARN, no body) goes to the Tomcat console and is not checked here.</p>
  *
@@ -69,7 +69,7 @@ import junit.textui.TestRunner;
 public class WsRestRequestBodyHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch114";
+  private static final String STEM_NAME = "test:requestBodyCheck";
 
   /** group the valid request reads */
   private static final String GROUP_NAME = STEM_NAME + ":group";
@@ -87,7 +87,7 @@ public class WsRestRequestBodyHttpTest extends TestCase {
   private static final int DEFAULT_MAX_REQUEST_BODY_BYTES = 100000000;
 
   /** marker in the malformed body, must not come back in the response */
-  private static final String MARKER = "SECPATCH114MARKER";
+  private static final String MARKER = "REQUESTBODYCHECKMARKER";
 
   /** subjects this test added to ws.client.user.group.name, removed in finally */
   private final List<Subject> addedToWsClients = new ArrayList<Subject>();

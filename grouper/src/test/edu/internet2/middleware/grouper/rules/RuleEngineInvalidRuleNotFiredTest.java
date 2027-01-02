@@ -82,10 +82,10 @@ public class RuleEngineInvalidRuleNotFiredTest extends GrouperTest {
     Group controlOwner = null;
     Group controlWatched = null;
     try {
-      owner = newGroup(rootSession, "test179:owner");
-      watched = newGroup(rootSession, "test179:watched");
-      controlOwner = newGroup(rootSession, "test179:controlOwner");
-      controlWatched = newGroup(rootSession, "test179:controlWatched");
+      owner = newGroup(rootSession, "ruleNotFiredCheck:owner");
+      watched = newGroup(rootSession, "ruleNotFiredCheck:watched");
+      controlOwner = newGroup(rootSession, "ruleNotFiredCheck:controlOwner");
+      controlWatched = newGroup(rootSession, "ruleNotFiredCheck:controlWatched");
       owner.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.ADMIN, false);
       watched.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.ADMIN, false);
       grantRuleAttributeDefs(SubjectTestHelper.SUBJ1);
@@ -113,14 +113,14 @@ public class RuleEngineInvalidRuleNotFiredTest extends GrouperTest {
     try {
       RuleEngine.clearRuleEngineCache();
 
-      controlWatched = GroupFinder.findByName(rootSession, "test179:controlWatched", true);
+      controlWatched = GroupFinder.findByName(rootSession, "ruleNotFiredCheck:controlWatched", true);
       controlWatched.addMember(SubjectTestHelper.SUBJ3, false);
-      controlOwner = GroupFinder.findByName(rootSession, "test179:controlOwner", true);
+      controlOwner = GroupFinder.findByName(rootSession, "ruleNotFiredCheck:controlOwner", true);
       assertTrue("control: a valid rule fires", controlOwner.hasImmediateMember(SubjectTestHelper.SUBJ3));
 
-      watched = GroupFinder.findByName(rootSession, "test179:watched", true);
+      watched = GroupFinder.findByName(rootSession, "ruleNotFiredCheck:watched", true);
       watched.addMember(SubjectTestHelper.SUBJ2, false);
-      owner = GroupFinder.findByName(rootSession, "test179:owner", true);
+      owner = GroupFinder.findByName(rootSession, "ruleNotFiredCheck:owner", true);
       assertFalse("an INVALID rule must not fire", owner.hasImmediateMember(SubjectTestHelper.SUBJ2));
     } finally {
       GrouperSession.stopQuietly(rootSession);
@@ -137,15 +137,15 @@ public class RuleEngineInvalidRuleNotFiredTest extends GrouperTest {
 
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      final Group owner = newGroup(rootSession, "test179:missingOwner");
-      Group watched = newGroup(rootSession, "test179:missingWatched");
+      final Group owner = newGroup(rootSession, "ruleNotFiredCheck:missingOwner");
+      Group watched = newGroup(rootSession, "ruleNotFiredCheck:missingWatched");
 
       ThreadLocal<Boolean> inValidate = GrouperAttributeAssignValueRulesConfigHook.getThreadLocalInValidateRule();
       inValidate.set(true);
       try {
         AttributeAssign attributeAssign = owner.getAttributeDelegate().addAttribute(RuleUtils.ruleAttributeDefName()).getAttributeAssign();
         attributeAssign.getAttributeValueDelegate().assignValue(RuleUtils.ruleActAsSubjectSourceIdName(), SubjectTestHelper.SUBJ0.getSourceId());
-        attributeAssign.getAttributeValueDelegate().assignValue(RuleUtils.ruleActAsSubjectIdName(), "noSuchSubject179");
+        attributeAssign.getAttributeValueDelegate().assignValue(RuleUtils.ruleActAsSubjectIdName(), "noSuchSubject");
         attributeAssign.getAttributeValueDelegate().assignValue(RuleUtils.ruleCheckTypeName(), RuleCheckType.membershipAdd.name());
         attributeAssign.getAttributeValueDelegate().assignValue(RuleUtils.ruleCheckOwnerNameName(), watched.getName());
         attributeAssign.getAttributeValueDelegate().assignValue(RuleUtils.ruleThenEnumName(), RuleThenEnum.addMemberToOwnerGroup.name());

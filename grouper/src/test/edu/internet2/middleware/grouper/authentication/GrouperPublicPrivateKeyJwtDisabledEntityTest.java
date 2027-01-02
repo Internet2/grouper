@@ -235,7 +235,7 @@ public class GrouperPublicPrivateKeyJwtDisabledEntityTest extends GrouperTest {
    * request, while the subject is still cached, and records a failed use
    */
   public void testDisabledFlagDenied() {
-    Group entity = newEntity("test108:entityA");
+    Group entity = newEntity("disabledEntityJwt:entityA");
     Holder holder = newCredential(entity.toSubject(), "localEntity");
 
     Subject subject = authenticate(holder);
@@ -256,7 +256,7 @@ public class GrouperPublicPrivateKeyJwtDisabledEntityTest extends GrouperTest {
    * enabled flag F with no dates: denied.
    */
   public void testDisabledDateWithoutDaemonDenied() {
-    Group entity = newEntity("test108:entityB");
+    Group entity = newEntity("disabledEntityJwt:entityB");
     Holder holder = newCredential(entity.toSubject(), "localEntity");
     assertNotNull(authenticate(holder));
 
@@ -276,7 +276,7 @@ public class GrouperPublicPrivateKeyJwtDisabledEntityTest extends GrouperTest {
    * @throws Exception
    */
   public void testFutureDates() throws Exception {
-    Group entity = newEntity("test108:entityC");
+    Group entity = newEntity("disabledEntityJwt:entityC");
     Holder holder = newCredential(entity.toSubject(), "localEntity");
 
     setEntityStateInDb(entity, "T", null, System.currentTimeMillis() + 3000);
@@ -292,7 +292,7 @@ public class GrouperPublicPrivateKeyJwtDisabledEntityTest extends GrouperTest {
    * deleted entity: denied (even while its subject is still in the decode cache)
    */
   public void testDeletedEntityDenied() {
-    Group entity = newEntity("test108:entityD");
+    Group entity = newEntity("disabledEntityJwt:entityD");
     Holder holder = newCredential(entity.toSubject(), "localEntity");
     assertNotNull(authenticate(holder));
 
@@ -317,13 +317,13 @@ public class GrouperPublicPrivateKeyJwtDisabledEntityTest extends GrouperTest {
     assertNull("a person is not a local entity", authenticate(person));
 
     // a normal group (g:gsa source)
-    Group group = new GroupSave(this.grouperSession).assignName("test108:normalGroup")
+    Group group = new GroupSave(this.grouperSession).assignName("disabledEntityJwt:normalGroup")
         .assignCreateParentStemsIfNotExist(true).save();
     Holder groupHolder = newCredential(group.toSubject(), "localEntity");
     assertNull("a normal group is not a local entity", authenticate(groupHolder));
 
     // a local entity, but the credential row is not a localEntity key
-    Group entity = newEntity("test108:entityE");
+    Group entity = newEntity("disabledEntityJwt:entityE");
     Holder wrongType = newCredential(entity.toSubject(), "person");
     assertNull("credential entity type must be localEntity", authenticate(wrongType));
   }

@@ -53,7 +53,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch106 with one group with direct attestation, test.subject.0 READ+UPDATE,
+ * folder test:attestAdminCheck with one group with direct attestation, test.subject.0 READ+UPDATE,
  * test.subject.1 ADMIN; group and folder are deleted at the end.</p>
  *
  * <p>Login is the UI's form login as test.subject.0/pass and test.subject.1/pass (local dev),
@@ -63,10 +63,10 @@ import junit.textui.TestRunner;
 public class AttestationEditAdminBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch106";
+  private static final String STEM_NAME = "test:attestAdminCheck";
 
   /** group with attestation settings */
-  private static final String GROUP_NAME = STEM_NAME + ":secPatch106grp";
+  private static final String GROUP_NAME = STEM_NAME + ":attestAdminCheckGrp";
 
   /** menu item that opens the edit settings form: href holds the operation on 6.x/7.x, but 4.x has
    * href="#" with the operation only in onclick (guiV2link), so match onclick, which every release has */

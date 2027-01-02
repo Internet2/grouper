@@ -52,7 +52,7 @@ import junit.textui.TestRunner;
  * validator directly; this test covers what it cannot: the UI handlers calling it with the
  * logged-in subject, checked against the attribute rows the running UI wrote.
  *
- * <p>Setup (this test's own, removed at the end): folder test:secPatch01 with group a
+ * <p>Setup (this test's own, removed at the end): folder test:wfAuthorCheck with group a
  * (test.subject.0 ADMIN, owns the workflows) and group c (test.subject.0 UPDATE).  Workflow is off
  * by default (advisory H1), so workflow.enable=true goes in the database config for the test and the
  * prior value is restored at the end.</p>
@@ -64,7 +64,7 @@ import junit.textui.TestRunner;
 public class WorkflowConfigAuthorHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch01";
+  private static final String STEM_NAME = "test:wfAuthorCheck";
 
   /** owner group of the workflows, test.subject.0 ADMIN */
   private static final String GROUP_A_NAME = STEM_NAME + ":a";
@@ -76,10 +76,10 @@ public class WorkflowConfigAuthorHttpTest extends TestCase {
   private static final String AUTHOR = "test.subject.0";
 
   /** workflow config id of the refused add (never saved) */
-  private static final String WHEEL_CONFIG_ID = "secPatch01wheel";
+  private static final String WHEEL_CONFIG_ID = "wfAuthorCheckWheel";
 
   /** workflow config id of the allowed add */
-  private static final String OK_CONFIG_ID = "secPatch01ok";
+  private static final String OK_CONFIG_ID = "wfAuthorCheckOk";
 
   /**
    * @param args
@@ -447,7 +447,7 @@ public class WorkflowConfigAuthorHttpTest extends TestCase {
       String editPath = "/grouperUi/app/UiV2GrouperWorkflow.workflowConfigEditSubmit?groupId=" + enc(groupAId);
 
       // step 1 (attack): complete state assigns to the wheel group, by name
-      SimpleHttpResponse wheelAdd = author.postAjax(addPath, formBody(groupAId, WHEEL_CONFIG_ID, "secPatch01 wheel",
+      SimpleHttpResponse wheelAdd = author.postAjax(addPath, formBody(groupAId, WHEEL_CONFIG_ID, "wfAuthorCheck wheel",
           approvalsAssigningTo(groupAId, wheelGroupName)));
       assertAuthorError(wheelAdd, "add assigning to the wheel group", wheelGroupName);
       assertFalse("refused config not saved", workflowValuesOnGroup(groupAId).contains(WHEEL_CONFIG_ID));
@@ -455,7 +455,7 @@ public class WorkflowConfigAuthorHttpTest extends TestCase {
 
       // step 2 (control): assigns to group c, where the author has UPDATE
       String okApprovals = approvalsAssigningTo(groupAId, groupCId);
-      SimpleHttpResponse okAdd = author.postAjax(addPath, formBody(groupAId, OK_CONFIG_ID, "secPatch01 ok", okApprovals));
+      SimpleHttpResponse okAdd = author.postAjax(addPath, formBody(groupAId, OK_CONFIG_ID, "wfAuthorCheck ok", okApprovals));
       assertSuccessMessage(okAdd, "add assigning to group c");
       List<String> afterAdd = workflowValuesOnGroup(groupAId);
       assertTrue("config saved: " + afterAdd, afterAdd.contains(OK_CONFIG_ID));
@@ -466,11 +466,11 @@ public class WorkflowConfigAuthorHttpTest extends TestCase {
       assertTrue("saved approvals assign to group c: " + afterAdd, approvalsWithC);
 
       // step 3 (control): edit, nothing changed
-      SimpleHttpResponse sameEdit = author.postAjax(editPath, formBody(groupAId, OK_CONFIG_ID, "secPatch01 ok", okApprovals));
+      SimpleHttpResponse sameEdit = author.postAjax(editPath, formBody(groupAId, OK_CONFIG_ID, "wfAuthorCheck ok", okApprovals));
       assertSuccessMessage(sameEdit, "unchanged edit");
 
       // attack on edit: switch the stored assignToGroup to the wheel group, by uuid
-      SimpleHttpResponse wheelEdit = author.postAjax(editPath, formBody(groupAId, OK_CONFIG_ID, "secPatch01 ok",
+      SimpleHttpResponse wheelEdit = author.postAjax(editPath, formBody(groupAId, OK_CONFIG_ID, "wfAuthorCheck ok",
           approvalsAssigningTo(groupAId, wheelGroupId)));
       assertAuthorError(wheelEdit, "edit assigning to the wheel group", wheelGroupId);
       List<String> afterEdit = workflowValuesOnGroup(groupAId);

@@ -40,13 +40,13 @@ import junit.textui.TestRunner;
 public class ExternalSystemCredentialHandlingTest extends GrouperTest {
 
   /** recognizable secret values so a leak is easy to find */
-  private static final String SECRET_VALUE = "secPatchCredSecretValue";
+  private static final String SECRET_VALUE = "extSysCredSecretValue";
 
   /** ESB consumer name used by the tests, config rows for it are removed in tearDown */
-  private static final String ESB_CONSUMER = "secPatchCredesb";
+  private static final String ESB_CONSUMER = "extSysCredEsb";
 
   /** TeamDynamix config id used by the classification tests (not the mock one) */
-  private static final String TDX_CONFIG_ID = "secPatchCredtdx";
+  private static final String TDX_CONFIG_ID = "extSysCredTdx";
 
   /**
    * @param args

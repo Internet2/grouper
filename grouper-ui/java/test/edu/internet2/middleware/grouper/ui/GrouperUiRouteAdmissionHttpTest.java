@@ -57,7 +57,7 @@ import junit.textui.TestRunner;
  *
  * <p>require.group.for.logins is global, and other tests may use the same Tomcat at the same
  * time, so the login group holds GrouperSystem and test.subject.0-9 (everyone who can log in
- * locally), and the excluded subject is this test's own secPatch21user (jdbc subject row and a UI
+ * locally), and the excluded subject is this test's own routeAdmitCheckUser (jdbc subject row and a UI
  * password row, both removed at the end).  Cleanup removes the config first, waits until the UI
  * admits the excluded subject again, and only then deletes the group, so the UI never points at a
  * missing login group.</p>
@@ -65,16 +65,16 @@ import junit.textui.TestRunner;
 public class GrouperUiRouteAdmissionHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch21";
+  private static final String STEM_NAME = "routeAdmitCheck";
 
   /** login group */
   private static final String GROUP_NAME = STEM_NAME + ":allowed";
 
   /** subject outside the login group (jdbc subject row this test inserts) */
-  private static final String EXCLUDED_USER = "secPatch21user";
+  private static final String EXCLUDED_USER = "routeAdmitCheckUser";
 
   /** UI password of the excluded subject (local test value, row deleted at the end) */
-  private static final String EXCLUDED_PASS = "secPatch21pass";
+  private static final String EXCLUDED_PASS = "routeAdmitCheckPass";
 
   /** subject inside the login group */
   private static final String ALLOWED_USER = "test.subject.1";
@@ -302,8 +302,8 @@ public class GrouperUiRouteAdmissionHttpTest extends TestCase {
   /**
    * insert the excluded subject, give it a UI password, make the login group, set the config
    */
-  private static void setUp21() {
-    cleanUp21Data();
+  private static void setUpData() {
+    cleanUpData();
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       // the excluded subject: a jdbc subject row like test.subject.N
@@ -335,7 +335,7 @@ public class GrouperUiRouteAdmissionHttpTest extends TestCase {
   /**
    * remove the config (this test is the only one that sets it)
    */
-  private static void deleteConfig21() {
+  private static void deleteConfig() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       new GrouperDbConfig().configFileName("grouper-ui.properties").propertyName(REQUIRE_GROUP_KEY).delete();
@@ -349,7 +349,7 @@ public class GrouperUiRouteAdmissionHttpTest extends TestCase {
   /**
    * delete the group, folder, password and subject this test created
    */
-  private static void cleanUp21Data() {
+  private static void cleanUpData() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Group group = GroupFinder.findByName(rootSession, GROUP_NAME, false);
@@ -379,7 +379,7 @@ public class GrouperUiRouteAdmissionHttpTest extends TestCase {
         try {
           HibernateSession.bySqlStatic().executeSql("delete from grouper_members where id = ?", listOf(memberId));
         } catch (RuntimeException re) {
-          System.out.println("secPatch21: member row " + memberId + " still referenced, left in place: " + re.getMessage());
+          System.out.println("routeAdmitCheck: member row " + memberId + " still referenced, left in place: " + re.getMessage());
         }
       }
     } finally {
@@ -411,7 +411,7 @@ public class GrouperUiRouteAdmissionHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    setUp21();
+    setUpData();
     try {
       // the UI reads database config through a cache; wait until it enforces the login group
       boolean enforced = false;
@@ -486,7 +486,7 @@ public class GrouperUiRouteAdmissionHttpTest extends TestCase {
           selfRegisterAjax.body().startsWith("{") && selfRegisterAjax.body().contains("\"actions\""));
 
     } finally {
-      deleteConfig21();
+      deleteConfig();
       // do not delete the login group while the UI may still require it
       boolean released = false;
       for (int i = 0; i < 20 && !released; i++) {
@@ -500,9 +500,9 @@ public class GrouperUiRouteAdmissionHttpTest extends TestCase {
         }
       }
       if (!released) {
-        System.out.println("secPatch21: UI still enforced the login group after 100 s; deleting it anyway");
+        System.out.println("routeAdmitCheck: UI still enforced the login group after 100 s; deleting it anyway");
       }
-      cleanUp21Data();
+      cleanUpData();
     }
   }
 

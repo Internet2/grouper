@@ -79,10 +79,10 @@ public class GrouperLoaderDiagnosticsReportHtmlTest extends TestCase {
    * markup in data is escaped, the labels stay
    */
   public void testDataEscaped() {
-    String payload = "select 1 /* <img id=secPatch159xss src=x onerror=alert(159)> */ from dual";
+    String payload = "select 1 /* <img id=loaderDiagReportXss src=x onerror=alert(1)> */ from dual";
     String safe = GrouperLoaderDiagnosticsReportHtml.toSafeHtml(report(payload));
     assertFalse(safe, safe.contains("<img"));
-    assertTrue(safe, safe.contains("&lt;img id=secPatch159xss src=x onerror=alert(159)&gt;"));
+    assertTrue(safe, safe.contains("&lt;img id=loaderDiagReportXss src=x onerror=alert(1)&gt;"));
     assertTrue(safe, safe.startsWith("<pre>\n<font color='green'>SUCCESS:</font> "));
     assertTrue(safe, safe.contains("<font color='blue'>NOTE:</font> SQL group query is set to &#39;select 1"));
     assertTrue(safe, safe.contains("<font color='gren'>SUCCESS:</font> z"));
@@ -93,7 +93,7 @@ public class GrouperLoaderDiagnosticsReportHtmlTest extends TestCase {
    * data cannot close the pre element or open a script
    */
   public void testDataCannotCloseReport() {
-    String safe = GrouperLoaderDiagnosticsReportHtml.toSafeHtml(report("</pre><script>alert(159)</script><pre>"));
+    String safe = GrouperLoaderDiagnosticsReportHtml.toSafeHtml(report("</pre><script>alert(1)</script><pre>"));
     assertFalse(safe, safe.contains("<script"));
     assertEquals("only the report's own pre end tag: " + safe, safe.length() - "</pre>".length(), safe.indexOf("</pre>"));
     assertEquals("only the report's own pre start tag: " + safe, 0, safe.lastIndexOf("<pre>"));
@@ -105,9 +105,9 @@ public class GrouperLoaderDiagnosticsReportHtmlTest extends TestCase {
    */
   public void testFontTagWithAttributesStaysEscaped() {
     String safe = GrouperLoaderDiagnosticsReportHtml.toSafeHtml(
-        report("<font color='red' onmouseover='alert(159)'>x</font><font color=\"red\">y"));
+        report("<font color='red' onmouseover='alert(1)'>x</font><font color=\"red\">y"));
     assertFalse(safe, safe.contains("onmouseover='"));
-    assertTrue(safe, safe.contains("&lt;font color=&#39;red&#39; onmouseover=&#39;alert(159)&#39;&gt;"));
+    assertTrue(safe, safe.contains("&lt;font color=&#39;red&#39; onmouseover=&#39;alert(1)&#39;&gt;"));
     assertTrue(safe, safe.contains("&lt;font color=&quot;red&quot;&gt;y"));
   }
 
@@ -115,8 +115,8 @@ public class GrouperLoaderDiagnosticsReportHtmlTest extends TestCase {
    * already escaped text in data is shown as written (not decoded into markup)
    */
   public void testEntitiesInDataNotDecoded() {
-    String safe = GrouperLoaderDiagnosticsReportHtml.toSafeHtml(report("&lt;img src=x onerror=alert(159)&gt; & \"q\""));
-    assertTrue(safe, safe.contains("&amp;lt;img src=x onerror=alert(159)&amp;gt; &amp; &quot;q&quot;"));
+    String safe = GrouperLoaderDiagnosticsReportHtml.toSafeHtml(report("&lt;img src=x onerror=alert(1)&gt; & \"q\""));
+    assertTrue(safe, safe.contains("&amp;lt;img src=x onerror=alert(1)&amp;gt; &amp; &quot;q&quot;"));
     assertFalse(safe, safe.contains("<img"));
   }
 

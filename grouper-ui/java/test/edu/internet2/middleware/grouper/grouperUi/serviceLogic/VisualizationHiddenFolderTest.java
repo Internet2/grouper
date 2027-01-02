@@ -40,7 +40,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue visualizationHiddenChildFolders: with "show folders" on, the visualization
+ * <p>GRP-7579: with "show folders" on, the visualization
  * graph (RelationGraph.buildChildNodes) added every child folder of a folder node from
  * Stem.getChildStems(), which reads the folder table with no privilege check, so any user who
  * could see a folder got the names, ids and descriptions of every folder below it.  And before
@@ -52,7 +52,7 @@ import junit.textui.TestRunner;
  * same harness as UiV2StemViewHiddenFolderTest).  Same file for every release (Java 8 syntax for
  * 2.6.19).  Goes in grouper-ui/java/test/edu/internet2/middleware/grouper/grouperUi/serviceLogic/</p>
  *
- * <p>Setup: test:vis167 with child folders shown (a group in it SUBJ0 can VIEW) and hidden (a
+ * <p>Setup: test:visHidden with child folders shown (a group in it SUBJ0 can VIEW) and hidden (a
  * group SUBJ0 cannot see), and hidden:deeper.  SUBJ0 has no naming privilege anywhere.  GrouperAll
  * has no naming privilege on these folders.</p>
  */
@@ -102,11 +102,11 @@ public class VisualizationHiddenFolderTest extends GrouperTest {
         .put("security.folders.are.viewable.by.all", "false");
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.top = new StemSave(grouperSession).assignName("test:vis167").assignCreateParentStemsIfNotExist(true).save();
-      this.shown = new StemSave(grouperSession).assignName("test:vis167:shown").save();
-      this.hidden = new StemSave(grouperSession).assignName("test:vis167:hidden")
-          .assignDisplayExtension("HIDDEN_FOLDER_167").assignDescription("secret description 167").save();
-      this.deeper = new StemSave(grouperSession).assignName("test:vis167:hidden:deeper").save();
+      this.top = new StemSave(grouperSession).assignName("test:visHidden").assignCreateParentStemsIfNotExist(true).save();
+      this.shown = new StemSave(grouperSession).assignName("test:visHidden:shown").save();
+      this.hidden = new StemSave(grouperSession).assignName("test:visHidden:hidden")
+          .assignDisplayExtension("HIDDEN_FOLDER_NAME").assignDescription("secret description").save();
+      this.deeper = new StemSave(grouperSession).assignName("test:visHidden:hidden:deeper").save();
 
       // make sure nothing is visible to everyone, whatever the create-grant-all config says
       for (Stem stem : new Stem[] {this.top, this.shown, this.hidden, this.deeper}) {
@@ -116,13 +116,13 @@ public class VisualizationHiddenFolderTest extends GrouperTest {
       }
 
       // SUBJ0 can see a group in shown, so shown and its parents are visible to SUBJ0
-      Group shownGroup = new GroupSave(grouperSession).assignName("test:vis167:shown:group").save();
+      Group shownGroup = new GroupSave(grouperSession).assignName("test:visHidden:shown:group").save();
       shownGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
       shownGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       shownGroup.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.VIEW, false);
 
       // nothing in hidden that SUBJ0 can see
-      Group hiddenGroup = new GroupSave(grouperSession).assignName("test:vis167:hidden:deeper:group").save();
+      Group hiddenGroup = new GroupSave(grouperSession).assignName("test:visHidden:hidden:deeper:group").save();
       hiddenGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
       hiddenGroup.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
     } finally {
@@ -146,7 +146,7 @@ public class VisualizationHiddenFolderTest extends GrouperTest {
   // ---------------------------------------------------------------------------------------------
 
   /**
-   * the graph from test:vis167 with folders shown has the child folder SUBJ0 can see, not the
+   * the graph from test:visHidden with folders shown has the child folder SUBJ0 can see, not the
    * hidden one or anything under it
    */
   public void testGraphLeavesOutHiddenChildFolders() {
@@ -177,7 +177,7 @@ public class VisualizationHiddenFolderTest extends GrouperTest {
    */
   public void testStartFolderNeedsView() {
     assertNull("hidden start folder", startObject(SubjectTestHelper.SUBJ0, this.hidden.getUuid()));
-    assertNull("missing start folder", startObject(SubjectTestHelper.SUBJ0, "doesNotExist167"));
+    assertNull("missing start folder", startObject(SubjectTestHelper.SUBJ0, "doesNotExist"));
 
     GrouperObject shownObject = startObject(SubjectTestHelper.SUBJ0, this.shown.getUuid());
     assertNotNull("visible start folder", shownObject);

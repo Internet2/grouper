@@ -55,7 +55,7 @@ import junit.textui.TestRunner;
  * from a stored instance snapshot) before the JSPs print it, and the cleaned form must still work.
  * GrouperWorkflowHtmlSanitizerTest covers the sanitizer; the render path needs a UI request.
  *
- * <p>A workflow config (secPatch57) is stored directly through the API (as one saved before the
+ * <p>A workflow config (wfFormSanitize) is stored directly through the API (as one saved before the
  * fix would be; the API save does not validate) with a form holding an img whose onerror sets the
  * page title, plus a notes textarea.  test.subject.0 opens the initiate form (showJoinGroupForm):
  * no img, title unchanged, notes box present; types notes and submits (the form still works).
@@ -67,7 +67,7 @@ import junit.textui.TestRunner;
  * config (and in this JVM) and restores the prior value at the end.  Runs against the running local
  * UI (Tomcat), so it is skipped unless grouper.properties has junit.test.tomcat=true.  It extends
  * TestCase, not GrouperTest: GrouperTest resets the database, and the running UI uses the
- * same database.  Setup and cleanup are this test's own: folder test:secPatch57 with one group
+ * same database.  Setup and cleanup are this test's own: folder test:wfFormSanitize with one group
  * (its workflow config and instance attributes go with it) and the instance's form snapshot row in
  * grouper_file.  Logins are the UI's form login (GrouperSystem/pass, test.subject.0/pass, local
  * dev).  Uses the raw Playwright API (not GrouperPage) so the same file works on releases without
@@ -76,10 +76,10 @@ import junit.textui.TestRunner;
 public class WorkflowHtmlFormSanitizeBrowserTest extends TestCase {
 
   /** workflow config id (must match ^[a-zA-Z0-9_-]*$) */
-  private static final String WORKFLOW_ID = "secPatch57";
+  private static final String WORKFLOW_ID = "wfFormSanitize";
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch57";
+  private static final String STEM_NAME = "test:wfFormSanitize";
 
   /** group that owns the workflow */
   private static final String GROUP_NAME = STEM_NAME + ":group";
@@ -88,12 +88,12 @@ public class WorkflowHtmlFormSanitizeBrowserTest extends TestCase {
   private static final String XSS_TITLE = "WF_RAW_XSS";
 
   /** the reporter's form: an img with an onerror handler plus the notes textarea */
-  private static final String BAD_FORM = "<p id=\"secPatch57intro\">secPatch57 form</p>"
-      + "<img id=\"secPatch57img\" src=\"x\" onerror=\"document.title='" + XSS_TITLE + "'\">"
-      + "<textarea name=\"notes\" id=\"secPatch57notes\"></textarea>";
+  private static final String BAD_FORM = "<p id=\"wfFormSanitizeIntro\">wfFormSanitize form</p>"
+      + "<img id=\"wfFormSanitizeImg\" src=\"x\" onerror=\"document.title='" + XSS_TITLE + "'\">"
+      + "<textarea name=\"notes\" id=\"wfFormSanitizeNotes\"></textarea>";
 
   /** what test.subject.0 types in the notes box */
-  private static final String NOTES = "secPatch57 notes";
+  private static final String NOTES = "wfFormSanitize notes";
 
   /**
    * @param args
@@ -198,11 +198,11 @@ public class WorkflowHtmlFormSanitizeBrowserTest extends TestCase {
       config.setWorkflowConfigApprovalsString(approvals);
       config.setWorkflowApprovalStates(GrouperWorkflowApprovalStates.buildApprovalStatesFromJsonString(approvals));
       config.setOwnerGroup(group);
-      config.setWorkflowConfigDescription("secPatch57 description");
+      config.setWorkflowConfigDescription("wfFormSanitize description");
       config.setWorkflowConfigEnabled("true");
       config.setWorkflowConfigForm(BAD_FORM);
       config.setWorkflowConfigId(WORKFLOW_ID);
-      config.setWorkflowConfigName("secPatch57 workflow");
+      config.setWorkflowConfigName("wfFormSanitize workflow");
       config.setWorkflowConfigParamsString(paramsString);
       config.setConfigParams(GrouperWorkflowConfigParams.buildParamsFromJsonString(paramsString));
       config.setWorkflowConfigSendEmail(false);
@@ -320,7 +320,7 @@ public class WorkflowHtmlFormSanitizeBrowserTest extends TestCase {
         page.locator("#grouperMainContentDivId img:not(.comboThrobber)").count());
     assertEquals(screen + ": no onerror attribute may remain", 0, page.locator("#grouperMainContentDivId [onerror]").count());
     assertFalse(screen + ": the onerror must not run", XSS_TITLE.equals(page.title()));
-    assertEquals(screen + ": safe form content still shows", 1, page.locator("#secPatch57intro").count());
+    assertEquals(screen + ": safe form content still shows", 1, page.locator("#wfFormSanitizeIntro").count());
   }
 
   // ---------------------------------------------------------------- test
@@ -399,7 +399,7 @@ public class WorkflowHtmlFormSanitizeBrowserTest extends TestCase {
         rootPage.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=UiV2GrouperWorkflow.viewInstance&attributeAssignId="
             + attributeAssignId);
         try {
-          rootPage.locator("#secPatch57intro").waitFor();
+          rootPage.locator("#wfFormSanitizeIntro").waitFor();
         } catch (RuntimeException re) {
           throw new RuntimeException("instance view never showed the form; main content: " + mainText(rootPage), re);
         }

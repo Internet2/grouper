@@ -12,7 +12,7 @@ import junit.framework.TestCase;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue grouperReportConfigurationStoredXss: the group and folder report screens
+ * <p>GRP-7582: the group and folder report screens
  * (WEB-INF/grouperUi2/grouperReport/*.jsp) printed stored report configuration values (name,
  * description, query, cron, file name, type, format) and report instance values (file name,
  * email error) raw, so a value with markup ran script for every viewer of the report screens.

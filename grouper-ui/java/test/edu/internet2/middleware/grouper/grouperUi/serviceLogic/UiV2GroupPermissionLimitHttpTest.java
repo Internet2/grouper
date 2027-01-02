@@ -57,7 +57,7 @@ import junit.textui.TestRunner;
  * the same manager edits and deletes limit A's value and deletes a limit, and the permission stays.
  * PermissionLimitUiAuthorizationTest covers only the core class; this covers the UI wiring.
  *
- * <p>Setup (this test's own, removed at the end): folder secPatch15 with role protectedRole, perm
+ * <p>Setup (this test's own, removed at the end): folder permLimitGroupCheck with role protectedRole, perm
  * def protectedPermissionDef and two allowed role permissions; permission A has the
  * limitWeekday9to5 marker limit and a limitEl limit "amount &lt; 50000", permission B a limitEl
  * limit "amount &lt; 12345".  test.subject.0 has READ, GROUP_ATTR_READ on the role and ATTR_READ on
@@ -72,7 +72,7 @@ import junit.textui.TestRunner;
 public class UiV2GroupPermissionLimitHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch15";
+  private static final String STEM_NAME = "permLimitGroupCheck";
 
   /** read-only user */
   private static final String READER = "test.subject.0";
@@ -310,7 +310,7 @@ public class UiV2GroupPermissionLimitHttpTest extends TestCase {
   /**
    * delete the folder and everything in it
    */
-  private static void cleanUp15() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, false);
@@ -334,7 +334,7 @@ public class UiV2GroupPermissionLimitHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp15();
+    cleanUp();
     // {AttributeDef, Subject, Privilege} this test granted on the built-in limit defs, revoked in finally
     List<Object[]> limitDefGrants = new java.util.ArrayList<Object[]>();
     try {
@@ -483,9 +483,9 @@ public class UiV2GroupPermissionLimitHttpTest extends TestCase {
       assertTrue("the permission itself stays", assignmentInDb(permissionAId));
       assertEquals("limit B value still unchanged", VALUE_B, valueStringInDb(elLimitBId));
 
-      System.out.println("secPatch15: read-only limit delete / value delete / value edit refused, foreign value id refused, manager edit+delete ok");
+      System.out.println("permLimitGroupCheck: read-only limit delete / value delete / value edit refused, foreign value id refused, manager edit+delete ok");
     } finally {
-      cleanUp15();
+      cleanUp();
       // undo only the limit def grants this test added
       if (limitDefGrants.size() > 0) {
         GrouperSession rootSession = GrouperSession.startRootSession();

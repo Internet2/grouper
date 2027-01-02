@@ -75,10 +75,10 @@ public class GrouperLoaderTargetAuthorizationTest extends GrouperTest {
   }
 
   /** folder the editor administers */
-  private static final String MINE = "test:secPatch192:mine";
+  private static final String MINE = "test:loaderTargetCheck:mine";
 
   /** a group the editor has no rights on (stands in for the wheel group) */
-  private static final String PROTECTED_GROUP = "test:secPatch192:protected:target";
+  private static final String PROTECTED_GROUP = "test:loaderTargetCheck:protected:target";
 
   /** root session */
   private GrouperSession rootSession;
@@ -109,7 +109,7 @@ public class GrouperLoaderTargetAuthorizationTest extends GrouperTest {
     }
     this.rootSession = GrouperSession.startRootSession();
 
-    Group wheel = new GroupSave(this.rootSession).assignName("test:secPatch192wheel")
+    Group wheel = new GroupSave(this.rootSession).assignName("test:loaderTargetCheckWheel")
         .assignCreateParentStemsIfNotExist(true).save();
     wheel.addMember(SubjectTestHelper.SUBJ3, false);
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("groups.wheel.use", "true");
@@ -274,7 +274,7 @@ public class GrouperLoaderTargetAuthorizationTest extends GrouperTest {
    */
   public void testQueryErrorAndOtherCases() {
     assertEquals(GrouperLoaderTargetAuthorization.MESSAGE_SAVE_QUERY_FAILED,
-        sqlSave(SubjectTestHelper.SUBJ0, "SQL_GROUP_LIST", "select group_name from no_such_table_secpatch192", null, null, null));
+        sqlSave(SubjectTestHelper.SUBJ0, "SQL_GROUP_LIST", "select group_name from no_such_table_loader_target", null, null, null));
     assertNull(GrouperLoaderTargetAuthorization.checkUiSave(SubjectTestHelper.SUBJ0, false, "SQL", "SQL_GROUP_LIST", "grouper",
         groupNameQuery(PROTECTED_GROUP), null, null, null, null));
     assertNull(GrouperLoaderTargetAuthorization.checkUiSave(SubjectTestHelper.SUBJ0, true, "JEXL_SCRIPT", null, null,
@@ -330,7 +330,7 @@ public class GrouperLoaderTargetAuthorizationTest extends GrouperTest {
     }
 
     // the editor becomes wheel: allowed
-    Group wheel = new GroupSave(this.rootSession).assignName("test:secPatch192wheel").save();
+    Group wheel = new GroupSave(this.rootSession).assignName("test:loaderTargetCheckWheel").save();
     wheel.addMember(SubjectTestHelper.SUBJ0, false);
     PrivilegeHelper.wheelMemberCacheClear();
     assertNull(GrouperLoaderTargetAuthorization.checkRun(loaderGroup.getUuid(), Arrays.asList(PROTECTED_GROUP), null, null, null));
@@ -409,7 +409,7 @@ public class GrouperLoaderTargetAuthorizationTest extends GrouperTest {
     assertTrue(error, error.contains(privateAnd.getName()));
 
     // same message for a group that does not exist (no existence test)
-    error = ldapSaveFull(SubjectTestHelper.SUBJ0, "LDAP_SIMPLE", null, MINE + ":noSuchGroupSecPatch192", null);
+    error = ldapSaveFull(SubjectTestHelper.SUBJ0, "LDAP_SIMPLE", null, MINE + ":noSuchGroupLoaderTargetCheck", null);
     assertNotNull(error);
     assertTrue(error, error.startsWith(GrouperLoaderTargetAuthorization.MESSAGE_AND_GROUPS_PREFIX));
 
@@ -468,9 +468,9 @@ public class GrouperLoaderTargetAuthorizationTest extends GrouperTest {
     assertTrue(GrouperLoaderTargetAuthorization.isGrouperDatabase("grouper"));
     assertTrue(GrouperLoaderTargetAuthorization.isGrouperDatabase(" GROUPER "));
     assertTrue(GrouperLoaderTargetAuthorization.isGrouperDatabase(null));
-    assertTrue(GrouperLoaderTargetAuthorization.isGrouperDatabase("noSuchDbSecPatch192"));
+    assertTrue(GrouperLoaderTargetAuthorization.isGrouperDatabase("noSuchDbLoaderTargetCheck"));
 
-    for (String dbName : new String[] {"grouper", "Grouper", "", "noSuchDbSecPatch192"}) {
+    for (String dbName : new String[] {"grouper", "Grouper", "", "noSuchDbLoaderTargetCheck"}) {
       assertEquals(dbName, GrouperLoaderTargetAuthorization.MESSAGE_GROUPER_DATABASE,
           GrouperLoaderTargetAuthorization.checkUiSave(SubjectTestHelper.SUBJ0, null, true, "SQL", "SQL_SIMPLE", dbName,
               "select subject_id from grouper_members", null, null, null, null, null));

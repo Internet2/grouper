@@ -48,7 +48,7 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue attestationReportConfigurationReferenceAuthorization: folder report attestation.
+ * <p>GRP-7573: folder report attestation.
  * The save resolved the submitted report configuration id (grouperAttestationReportConfigurationName)
  * globally, so a folder admin could bind a report configuration of another folder or group whose
  * viewers group they are in; the edit form only offers readable reports on the folder.  And the
@@ -62,10 +62,10 @@ import junit.textui.TestRunner;
  * test).  Stored state is read back as root from fresh objects.  Only APIs present from 2.6.19
  * through 7.x.</p>
  *
- * <p>Setup: SUBJ0 is STEM_ADMIN of test:attest152:target (no attestation yet) and of nothing else,
- * can READ test:attest152:authorized, and is a member of test:attest152:viewers.  Report configs:
- * attest152readable on the target (viewers), attest152private on the target (viewers group without
- * SUBJ0), attest152other on folder test:attest152other (viewers).</p>
+ * <p>Setup: SUBJ0 is STEM_ADMIN of test:attestReportBinding:target (no attestation yet) and of nothing else,
+ * can READ test:attestReportBinding:authorized, and is a member of test:attestReportBinding:viewers.  Report configs:
+ * attestReportBindingReadable on the target (viewers), attestReportBindingPrivate on the target (viewers group without
+ * SUBJ0), attestReportBindingOther on folder test:attestReportBindingOther (viewers).</p>
  */
 public class UiV2AttestationReportConfigurationBindingTest extends GrouperTest {
 
@@ -121,27 +121,27 @@ public class UiV2AttestationReportConfigurationBindingTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.target = new StemSave(grouperSession).assignName("test:attest152:target").assignCreateParentStemsIfNotExist(true).save();
+      this.target = new StemSave(grouperSession).assignName("test:attestReportBinding:target").assignCreateParentStemsIfNotExist(true).save();
       this.target.grantPriv(SubjectTestHelper.SUBJ0, NamingPrivilege.STEM_ADMIN, false);
 
-      this.authorized = new GroupSave(grouperSession).assignName("test:attest152:authorized").assignCreateParentStemsIfNotExist(true).save();
+      this.authorized = new GroupSave(grouperSession).assignName("test:attestReportBinding:authorized").assignCreateParentStemsIfNotExist(true).save();
       this.authorized.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.READ, false);
 
-      Group viewers = new GroupSave(grouperSession).assignName("test:attest152:viewers").assignCreateParentStemsIfNotExist(true).save();
+      Group viewers = new GroupSave(grouperSession).assignName("test:attestReportBinding:viewers").assignCreateParentStemsIfNotExist(true).save();
       viewers.addMember(SubjectTestHelper.SUBJ0, false);
 
-      Group privateViewers = new GroupSave(grouperSession).assignName("test:attest152private:privateViewers").assignCreateParentStemsIfNotExist(true).save();
+      Group privateViewers = new GroupSave(grouperSession).assignName("test:attestReportBindingPrivate:privateViewers").assignCreateParentStemsIfNotExist(true).save();
       privateViewers.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
       privateViewers.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
 
-      Stem otherFolder = new StemSave(grouperSession).assignName("test:attest152other").assignCreateParentStemsIfNotExist(true).save();
+      Stem otherFolder = new StemSave(grouperSession).assignName("test:attestReportBindingOther").assignCreateParentStemsIfNotExist(true).save();
 
-      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attest152readable", viewers.getId()), this.target);
-      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attest152private", privateViewers.getId()), this.target);
-      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attest152other", viewers.getId()), otherFolder);
-      this.readableReport = GrouperReportConfigService.getGrouperReportConfigBean(this.target, "attest152readable");
-      this.privateReport = GrouperReportConfigService.getGrouperReportConfigBean(this.target, "attest152private");
-      this.otherFolderReport = GrouperReportConfigService.getGrouperReportConfigBean(otherFolder, "attest152other");
+      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attestReportBindingReadable", viewers.getId()), this.target);
+      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attestReportBindingPrivate", privateViewers.getId()), this.target);
+      GrouperReportConfigService.saveOrUpdateReportConfigAttributes(report("attestReportBindingOther", viewers.getId()), otherFolder);
+      this.readableReport = GrouperReportConfigService.getGrouperReportConfigBean(this.target, "attestReportBindingReadable");
+      this.privateReport = GrouperReportConfigService.getGrouperReportConfigBean(this.target, "attestReportBindingPrivate");
+      this.otherFolderReport = GrouperReportConfigService.getGrouperReportConfigBean(otherFolder, "attestReportBindingOther");
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }
@@ -210,7 +210,7 @@ public class UiV2AttestationReportConfigurationBindingTest extends GrouperTest {
     assertTrue("the marker id must not be shown: " + shown.getAttributeAssignmentMarkerId(),
         GrouperUtil.isBlank(shown.getAttributeAssignmentMarkerId()));
     assertFalse("the report name must not be shown: " + shown.getReportConfigName(),
-        "attest152private".equals(shown.getReportConfigName()));
+        "attestReportBindingPrivate".equals(shown.getReportConfigName()));
     assertTrue("placeholder text expected: " + shown.getReportConfigName(), !GrouperUtil.isBlank(shown.getReportConfigName()));
 
     // the root user still sees the real report
@@ -228,7 +228,7 @@ public class UiV2AttestationReportConfigurationBindingTest extends GrouperTest {
     GrouperReportConfigurationBean shown = viewAs(SubjectTestHelper.SUBJ0);
     assertNotNull(shown);
     assertEquals(this.readableReport.getAttributeAssignmentMarkerId(), shown.getAttributeAssignmentMarkerId());
-    assertEquals("attest152readable", shown.getReportConfigName());
+    assertEquals("attestReportBindingReadable", shown.getReportConfigName());
   }
 
   // ---------------------------------------------------------------------------------------------

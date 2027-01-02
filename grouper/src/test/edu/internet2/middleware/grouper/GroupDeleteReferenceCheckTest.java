@@ -61,13 +61,13 @@ public class GroupDeleteReferenceCheckTest extends GrouperTest {
   }
 
   /** referenced group */
-  private static final String REF_NAME = "test181:ref";
+  private static final String REF_NAME = "delRefCheck:ref";
 
   /** scripted group the admin of ref can VIEW */
-  private static final String VISIBLE_NAME = "test181:scriptedVisible";
+  private static final String VISIBLE_NAME = "delRefCheck:scriptedVisible";
 
   /** scripted group the admin of ref cannot VIEW */
-  private static final String HIDDEN_NAME = "test181:scriptedHidden";
+  private static final String HIDDEN_NAME = "delRefCheck:scriptedHidden";
 
   /**
    * A VIEW-only caller is refused with InsufficientPrivilegeException and learns no names; an ADMIN

@@ -42,7 +42,7 @@ import edu.internet2.middleware.grouper.ws.rest.member.WsRestGetMembersRequest;
 public class WsRestRequestBodyReaderTest extends TestCase {
 
   /** marker put in malformed bodies, must never come back in an exception message */
-  private static final String MARKER = "zzSecretMarker114zz";
+  private static final String MARKER = "zzSecretMarkerzz";
 
   /**
    * run from eclipse or the command line

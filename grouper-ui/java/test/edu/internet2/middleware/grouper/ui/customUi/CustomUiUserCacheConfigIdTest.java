@@ -17,8 +17,8 @@ import junit.textui.TestRunner;
  * The Custom UI Azure and Duo user caches must be keyed by connector config id as well as by
  * subject: two configs (e.g. two tenants or two Duo accounts) must not share one cached answer.
  * The caches are private, so the test seeds them by reflection with an entry for config A and
- * checks that config A gets it and config B does not.  Security issue
- * advisory M1.  The same file runs on every patched release: CustomUiDuo
+ * checks that config A gets it and config B does not.  GRP-7580
+ * (advisory M1).  The same file runs on every patched release: CustomUiDuo
  * is not in 2.6.19 or 5.0.0 to 5.12.2, so the Duo part loads it by name and is skipped there.
  */
 public class CustomUiUserCacheConfigIdTest extends GrouperTest {

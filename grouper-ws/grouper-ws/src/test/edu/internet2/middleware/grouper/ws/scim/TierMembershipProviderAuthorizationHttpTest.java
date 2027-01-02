@@ -69,7 +69,7 @@ import junit.textui.TestRunner;
  *
  * <p>Runs against the running local WS, so it is skipped unless junit.test.tomcat=true.  Extends
  * TestCase, not GrouperTest (GrouperTest resets the database the running WS shares).
- * Creates and deletes folder secPatch11; adds test.subject.0 and test.subject.3 to the WS
+ * Creates and deletes folder scimMembershipProvider; adds test.subject.0 and test.subject.3 to the WS
  * admission group (ws.client.user.group.name) only if they are not members, and removes exactly
  * those in finally.  Fails at the start with a clear message if the SCIM servlet is not
  * enabled.</p>
@@ -77,7 +77,7 @@ import junit.textui.TestRunner;
 public class TierMembershipProviderAuthorizationHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch11";
+  private static final String STEM_NAME = "scimMembershipProvider";
 
   /** group where test.subject.0 has READ only */
   private static final String GROUP_NAME = STEM_NAME + ":scimDeleteAuthTest";

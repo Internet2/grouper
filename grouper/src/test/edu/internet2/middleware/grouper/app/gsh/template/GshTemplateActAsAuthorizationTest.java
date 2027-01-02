@@ -95,11 +95,11 @@ public class GshTemplateActAsAuthorizationTest extends GrouperTest {
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put(PREFIX + "gshTemplate", "int a = 5;");
 
     // wheel and viewonly wheel groups
-    Group wheel = new GroupSave(this.rootSession).assignName("test:secPatch122wheel")
+    Group wheel = new GroupSave(this.rootSession).assignName("test:tmplActAsCheckWheel")
         .assignCreateParentStemsIfNotExist(true).save();
     wheel.addMember(SubjectTestHelper.SUBJ3, false);
     wheel.addMember(SubjectTestHelper.SUBJ4, false);
-    Group viewonlyWheel = new GroupSave(this.rootSession).assignName("test:secPatch122viewonlyWheel")
+    Group viewonlyWheel = new GroupSave(this.rootSession).assignName("test:tmplActAsCheckViewonlyWheel")
         .assignCreateParentStemsIfNotExist(true).save();
     viewonlyWheel.addMember(SubjectTestHelper.SUBJ5, false);
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("groups.wheel.use", "true");
@@ -109,7 +109,7 @@ public class GshTemplateActAsAuthorizationTest extends GrouperTest {
     PrivilegeHelper.wheelMemberCacheClear();
 
     // act-as callers group
-    Group actAsGroup = new GroupSave(this.rootSession).assignName("test:secPatch122actAs")
+    Group actAsGroup = new GroupSave(this.rootSession).assignName("test:tmplActAsCheckActAs")
         .assignCreateParentStemsIfNotExist(true).save();
     actAsGroup.addMember(SubjectTestHelper.SUBJ0, false);
     actAsGroup.addMember(SubjectTestHelper.SUBJ4, false);

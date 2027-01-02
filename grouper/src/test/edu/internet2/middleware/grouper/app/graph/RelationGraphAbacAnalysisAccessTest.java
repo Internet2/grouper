@@ -73,26 +73,26 @@ public class RelationGraphAbacAnalysisAccessTest extends GrouperTest {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.abacGroup = new GroupSave(grouperSession).assignName("test:abac196").assignCreateParentStemsIfNotExist(true).save();
+      this.abacGroup = new GroupSave(grouperSession).assignName("test:abacAnalysisGroup").assignCreateParentStemsIfNotExist(true).save();
       this.abacGroup.grantPriv(SubjectTestHelper.SUBJ0, AccessPrivilege.VIEW, false);
       this.abacGroup.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.ADMIN, false);
       this.abacGroup.grantPriv(SubjectTestHelper.SUBJ2, AccessPrivilege.VIEW, false);
       this.abacGroup.grantPriv(SubjectTestHelper.SUBJ5, AccessPrivilege.ADMIN, false);
 
-      this.referencedGroup = new GroupSave(grouperSession).assignName("test:referenced196").assignCreateParentStemsIfNotExist(true).save();
+      this.referencedGroup = new GroupSave(grouperSession).assignName("test:abacReferenced").assignCreateParentStemsIfNotExist(true).save();
       this.referencedGroup.addMember(SubjectTestHelper.SUBJ4, false);
       // everyone in the test may read it, so only the visualization gate decides
       for (Subject subject : new Subject[] {SubjectTestHelper.SUBJ0, SubjectTestHelper.SUBJ1, SubjectTestHelper.SUBJ2, SubjectTestHelper.SUBJ5}) {
         this.referencedGroup.grantPriv(subject, AccessPrivilege.READ, false);
       }
 
-      this.loaderEditors = new GroupSave(grouperSession).assignName("test:loaderEditors196").assignCreateParentStemsIfNotExist(true).save();
+      this.loaderEditors = new GroupSave(grouperSession).assignName("test:loaderEditors").assignCreateParentStemsIfNotExist(true).save();
       this.loaderEditors.addMember(SubjectTestHelper.SUBJ2, false);
       this.loaderEditors.addMember(SubjectTestHelper.SUBJ3, false);
 
-      this.abacEditors = new GroupSave(grouperSession).assignName("test:abacEditors196").assignCreateParentStemsIfNotExist(true).save();
+      this.abacEditors = new GroupSave(grouperSession).assignName("test:abacEditors").assignCreateParentStemsIfNotExist(true).save();
       this.abacEditors.addMember(SubjectTestHelper.SUBJ5, false);
-      this.recentMembershipsEditors = new GroupSave(grouperSession).assignName("test:recentEditors196").assignCreateParentStemsIfNotExist(true).save();
+      this.recentMembershipsEditors = new GroupSave(grouperSession).assignName("test:recentEditors").assignCreateParentStemsIfNotExist(true).save();
 
       // the sql cache the analysis counts read, as the daemons would
       GrouperLoader.runOnceByJobName(grouperSession, "CHANGE_LOG_changeLogTempToChangeLog");
@@ -133,7 +133,7 @@ public class RelationGraphAbacAnalysisAccessTest extends GrouperTest {
     assertFalse("loader editor who cannot VIEW", RelationGraphAbacAnalysisAccess.canRunAbacAnalysis(SubjectTestHelper.SUBJ3, this.abacGroup));
     assertFalse("viewer not in the loader editor group", RelationGraphAbacAnalysisAccess.canRunAbacAnalysis(SubjectTestHelper.SUBJ0, this.abacGroup));
 
-    assignLoaderEditGroup("test:doesNotExist196");
+    assignLoaderEditGroup("test:doesNotExist");
     assertFalse("loader editor group missing", RelationGraphAbacAnalysisAccess.canRunAbacAnalysis(SubjectTestHelper.SUBJ2, this.abacGroup));
   }
 

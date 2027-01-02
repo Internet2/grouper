@@ -72,7 +72,7 @@ public class GrouperUiOidcSubjectResolverTest extends GrouperTest {
   }
 
   /** prefix of the connector ids of this test */
-  private static final String CONFIG_ID_PREFIX = "secTest182";
+  private static final String CONFIG_ID_PREFIX = "oidcResolverTest";
 
   /** unique suffix per run */
   private final String runId = Long.toString(System.currentTimeMillis());
@@ -285,9 +285,9 @@ public class GrouperUiOidcSubjectResolverTest extends GrouperTest {
     GrouperSession rootSession = GrouperSession.startRootSession();
     Group group = null;
     try {
-      group = new GroupSave(rootSession).assignName("test:secTest182ws" + this.runId)
+      group = new GroupSave(rootSession).assignName("test:oidcResolverTestWs" + this.runId)
           .assignCreateParentStemsIfNotExist(true).save();
-      RegistrySubject.add(rootSession, group.getUuid(), "person", "secTest182 same id as a group");
+      RegistrySubject.add(rootSession, group.getUuid(), "person", "oidcResolverTest same id as a group");
       String ambiguousConfigId = connector("WsAmbiguous", "subjectId", subj0SourceId + ",g:gsa", null);
       try {
         subject = wsFindSubject(ambiguousConfigId, group.getUuid());

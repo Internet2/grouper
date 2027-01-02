@@ -46,7 +46,7 @@ import junit.textui.TestRunner;
  * what it cannot: the end-to-end flow through the real UI (template run, link in the ajax
  * response, overwrite by a second user, stale link 404, re-run).
  *
- * <p>Setup (this test's own, removed at the end): a compiled V2 GSH template secPatch109 on one
+ * <p>Setup (this test's own, removed at the end): a compiled V2 GSH template fileVersionCheck on one
  * group (securityRunType everyone) that saves report.txt for today with the current subject id in
  * it, and that group with VIEW for test.subject.0 and test.subject.1.  Both users save the same
  * grouper_file row (same template, date and name), like a template that writes per-user data
@@ -59,10 +59,10 @@ import junit.textui.TestRunner;
 public class UiV2DownloadFileVersionHttpTest extends TestCase {
 
   /** template config id */
-  private static final String CONFIG_ID = "secPatch109";
+  private static final String CONFIG_ID = "fileVersionCheck";
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "secPatch109";
+  private static final String STEM_NAME = "fileVersionCheck";
 
   /** group the template runs on */
   private static final String GROUP_NAME = STEM_NAME + ":shared";
@@ -74,7 +74,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
   private static final String USER_B = "test.subject.1";
 
   /** content marker the template writes, followed by the subject id */
-  private static final String CONTENT_PREFIX = "secPatch109 private report for ";
+  private static final String CONTENT_PREFIX = "fileVersionCheck private report for ";
 
   /** compiled template: saves report.txt for today with the current subject in it */
   private static final String TEMPLATE_JAVA_SOURCE = ""
@@ -88,7 +88,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
       + "import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateV2output;\n"
       + "\n"
       + "/** security advisory C3 HTTP test: per user data under a shared file name */\n"
-      + "public class SecPatch109Download extends GshTemplateV2 {\n"
+      + "public class FileVersionCheckDownload extends GshTemplateV2 {\n"
       + "\n"
       + "  @Override\n"
       + "  public void gshRunLogic(GshTemplateV2input in, GshTemplateV2output out) {\n"
@@ -96,7 +96,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
       + "    String subjectId = in.getGsh_builtin_subject().getId();\n"
       + "    gshTemplateOutput.assignDownloadFile(LocalDate.now().toString(), \"report.txt\",\n"
       + "        \"" + CONTENT_PREFIX + "\" + subjectId + \" at \" + System.nanoTime() + \"\\n\");\n"
-      + "    gshTemplateOutput.addOutputLine(\"secPatch109 saved report.txt for \" + subjectId);\n"
+      + "    gshTemplateOutput.addOutputLine(\"fileVersionCheck saved report.txt for \" + subjectId);\n"
       + "  }\n"
       + "}\n";
 
@@ -321,7 +321,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
       }
       Matcher uniqueIdMatcher = UNIQUE_ID_PATTERN.matcher(response.body());
       if (!uniqueIdMatcher.find()) {
-        System.out.println("secPatch109: no download link in run response: " + describe(response));
+        System.out.println("fileVersionCheck: no download link in run response: " + describe(response));
         return null;
       }
       Thread.sleep(1000);
@@ -350,7 +350,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
         {"templateMode", "compiled"},
         {"templateVersion", "V2"},
         {"enabled", "true"},
-        {"templateName", "secPatch109 download"},
+        {"templateName", "fileVersionCheck download"},
         {"templateDescription", "security advisory C3 HTTP test"},
         {"showOnFolders", "false"},
         {"showOnGroups", "true"},
@@ -367,7 +367,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
   /**
    * delete the template config, its download files, the group and folder
    */
-  private static void cleanUp109() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       for (String[] keyValue : templateConfig("x")) {
@@ -405,7 +405,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp109();
+    cleanUp();
     try {
       String groupId;
       GrouperSession rootSession = GrouperSession.startRootSession();
@@ -473,7 +473,7 @@ public class UiV2DownloadFileVersionHttpTest extends TestCase {
       assertEquals("A's token in B's session is a 404: " + describe(crossSession), 404, crossSession.statusCode());
 
     } finally {
-      cleanUp109();
+      cleanUp();
     }
   }
 

@@ -139,7 +139,7 @@ public class WsGrouperLdapAuthenticationBlankPasswordTest extends GrouperTest {
     acceptThread.setDaemon(true);
     acceptThread.start();
 
-    this.ldapConfigId = "secTest177_" + System.currentTimeMillis();
+    this.ldapConfigId = "ldapBlankPass_" + System.currentTimeMillis();
     GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put("ldap." + this.ldapConfigId + ".url",
         "ldap://127.0.0.1:" + this.serverSocket.getLocalPort());
     GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put("ldap." + this.ldapConfigId + ".user", "cn=admin,dc=example,dc=edu");

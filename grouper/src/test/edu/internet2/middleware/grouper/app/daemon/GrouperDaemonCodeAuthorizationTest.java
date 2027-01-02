@@ -74,7 +74,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
   }
 
   /** config id of the script daemon in these tests */
-  private static final String SCRIPT_CONFIG_ID = "secPatchDaemonScriptDaemon";
+  private static final String SCRIPT_CONFIG_ID = "daemonAuthCheckScriptDaemon";
 
   /** harmless gsh written by a sysadmin */
   private static final String SYSADMIN_SOURCE = "System.out.println(\"sysadmin script\");";
@@ -173,7 +173,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
     GrouperSession rootSession = GrouperSession.startRootSession();
     Group wheel;
     try {
-      wheel = new GroupSave(rootSession).assignName("etc:secPatchDaemonWheel").assignCreateParentStemsIfNotExist(true).save();
+      wheel = new GroupSave(rootSession).assignName("etc:daemonAuthCheckWheel").assignCreateParentStemsIfNotExist(true).save();
       wheel.addMember(SubjectTestHelper.SUBJ1, false);
     } finally {
       GrouperSession.stopQuietly(rootSession);
@@ -270,7 +270,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
     try {
       for (GrouperDaemonConfiguration config : wheelOnly) {
         assertTrue(config.getClass().getName(), GrouperDaemonCodeAuthorization.isWheelOnlyDaemonType(config));
-        config.setConfigId("secPatchDaemon" + config.getClass().getSimpleName());
+        config.setConfigId("daemonAuthCheck" + config.getClass().getSimpleName());
         List<String> errors = new ArrayList<String>();
         config.insertConfig(true, new StringBuilder(), errors, new HashMap<String, String>(), new ArrayList<String>());
         assertTrue(config.getClass().getName() + ": " + GrouperUtil.toStringForLog(errors), errors.contains(GrouperDaemonCodeAuthorization.NOT_ALLOWED_MESSAGE));
@@ -300,7 +300,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
   public void testNotificationSqlQueryIsWheelOnly() {
 
     GrouperDaemonOtherJobNotificationConfiguration config = new GrouperDaemonOtherJobNotificationConfiguration();
-    config.setConfigId("secPatchDaemonNotification");
+    config.setConfigId("daemonAuthCheckNotification");
     config.retrieveAttributes().get("populationType").setValue("groupMembership");
     assertFalse(GrouperDaemonCodeAuthorization.isWheelOnly(config));
 
@@ -315,7 +315,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
     } finally {
       GrouperSession.stopQuietly(grouperSession);
     }
-    assertNull(GrouperLoaderConfig.retrieveConfig().propertyValueString("otherJob.secPatchDaemonNotification.populationType"));
+    assertNull(GrouperLoaderConfig.retrieveConfig().propertyValueString("otherJob.daemonAuthCheckNotification.populationType"));
   }
 
   /**
@@ -358,14 +358,14 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
   // ---------------------------------------------------------------------------------------------
 
   /**
-   * a non wheel subject manages but does not author daemons (decision 2026-11-10): adding any daemon
+   * a non wheel subject manages but does not author daemons: adding any daemon
    * is refused, an edit that changes only the schedule is allowed, an edit of any other setting is
    * refused, and deleting is refused.  The incremental loader is used because a delegate could
    * previously author it (it runs as root on a table the delegate picks)
    */
   public void testNonWheelManagesButDoesNotAuthorDaemons() {
 
-    String configId = "secPatchDaemonIncrementalLoader";
+    String configId = "daemonAuthCheckIncrementalLoader";
     String prefix = "otherJob." + configId + ".";
 
     // a delegate cannot add one
@@ -374,7 +374,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
       GrouperDaemonOtherJobLoaderIncrementalConfiguration config = new GrouperDaemonOtherJobLoaderIncrementalConfiguration();
       config.setConfigId(configId);
       config.retrieveAttributes().get("quartzCron").setValue("0 0 5 * * ?");
-      config.retrieveAttributes().get("tableName").setValue("secPatchDaemon_incremental");
+      config.retrieveAttributes().get("tableName").setValue("daemonAuthCheck_incremental");
       List<String> errors = new ArrayList<String>();
       config.insertConfig(true, new StringBuilder(), errors, new HashMap<String, String>(), new ArrayList<String>());
       assertTrue(GrouperUtil.toStringForLog(errors), errors.contains(GrouperDaemonCodeAuthorization.NOT_ALLOWED_MESSAGE));
@@ -389,7 +389,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
       GrouperDaemonOtherJobLoaderIncrementalConfiguration config = new GrouperDaemonOtherJobLoaderIncrementalConfiguration();
       config.setConfigId(configId);
       config.retrieveAttributes().get("quartzCron").setValue("0 0 5 * * ?");
-      config.retrieveAttributes().get("tableName").setValue("secPatchDaemon_incremental");
+      config.retrieveAttributes().get("tableName").setValue("daemonAuthCheck_incremental");
       List<String> errors = new ArrayList<String>();
       Map<String, String> validationErrors = new HashMap<String, String>();
       config.insertConfig(true, new StringBuilder(), errors, validationErrors, new ArrayList<String>());
@@ -405,7 +405,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
       GrouperDaemonOtherJobLoaderIncrementalConfiguration config = new GrouperDaemonOtherJobLoaderIncrementalConfiguration();
       config.setConfigId(configId);
       config.retrieveAttributes().get("quartzCron").setValue("0 0 6 * * ?");
-      config.retrieveAttributes().get("tableName").setValue("secPatchDaemon_incremental");
+      config.retrieveAttributes().get("tableName").setValue("daemonAuthCheck_incremental");
       List<String> errors = new ArrayList<String>();
       Map<String, String> validationErrors = new HashMap<String, String>();
       config.editConfig(true, new StringBuilder(), errors, validationErrors, new ArrayList<String>());
@@ -416,11 +416,11 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
       config = new GrouperDaemonOtherJobLoaderIncrementalConfiguration();
       config.setConfigId(configId);
       config.retrieveAttributes().get("quartzCron").setValue("0 0 6 * * ?");
-      config.retrieveAttributes().get("tableName").setValue("secPatchDaemon_otherTable");
+      config.retrieveAttributes().get("tableName").setValue("daemonAuthCheck_otherTable");
       errors = new ArrayList<String>();
       config.editConfig(true, new StringBuilder(), errors, new HashMap<String, String>(), new ArrayList<String>());
       assertTrue(GrouperUtil.toStringForLog(errors), errors.contains(GrouperDaemonCodeAuthorization.NOT_ALLOWED_MESSAGE));
-      assertEquals("secPatchDaemon_incremental", GrouperLoaderConfig.retrieveConfig().propertyValueString(prefix + "tableName"));
+      assertEquals("daemonAuthCheck_incremental", GrouperLoaderConfig.retrieveConfig().propertyValueString(prefix + "tableName"));
 
       // the schedule as a new expression (would be saved as quartzCron.elConfig and evaluated
       // with static classes by the config loader): refused, nothing changes (2026-11-12)
@@ -428,7 +428,7 @@ public class GrouperDaemonCodeAuthorizationTest extends GrouperTest {
       config.setConfigId(configId);
       config.retrieveAttributes().get("quartzCron").setExpressionLanguage(true);
       config.retrieveAttributes().get("quartzCron").setExpressionLanguageScript("${'0 0 7' + ' * * ?'}");
-      config.retrieveAttributes().get("tableName").setValue("secPatchDaemon_incremental");
+      config.retrieveAttributes().get("tableName").setValue("daemonAuthCheck_incremental");
       errors = new ArrayList<String>();
       config.editConfig(true, new StringBuilder(), errors, new HashMap<String, String>(), new ArrayList<String>());
       assertTrue(GrouperUtil.toStringForLog(errors), errors.contains(GrouperDaemonCodeAuthorization.NOT_ALLOWED_MESSAGE));

@@ -54,7 +54,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * a local entity test:secPatch79:secPatch79entity with a WS JWT key, deleted at the end.</p>
+ * a local entity test:localEntityNetworks:localEntityNetworksEntity with a WS JWT key, deleted at the end.</p>
  *
  * <p>Login is the UI's form login as GrouperSystem/pass (local dev).  Uses the raw Playwright API
  * (not GrouperPage) so the same file works on releases without the app.browser helpers.</p>
@@ -62,13 +62,13 @@ import junit.textui.TestRunner;
 public class LocalEntityWsJwtKeyContentsBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch79";
+  private static final String STEM_NAME = "test:localEntityNetworks";
 
   /** local entity this test creates and deletes */
-  private static final String ENTITY_NAME = STEM_NAME + ":secPatch79entity";
+  private static final String ENTITY_NAME = STEM_NAME + ":localEntityNetworksEntity";
 
   /** payload stored as "allowed from networks"; if it is not escaped it adds an img */
-  private static final String PAYLOAD = "\"><img id=secPatch79xss src=x onerror=alert(79)>";
+  private static final String PAYLOAD = "\"><img id=localEntityNetworksXss src=x onerror=alert(1)>";
 
   /**
    * @param args
@@ -235,9 +235,9 @@ public class LocalEntityWsJwtKeyContentsBrowserTest extends TestCase {
       page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation="
           + "UiV2LocalEntity.viewLocalEntityWSJwtKeys&memberId=" + memberId);
       page.locator("#viewWsJwtKey td").first().waitFor();
-      assertEquals("payload must not add an element", 0, page.locator("#secPatch79xss").count());
+      assertEquals("payload must not add an element", 0, page.locator("#localEntityNetworksXss").count());
 
-      Locator cell = page.locator("#viewWsJwtKey td").filter(new Locator.FilterOptions().setHasText("secPatch79xss"));
+      Locator cell = page.locator("#viewWsJwtKey td").filter(new Locator.FilterOptions().setHasText("localEntityNetworksXss"));
       assertEquals("allowed from networks must show the payload as literal text", 1, cell.count());
       assertEquals("allowed from networks must show the payload as literal text", PAYLOAD,
           cell.first().textContent().trim());

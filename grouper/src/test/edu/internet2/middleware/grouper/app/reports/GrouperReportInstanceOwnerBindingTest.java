@@ -83,9 +83,9 @@ public class GrouperReportInstanceOwnerBindingTest extends GrouperTest {
   public void testInstanceMustBelongToRequestedOwner() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      Stem stem = new StemSave(rootSession).assignName("secPatch137").assignCreateParentStemsIfNotExist(true).save();
-      Group victim = new GroupSave(rootSession).assignName("secPatch137:victim").save();
-      Group decoy = new GroupSave(rootSession).assignName("secPatch137:decoy").save();
+      Stem stem = new StemSave(rootSession).assignName("reportOwnerCheck").assignCreateParentStemsIfNotExist(true).save();
+      Group victim = new GroupSave(rootSession).assignName("reportOwnerCheck:victim").save();
+      Group decoy = new GroupSave(rootSession).assignName("reportOwnerCheck:decoy").save();
 
       AttributeAssign victimConfig = saveReportConfig(victim, "victim config");
       AttributeAssign victimInstance = saveReportInstance(victim, victimConfig.getId());
@@ -94,7 +94,7 @@ public class GrouperReportInstanceOwnerBindingTest extends GrouperTest {
       GrouperReportInstance found = GrouperReportInstanceOwnerBinding.retrieveReportInstanceForOwner(victimInstance.getId(), victim);
       assertNotNull("instance on its own group", found);
       assertEquals(victimInstance.getId(), found.getAttributeAssignId());
-      assertEquals("secPatch137.csv", found.getReportInstanceFileName());
+      assertEquals("reportOwnerCheck.csv", found.getReportInstanceFileName());
 
       // ---- the attack: the victim's instance paired with a group the caller can VIEW
       assertNull("instance paired with a decoy group",
@@ -140,9 +140,9 @@ public class GrouperReportInstanceOwnerBindingTest extends GrouperTest {
   public void testConfigMustBelongToRequestedOwner() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      Stem stem = new StemSave(rootSession).assignName("secPatch137cfg").assignCreateParentStemsIfNotExist(true).save();
-      Group victim = new GroupSave(rootSession).assignName("secPatch137cfg:victim").save();
-      Group decoy = new GroupSave(rootSession).assignName("secPatch137cfg:decoy").save();
+      Stem stem = new StemSave(rootSession).assignName("reportOwnerCheckCfg").assignCreateParentStemsIfNotExist(true).save();
+      Group victim = new GroupSave(rootSession).assignName("reportOwnerCheckCfg:victim").save();
+      Group decoy = new GroupSave(rootSession).assignName("reportOwnerCheckCfg:decoy").save();
 
       AttributeAssign victimConfig = saveReportConfig(victim, "victim config");
       AttributeAssign victimInstance = saveReportInstance(victim, victimConfig.getId());
@@ -217,7 +217,7 @@ public class GrouperReportInstanceOwnerBindingTest extends GrouperTest {
     attributeAssign.getAttributeValueDelegate().assignValue(
         reportConfigStemName() + ":" + GrouperReportInstanceAttributeNames.GROUPER_REPORT_INSTANCE_MILLIS_SINCE_1970, String.valueOf(System.currentTimeMillis()));
     attributeAssign.getAttributeValueDelegate().assignValue(
-        reportConfigStemName() + ":" + GrouperReportInstanceAttributeNames.GROUPER_REPORT_INSTANCE_FILE_NAME, "secPatch137.csv");
+        reportConfigStemName() + ":" + GrouperReportInstanceAttributeNames.GROUPER_REPORT_INSTANCE_FILE_NAME, "reportOwnerCheck.csv");
     return attributeAssign;
   }
 }

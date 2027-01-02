@@ -58,7 +58,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch70 with a role (test.subject.0 a member), a permission definition with two
+ * folder test:attrActionNameEscape with a role (test.subject.0 a member), a permission definition with two
  * actions (the payload and a'b\c), role permissions for both, a role/subject permission for the
  * payload, and an expression limit on each payload permission; all deleted at the end.</p>
  *
@@ -68,13 +68,13 @@ import junit.textui.TestRunner;
 public class AttributeActionNameBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch70";
+  private static final String STEM_NAME = "test:attrActionNameEscape";
 
   /** role this test creates */
-  private static final String ROLE_NAME = STEM_NAME + ":secPatch70role";
+  private static final String ROLE_NAME = STEM_NAME + ":attrActionNameEscapeRole";
 
   /** permission definition this test creates */
-  private static final String PERM_DEF_NAME = STEM_NAME + ":secPatch70permDef";
+  private static final String PERM_DEF_NAME = STEM_NAME + ":attrActionNameEscapePermDef";
 
   /** subject added to the role, for the subject permission screen */
   private static final String SUBJECT_ID = "test.subject.0";
@@ -86,7 +86,7 @@ public class AttributeActionNameBrowserTest extends TestCase {
    * action name payload; if it is not escaped it closes an attribute and adds an svg.  Action
    * names are at most 40 characters (grouper_attr_assign_action.name), hence the short id
    */
-  private static final String PAYLOAD = "\"><svg id=sp70x onload=alert(70)>";
+  private static final String PAYLOAD = "\"><svg id=actXss onload=alert(1)>";
 
   /** action name with a javascript string quote and a backslash */
   private static final String QUOTE_ACTION = "a'b\\c";
@@ -160,14 +160,14 @@ public class AttributeActionNameBrowserTest extends TestCase {
       role.addMember(subject, false);
 
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, true);
-      AttributeDef permDef = stem.addChildAttributeDef("secPatch70permDef", AttributeDefType.perm);
+      AttributeDef permDef = stem.addChildAttributeDef("attrActionNameEscapePermDef", AttributeDefType.perm);
       permDef.setAssignToGroup(true);
       permDef.setAssignToEffMembership(true);
       permDef.store();
       fixture.permDefId = permDef.getId();
       permDef.getAttributeDefActionDelegate().addAction(PAYLOAD);
       permDef.getAttributeDefActionDelegate().addAction(QUOTE_ACTION);
-      AttributeDefName permName = stem.addChildAttributeDefName(permDef, "secPatch70perm", "secPatch70perm");
+      AttributeDefName permName = stem.addChildAttributeDefName(permDef, "attrActionNameEscapePerm", "attrActionNameEscapePerm");
 
       AttributeAssign payloadRoleAssign = role.getPermissionRoleDelegate()
           .assignRolePermission(PAYLOAD, permName, PermissionAllowed.ALLOWED).getAttributeAssign();
@@ -268,7 +268,7 @@ public class AttributeActionNameBrowserTest extends TestCase {
    * @param where
    */
   private static void assertNoInjectedElement(Page page, String where) {
-    assertEquals("payload must not add an element: " + where, 0, page.locator("#sp70x").count());
+    assertEquals("payload must not add an element: " + where, 0, page.locator("#actXss").count());
   }
 
   /**

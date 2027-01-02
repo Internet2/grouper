@@ -12,7 +12,7 @@ import junit.framework.TestCase;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue externalInviteSuccessMessageStoredXss: when an external person registers
+ * <p>GRP-7582: when an external person registers
  * from an invite, UiV2ExternalSubjectSelfRegister.processInvitedPerson put the display
  * extensions of the invite's groups and the inviter's subject name into the success message
  * unescaped, and the message is shown as HTML (GuiScreenAction.newMessage).  A group admin who
@@ -29,7 +29,7 @@ import junit.textui.TestRunner;
 public class UiV2ExternalSubjectSelfRegisterMessageEscapingTest extends TestCase {
 
   /** proof payload, as a group admin would store it in a display name */
-  private static final String PAYLOAD = "Staff<img id=sec170xss src=x onerror=\"alert('170')\">";
+  private static final String PAYLOAD = "Staff<img id=inviteMessageXss src=x onerror=\"alert('1')\">";
 
   /** repo path of the source under test */
   private static final String SOURCE_REPO_PATH = "grouper-ui/java/src/edu/internet2/middleware/grouper/grouperUi/serviceLogic/UiV2ExternalSubjectSelfRegister.java";

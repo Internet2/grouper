@@ -92,10 +92,10 @@ public class GuiV2LinkScriptTest extends GrouperTest {
   }
 
   /** subject id that breaks out of guiV2link('...') if not encoded */
-  private static final String HOSTILE_SUBJECT_ID = "secPatch156');alert(156);//\"><img src=x onerror=alert(1)>";
+  private static final String HOSTILE_SUBJECT_ID = "linkEscapeCheck');alert(2);//\"><img src=x onerror=alert(1)>";
 
   /** metadata item for the provisioning test */
-  private static final String MD_NAME = "md_secPatch156";
+  private static final String MD_NAME = "md_linkEscapeCheck";
 
   /** provisioner config id */
   private String targetName;
@@ -112,7 +112,7 @@ public class GuiV2LinkScriptTest extends GrouperTest {
     super.setUp();
     deleteHostileSubject();
     HibernateSession.bySqlStatic().executeSql("insert into subject (subjectid, subjecttypeid, name) values (?, 'person', ?)",
-        listOf(HOSTILE_SUBJECT_ID, "secPatch156 subject"));
+        listOf(HOSTILE_SUBJECT_ID, "linkEscapeCheck subject"));
   }
 
   /**
@@ -177,11 +177,11 @@ public class GuiV2LinkScriptTest extends GrouperTest {
     AttributeAssign attributeAssign = null;
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      AttributeDef attributeDef = new AttributeDefSave(rootSession).assignName("test:secPatch156:attrDef")
+      AttributeDef attributeDef = new AttributeDefSave(rootSession).assignName("test:linkEscapeCheck:attrDef")
           .assignCreateParentStemsIfNotExist(true).assignAttributeDefType(AttributeDefType.attr)
           .assignToMember(true).assignValueType(AttributeDefValueType.string).assignMultiValued(true).save();
       AttributeDefName attributeDefName = new AttributeDefNameSave(rootSession, attributeDef)
-          .assignName("test:secPatch156:attrName").assignCreateParentStemsIfNotExist(true).save();
+          .assignName("test:linkEscapeCheck:attrName").assignCreateParentStemsIfNotExist(true).save();
       Member member = MemberFinder.findBySubject(rootSession, hostileSubject(), true);
       attributeAssign = member.getAttributeDelegate().assignAttribute(attributeDefName).getAttributeAssign();
     } finally {
@@ -193,7 +193,7 @@ public class GuiV2LinkScriptTest extends GrouperTest {
       uiRequest.params.put("subjectId", HOSTILE_SUBJECT_ID);
       uiRequest.params.put("sourceId", "jdbc");
       uiRequest.params.put("attributeAssignId", attributeAssign.getId());
-      uiRequest.params.put("valueToAdd", "secPatch156value");
+      uiRequest.params.put("valueToAdd", "linkEscapeCheckValue");
       new UiV2SubjectAttributeAssignment().attributeAssignAddValueSubmit(uiRequest.request, uiRequest.response);
       Map<String, String> params = assertSafeLink(linkScript(), "UiV2SubjectAttributeAssignment.viewAttributeAssignments");
       assertEquals(HOSTILE_SUBJECT_ID, params.get("subjectId"));
@@ -201,7 +201,7 @@ public class GuiV2LinkScriptTest extends GrouperTest {
     } finally {
       UiRequest.clear();
     }
-    System.out.println("^secPatch156 attributeAssignAddValueSubmit ok");
+    System.out.println("^linkEscapeCheck attributeAssignAddValueSubmit ok");
   }
 
   /**
@@ -223,7 +223,7 @@ public class GuiV2LinkScriptTest extends GrouperTest {
       uiRequest.params.put("subjectId", HOSTILE_SUBJECT_ID);
       uiRequest.params.put("sourceId", "jdbc");
       uiRequest.params.put("provisioningTargetName", this.targetName);
-      uiRequest.params.put(MD_NAME, "secPatch156value");
+      uiRequest.params.put(MD_NAME, "linkEscapeCheckValue");
       new UiV2Provisioning().editProvisioningOnSubjectSave(uiRequest.request, uiRequest.response);
       Map<String, String> params = assertSafeLink(linkScript(), "UiV2Provisioning.viewProvisioningOnSubject");
       assertEquals(HOSTILE_SUBJECT_ID, params.get("subjectId"));
@@ -231,14 +231,14 @@ public class GuiV2LinkScriptTest extends GrouperTest {
     } finally {
       UiRequest.clear();
     }
-    System.out.println("^secPatch156 editProvisioningOnSubjectSave ok");
+    System.out.println("^linkEscapeCheck editProvisioningOnSubjectSave ok");
   }
 
   /**
    * offline LDAP provisioner with one subject metadata item (config style of advisory M1's test)
    */
   private void configureProvisioner() {
-    this.targetName = "junitProv156_" + (System.currentTimeMillis() % 1000000);
+    this.targetName = "junitProvLinkScript_" + (System.currentTimeMillis() % 1000000);
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("provisioningInUi.enable", "true");
     Map<String, String> loader = GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap();
     loader.put("ldap.personLdap.url", "ldap://localhost:389");

@@ -43,7 +43,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  It stores one grouper_loader_log row
- * (job name contains secPatch143) and deletes it by id in finally.</p>
+ * (job name contains jobTooltipEscape) and deletes it by id in finally.</p>
  *
  * <p>Login is the UI's form login (or HTTP basic) as GrouperSystem/pass (local dev).  Raw
  * Playwright API so the same file works on every release that has Playwright.</p>
@@ -52,7 +52,7 @@ public class UiV2AdminJobHistoryTooltipBrowserTest extends TestCase {
 
   /** stored job name: a group loader job name holds the group name, which can hold markup */
   private static final String JOB_NAME =
-      "SQL_SIMPLE__test:secPatch143<img id=secPatch143xss src=x onerror=alert(143)>__secPatch143";
+      "SQL_SIMPLE__test:jobTooltipEscape<img id=jobTooltipEscapeXss src=x onerror=alert(1)>__jobTooltipEscape";
 
   /**
    * @param args
@@ -128,11 +128,11 @@ public class UiV2AdminJobHistoryTooltipBrowserTest extends TestCase {
   private static Locator hoverJobBar(Page page, String baseUrl) {
     page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=UiV2Admin.jobHistoryChart");
     page.locator("#names-like-filter").waitFor();
-    page.locator("#names-like-filter").fill("%secPatch143%");
+    page.locator("#names-like-filter").fill("%jobTooltipEscape%");
     page.locator("#min-elapsed-seconds").fill("0");
-    page.evaluate("id => document.getElementById(id).setAttribute('data-secpatch-old', 'true')", "names-like-filter");
+    page.evaluate("id => document.getElementById(id).setAttribute('data-test-stale', 'true')", "names-like-filter");
     page.locator("#jobHistoryChartSubmitButtonId").click();
-    page.locator("#names-like-filter:not([data-secpatch-old])").waitFor();
+    page.locator("#names-like-filter:not([data-test-stale])").waitFor();
     // the bars are svg rects in the chart pane; the filter leaves only this test's job
     // fire the hover events on the bar itself: a 1px bar is covered by the chart svg (and briefly
     // the blockUI overlay), so a real mouse hover lands on something else
@@ -141,7 +141,7 @@ public class UiV2AdminJobHistoryTooltipBrowserTest extends TestCase {
     bar.dispatchEvent("mouseover");
     bar.dispatchEvent("mousemove");
     // every chart draw appends a tooltip div to body; take the one showing this job
-    Locator tooltip = page.locator("div.d3tooltip", new Page.LocatorOptions().setHasText("secPatch143")).last();
+    Locator tooltip = page.locator("div.d3tooltip", new Page.LocatorOptions().setHasText("jobTooltipEscape")).last();
     tooltip.waitFor();
     return tooltip;
   }
@@ -161,7 +161,7 @@ public class UiV2AdminJobHistoryTooltipBrowserTest extends TestCase {
     log.setJobName(JOB_NAME);
     log.setJobType("SQL_SIMPLE");
     log.setStatus("SUCCESS");
-    log.setHost("secPatch143");
+    log.setHost("jobTooltipEscape");
     log.setStartedTime(new Timestamp(now - 120000L));
     log.setEndedTime(new Timestamp(now - 60000L));
     log.setMillis(60000);
@@ -199,8 +199,8 @@ public class UiV2AdminJobHistoryTooltipBrowserTest extends TestCase {
 
       String text = tooltip.textContent();
       assertTrue("tooltip must show the job name markup as text: " + text,
-          text.contains("<img id=secPatch143xss src=x onerror=alert(143)>"));
-      assertEquals("payload must not add an element", 0, page.locator("#secPatch143xss").count());
+          text.contains("<img id=jobTooltipEscapeXss src=x onerror=alert(1)>"));
+      assertEquals("payload must not add an element", 0, page.locator("#jobTooltipEscapeXss").count());
       // the line breaks are still real br elements (layout unchanged)
       assertTrue("tooltip keeps its line breaks", tooltip.locator("br").count() >= 3);
 
@@ -213,7 +213,7 @@ public class UiV2AdminJobHistoryTooltipBrowserTest extends TestCase {
       // id is a generated uuid hex, safe to inline
       HibernateSession.bySqlStatic().executeSql("delete from grouper_loader_log where id = '" + logId + "'");
     }
-    System.out.println("^secPatch143 browser test ran");
+    System.out.println("^jobTooltipEscape browser test ran");
   }
 
 }

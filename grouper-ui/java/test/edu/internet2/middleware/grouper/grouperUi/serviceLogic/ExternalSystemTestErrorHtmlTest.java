@@ -4,7 +4,7 @@ import junit.framework.TestCase;
 import junit.textui.TestRunner;
 
 /**
- * Security issue externalSystemConnectionTestStoredXss: the strings GrouperExternalSystem.test()
+ * GRP-7582: the strings GrouperExternalSystem.test()
  * returns are built from data the external target returns (database rows, LDAP values, remote
  * error bodies), and UiV2ExternalSystem.testExternalSystem() used to show them in the UI message
  * area as raw HTML.  These tests check that ExternalSystemTestErrorHtml, which the UI now runs

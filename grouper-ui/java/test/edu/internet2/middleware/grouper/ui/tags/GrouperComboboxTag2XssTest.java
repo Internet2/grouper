@@ -45,7 +45,7 @@ public class GrouperComboboxTag2XssTest extends TestCase {
 
   /** payload with every character class that matters: both quotes, backslash, closing script tag,
    * an element with an inline handler, CR/LF/tab, the JS line separators, ampersand and slash */
-  private static final String HOSTILE = "a'b\"c\\d</script><img id=secPatch139xss src=x onerror=alert(139)>"
+  private static final String HOSTILE = "a'b\"c\\d</script><img id=comboboxEscapeXss src=x onerror=alert(1)>"
       + "\r\n\t\u2028\u2029&amp;/</SCRIPT >e";
 
   /**
@@ -68,12 +68,12 @@ public class GrouperComboboxTag2XssTest extends TestCase {
    */
   public void testHostileValuesAreInertAndRoundTrip() {
     String filterOperation = "../app/UiV2Group.addMemberFilter?groupId=" + HOSTILE;
-    GrouperComboboxTag2 tag = newTag("secPatch139Combo", HOSTILE, HOSTILE, filterOperation, HOSTILE);
+    GrouperComboboxTag2 tag = newTag("comboboxEscapeCombo", HOSTILE, HOSTILE, filterOperation, HOSTILE);
     String html = tag.renderHtml();
 
     assertInert(html);
 
-    Rendered rendered = parse(html, "secPatch139Combo");
+    Rendered rendered = parse(html, "comboboxEscapeCombo");
     assertEquals(html, HOSTILE, rendered.value);
     assertEquals(html, filterOperation, rendered.filterOperation);
     assertEquals(html, HOSTILE, rendered.additionalFormElementNames);

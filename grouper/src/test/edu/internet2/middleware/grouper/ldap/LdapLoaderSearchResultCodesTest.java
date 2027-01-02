@@ -40,7 +40,7 @@ public class LdapLoaderSearchResultCodesTest extends GrouperTest {
   }
 
   /** an ldap id with no config, so the code default applies */
-  private static final String LDAP_ID = "secPatch197ldap";
+  private static final String LDAP_ID = "ldapResultCodesLdap";
 
   /** the code default (LdapConfiguration) */
   private static final Set<ResultCode> DEFAULT_CODES = new HashSet<ResultCode>(GrouperUtil.toSet(

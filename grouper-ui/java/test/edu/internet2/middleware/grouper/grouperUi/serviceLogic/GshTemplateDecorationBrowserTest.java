@@ -43,7 +43,7 @@ import junit.textui.TestRunner;
  * preflight itself; the UI wiring needs the UI filter thread locals, so this test opens the direct
  * URL from the md reproduction in the running UI.
  *
- * <p>The template (secPatch24, interpreted V2, one text input) has a decorator that puts
+ * <p>The template (tmplDecorCheck, interpreted V2, one text input) has a decorator that puts
  * DECORATOR_RAN_FOR_&lt;subject id&gt; in its input.  Checks: GrouperSystem (wheel) gets the form
  * with the marker (the control: the marker check is not vacuous); test.subject.0 (VIEW on the group,
  * not wheel) gets an error and no marker; templateType=&lt;b ...&gt; shows as literal text; disabled
@@ -53,7 +53,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own: the
- * grouperGshTemplate.secPatch24.* keys in the database config and folder test:secPatch24 with one
+ * grouperGshTemplate.tmplDecorCheck.* keys in the database config and folder test:tmplDecorCheck with one
  * group, deleted at the end.  Logins are the UI's form login (GrouperSystem/pass and
  * test.subject.0/pass, local dev).  Uses the raw Playwright API (not GrouperPage) so the same file
  * works on releases without the app.browser helpers.</p>
@@ -61,10 +61,10 @@ import junit.textui.TestRunner;
 public class GshTemplateDecorationBrowserTest extends TestCase {
 
   /** template config id this test creates and deletes */
-  private static final String CONFIG_ID = "secPatch24";
+  private static final String CONFIG_ID = "tmplDecorCheck";
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch24";
+  private static final String STEM_NAME = "test:tmplDecorCheck";
 
   /** owner group of the template form */
   private static final String GROUP_NAME = STEM_NAME + ":group";
@@ -73,7 +73,7 @@ public class GshTemplateDecorationBrowserTest extends TestCase {
   private static final String MARKER = "DECORATOR_RAN_FOR_";
 
   /** a template id that is html; must come back as text in the error */
-  private static final String HTML_TEMPLATE_TYPE = "<b id=secPatch24b>x</b>";
+  private static final String HTML_TEMPLATE_TYPE = "<b id=tmplDecorCheckB>x</b>";
 
   /**
    * @param args
@@ -111,7 +111,7 @@ public class GshTemplateDecorationBrowserTest extends TestCase {
       + "import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateV2;\n"
       + "import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateV2input;\n"
       + "import edu.internet2.middleware.grouper.app.gsh.template.GshTemplateV2output;\n"
-      + "public class SecPatch24DecoratorProof extends GshTemplateV2 {\n"
+      + "public class TmplDecorCheckDecoratorProof extends GshTemplateV2 {\n"
       + "  public void decorateTemplateForUiDisplay(GshTemplateDecorateForUiInput input) {\n"
       + "    if (!input.getGshTemplateInputConfigAndValues().isEmpty()) {\n"
       + "      input.getGshTemplateInputConfigAndValues().values().iterator().next()\n"
@@ -123,7 +123,7 @@ public class GshTemplateDecorationBrowserTest extends TestCase {
       + "  }\n"
       + "}\n";
 
-  /** keys this test stores (suffix after grouperGshTemplate.secPatch24.), so cleanup deletes exactly those */
+  /** keys this test stores (suffix after grouperGshTemplate.tmplDecorCheck.), so cleanup deletes exactly those */
   private static final String[][] KEYS = {
       {"enabled", "true"},
       {"templateType", "gsh"},
@@ -330,7 +330,7 @@ public class GshTemplateDecorationBrowserTest extends TestCase {
         login(userPage, baseUrl, "test.subject.0");
 
         // control: GrouperSystem (wheel) gets the decorated form.  The running UI reads database
-        // config through a cache; retry until it sees secPatch24
+        // config through a cache; retry until it sees tmplDecorCheck
         boolean decorated = false;
         String lastMessage = null;
         for (int i = 0; i < 10 && !decorated; i++) {
@@ -353,7 +353,7 @@ public class GshTemplateDecorationBrowserTest extends TestCase {
 
         // html template id comes back as text
         message = openTemplate(userPage, baseUrl, HTML_TEMPLATE_TYPE);
-        assertEquals("template id must not add an element", 0, userPage.locator("#secPatch24b").count());
+        assertEquals("template id must not add an element", 0, userPage.locator("#tmplDecorCheckB").count());
         assertTrue("template id must show as literal text: " + message, message.contains(HTML_TEMPLATE_TYPE));
 
         // disabled (security everyone): wait until the UI sees it (GrouperSystem is refused too)

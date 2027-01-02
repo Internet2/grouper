@@ -25,13 +25,13 @@ import junit.textui.TestRunner;
 public class GshTemplateProvisionerWsAuthorizationTest extends GrouperTest {
 
   /** template config id */
-  private static final String CONFIG_ID = "gshTest23provisioner";
+  private static final String CONFIG_ID = "tmplProvWsProvisioner";
 
   /** set when the template's decorateTemplateForUiDisplay runs */
-  private static final String DECORATED_PROPERTY = "gshTest23decorated";
+  private static final String DECORATED_PROPERTY = "tmplProvWsDecorated";
 
   /** set when the template's gshRunLogic runs */
-  private static final String RAN_PROPERTY = "gshTest23ran";
+  private static final String RAN_PROPERTY = "tmplProvWsRan";
 
   /**
    * @param args
@@ -89,7 +89,7 @@ public class GshTemplateProvisionerWsAuthorizationTest extends GrouperTest {
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "templateDescription", configId);
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "runAsType", "GrouperSystem");
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "numberOfInputs", "0");
-    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "gshTemplate", templateSource("GshTest23" + configId));
+    GrouperConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "gshTemplate", templateSource("TmplProvWs" + configId));
     if ("gsh".equals(templateType)) {
       GrouperConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "securityRunType", "everyone");
       GrouperConfig.retrieveConfig().propertiesOverrideMap().put(prefix + "showOnGroups", "true");
@@ -223,7 +223,7 @@ public class GshTemplateProvisionerWsAuthorizationTest extends GrouperTest {
   public void testProvisionerTemplateWithOwnerNotRunnableByNonWheel() {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
-    Group ownerGroup = new GroupSave(grouperSession).assignName("test:gshTest23owner").assignCreateParentStemsIfNotExist(true).save();
+    Group ownerGroup = new GroupSave(grouperSession).assignName("test:tmplProvWsOwner").assignCreateParentStemsIfNotExist(true).save();
 
     if (!provisionerTypeSupported()) {
       assertRefusedWithoutProvisionerType(SubjectTestHelper.SUBJ0, ownerGroup);
@@ -269,7 +269,7 @@ public class GshTemplateProvisionerWsAuthorizationTest extends GrouperTest {
 
     // wheel member
     System.clearProperty(RAN_PROPERTY);
-    Group wheelGroup = new GroupSave(grouperSession).assignName("etc:gshTest23wheel").assignCreateParentStemsIfNotExist(true).save();
+    Group wheelGroup = new GroupSave(grouperSession).assignName("etc:tmplProvWsWheel").assignCreateParentStemsIfNotExist(true).save();
     wheelGroup.addMember(SubjectTestHelper.SUBJ1, false);
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("groups.wheel.use", "true");
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("groups.wheel.group", wheelGroup.getName());
@@ -290,11 +290,11 @@ public class GshTemplateProvisionerWsAuthorizationTest extends GrouperTest {
   public void testEveryoneGshTemplateStillRunsForNonWheel() {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
-    Group ownerGroup = new GroupSave(grouperSession).assignName("test:gshTest23owner").assignCreateParentStemsIfNotExist(true).save();
+    Group ownerGroup = new GroupSave(grouperSession).assignName("test:tmplProvWsOwner").assignCreateParentStemsIfNotExist(true).save();
 
-    configureTemplate("gshTest23everyone", "gsh");
+    configureTemplate("tmplProvWsEveryone", "gsh");
 
-    GshTemplateExecOutput output = execute("gshTest23everyone", SubjectTestHelper.SUBJ0, ownerGroup);
+    GshTemplateExecOutput output = execute("tmplProvWsEveryone", SubjectTestHelper.SUBJ0, ownerGroup);
     if (output.getException() != null) {
       output.getException().printStackTrace();
     }

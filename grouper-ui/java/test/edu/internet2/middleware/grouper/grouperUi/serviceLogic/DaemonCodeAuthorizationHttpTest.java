@@ -51,9 +51,9 @@ import junit.textui.TestRunner;
  * shown, no scheduler change), checked with SQL on grouper_config and the quartz tables.  The
  * add-daemon dropdown check is mainline only and not covered here.
  *
- * <p>Setup (this test's own, removed at the end): folder test:secPatch25 with group
+ * <p>Setup (this test's own, removed at the end): folder test:daemonAuthHttpCheck with group
  * delegatedAdmins (member test.subject.0, not wheel), uiV2.admin.daemonJobs.must.be.in.group set to
- * it in the database config (prior value restored), script daemon OTHER_JOB_secPatch25root added
+ * it in the database config (prior value restored), script daemon OTHER_JOB_daemonAuthHttpCheckRoot added
  * by GrouperSystem through the UI (harmless script, cron in 2099; no daemon JVM runs locally, so a
  * run-now trigger never fires).  Daemons this test may leave are removed in finally.</p>
  *
@@ -64,7 +64,7 @@ import junit.textui.TestRunner;
 public class DaemonCodeAuthorizationHttpTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch25";
+  private static final String STEM_NAME = "test:daemonAuthHttpCheck";
 
   /** the delegated daemon admin group */
   private static final String DELEGATES_GROUP_NAME = STEM_NAME + ":delegatedAdmins";
@@ -73,13 +73,13 @@ public class DaemonCodeAuthorizationHttpTest extends TestCase {
   private static final String DELEGATE = "test.subject.0";
 
   /** script daemon a sysadmin made */
-  private static final String ROOT_SCRIPT_ID = "secPatch25root";
+  private static final String ROOT_SCRIPT_ID = "daemonAuthHttpCheckRoot";
 
   /** script daemon the delegate tries to add */
-  private static final String PROOF_SCRIPT_ID = "secPatch25proof";
+  private static final String PROOF_SCRIPT_ID = "daemonAuthHttpCheckProof";
 
   /** ordinary daemon the delegate adds and deletes */
-  private static final String INCREMENTAL_ID = "secPatch25inc";
+  private static final String INCREMENTAL_ID = "daemonAuthHttpCheckInc";
 
   /** cron that will not fire */
   private static final String CRON = "0 0 0 1 1 ? 2099";
@@ -89,7 +89,7 @@ public class DaemonCodeAuthorizationHttpTest extends TestCase {
 
   /** sysadmin's harmless script */
   private static final String ROOT_SOURCE = "edu.internet2.middleware.grouper.app.loader.OtherJobScript"
-      + ".retrieveHib3GrouperLoaderLogNotNull().setJobMessage(\"secPatch25 harmless\");";
+      + ".retrieveHib3GrouperLoaderLogNotNull().setJobMessage(\"daemonAuthHttpCheck harmless\");";
 
   /** the md's proof script */
   private static final String PROOF_SOURCE = "def effectiveSubject = edu.internet2.middleware.grouper.GrouperSession"
@@ -371,7 +371,7 @@ public class DaemonCodeAuthorizationHttpTest extends TestCase {
         + "&daemonConfigId=" + enc(INCREMENTAL_ID)
         + "&daemonConfigEnable=true"
         + "&config_quartzCron=" + enc(cron)
-        + "&config_tableName=secPatch25_incremental";
+        + "&config_tableName=daemonAuthHttpCheck_incremental";
   }
 
   /**

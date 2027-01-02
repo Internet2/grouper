@@ -17,8 +17,8 @@ import junit.textui.TestRunner;
  * reused the first system's token and sent it to its own URL.  The caches and
  * retrieveJwtToken are private, so the test uses reflection: it seeds a token for config A,
  * checks config A gets it from the cache, and checks config B (not configured) does not get it
- * (it tries a real login, which fails on the missing config).  Security issue
- * advisory M1.
+ * (it tries a real login, which fails on the missing config).  GRP-7580
+ * (advisory M1).
  */
 public class RemedyTokenCacheConfigIdTest extends GrouperTest {
 

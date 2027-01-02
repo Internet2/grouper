@@ -49,7 +49,7 @@ import edu.internet2.middleware.subject.Subject;
  * to 4.17.7-4.24.0, 5.12.0-5.13.5, 6.0.0-6.4.1 and 7.0.0-7.5.1.  Every 4.x release runs the checks
  * (a 4.x source checkout reports major version 4).  On other majors the checks run only if the
  * release has GRP-7386 (GrouperConfigurationModuleBase.isSubjectAllowedToUseExpressionLanguage);
- * else the test prints a skip line (2.6.x, 5.0.0-5.11.3, 5.14.0-5.22.5: see advisory H4 Open items).
+ * else the test prints a skip line (2.6.x, 5.0.0-5.11.3, 5.14.0-5.22.5: see advisory H4).
  * </p>
  * Before the fix, on 4.17.7-4.24.0, testNonWheelExpressionLanguageTakenLiterally fails: the
  * posted field is marked expression language (on the 5.x-7.x releases above it skips instead).  Java 8 (2.6.19).
@@ -124,7 +124,7 @@ public class GrouperDaemonExpressionLanguageTest extends GrouperTest {
       return false;
     } catch (NoSuchMethodException nsme) {
       System.out.println("skip " + testName + ": GRP-7386 (expression language in UI config forms for wheel or root only)"
-          + " is not in this release (" + version + "), see advisory H4 Open items");
+          + " is not in this release (" + version + "), see advisory H4");
       return true;
     }
   }

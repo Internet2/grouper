@@ -57,13 +57,13 @@ import junit.textui.TestRunner;
  * testVisualizationSubjectIdInert renders the text and graph views for a subject id with quotes,
  * a backslash and markup, and checks nothing is injected, no link is a javascript: url, the DOT
  * source does not hold the id, and clicking follows the exact subject.  It uses its own subject
- * and the folder test:secPatch124vis with one group, deleted at the end.</p>
+ * and the folder test:subjectPagesEscapeVis with one group, deleted at the end.</p>
  *
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own: a
  * subject row in the example JDBC subject table (source jdbc) whose id is the payload, its email
- * row in subjectattribute (also a payload), and the folder test:secPatch124 with one group that
+ * row in subjectattribute (also a payload), and the folder test:subjectPagesEscape with one group that
  * has that subject as a member; all deleted at the end.</p>
  *
  * <p>Login is the UI's form login as GrouperSystem/pass (local dev), or HTTP basic if the UI
@@ -74,35 +74,35 @@ import junit.textui.TestRunner;
 public class SubjectPagesSubjectIdBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch124";
+  private static final String STEM_NAME = "test:subjectPagesEscape";
 
   /** group with the proof member */
-  private static final String GROUP_NAME = STEM_NAME + ":secPatch124group";
+  private static final String GROUP_NAME = STEM_NAME + ":subjectPagesEscapeGroup";
 
   /** subject id that closes the attribute and adds an img if it is not escaped */
-  private static final String SUBJECT_ID = "secPatch124\"><img id=secPatch124xss src=x onerror=alert(124)>";
+  private static final String SUBJECT_ID = "subjectPagesEscape\"><img id=subjectPagesEscapeXss src=x onerror=alert(1)>";
 
   /** subject name, a plain value so the subject can be found */
-  private static final String SUBJECT_NAME = "secPatch124 subject id xss proof";
+  private static final String SUBJECT_NAME = "subjectPagesEscape subject id xss proof";
 
   /** email of the subject, rendered as text on the membership edit page */
-  private static final String EMAIL = "secPatch124mail<img id=secPatch124mailxss src=x onerror=alert(1240)>";
+  private static final String EMAIL = "subjectPagesEscapeMail<img id=subjectPagesEscapeMailxss src=x onerror=alert(2)>";
 
   /** folder of the visualization check */
-  private static final String VIS_STEM_NAME = "test:secPatch124vis";
+  private static final String VIS_STEM_NAME = "test:subjectPagesEscapeVis";
 
   /** group with the visualization proof member */
-  private static final String VIS_GROUP_NAME = VIS_STEM_NAME + ":secPatch124visgroup";
+  private static final String VIS_GROUP_NAME = VIS_STEM_NAME + ":subjectPagesEscapeVisgroup";
 
   /**
    * subject id for the visualization check: the single quote and the trailing comment end the old
    * javascript:followObject('subject', '...') string and run a statement on click, the backslash
    * and double quote end the old href / DOT string, the img tags itself if it ever becomes markup
    */
-  private static final String VIS_SUBJECT_ID = "secPatch124vis');document.title='secPatch124VIS';//\\\"><img id=secPatch124visxss src=x onerror=alert(1241)>";
+  private static final String VIS_SUBJECT_ID = "subjectPagesEscapeVis');document.title='subjectPagesEscapeVIS';//\\\"><img id=subjectPagesEscapeVisxss src=x onerror=alert(3)>";
 
   /** subject name of the visualization proof subject */
-  private static final String VIS_SUBJECT_NAME = "secPatch124 visualization proof";
+  private static final String VIS_SUBJECT_NAME = "subjectPagesEscape visualization proof";
 
   /** the visualization node id of the proof subject: sourceId||||subjectId (GrouperObjectSubjectWrapper) */
   private static final String VIS_NODE_ID = "jdbc||||" + VIS_SUBJECT_ID;
@@ -320,8 +320,8 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
   private static void assertNoInjection(Page page, List<String> dialogs, String screen) throws Exception {
     // give a late onerror a moment to fire before checking
     Thread.sleep(1000);
-    assertEquals(screen + ": subject id payload must not add an element", 0, page.locator("#secPatch124xss").count());
-    assertEquals(screen + ": email payload must not add an element", 0, page.locator("#secPatch124mailxss").count());
+    assertEquals(screen + ": subject id payload must not add an element", 0, page.locator("#subjectPagesEscapeXss").count());
+    assertEquals(screen + ": email payload must not add an element", 0, page.locator("#subjectPagesEscapeMailxss").count());
     assertTrue(screen + ": no dialog may open: " + dialogs, dialogs.isEmpty());
   }
 
@@ -361,7 +361,7 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
       // 1. the subject page (subjectHeader.jsp, subjectTabs.jsp, subjectContents.jsp, more actions)
       page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=UiV2Subject.viewSubject" + subjectParams);
       // the "search for a group" button of the add-to-group dialog, in the DOM on every release
-      Locator searchButton = page.locator("[onclick*='UiV2Subject.addGroupSearch'][onclick*='subjectId=secPatch124']");
+      Locator searchButton = page.locator("[onclick*='UiV2Subject.addGroupSearch'][onclick*='subjectId=subjectPagesEscape']");
       searchButton.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
       assertNoInjection(page, dialogs, "viewSubject");
       assertEquals("add group search subject id", SUBJECT_ID, param(searchButton.first().getAttribute("onclick"), "subjectId"));
@@ -373,7 +373,7 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
       // escaped, the email shows as text; unescaped it becomes an img and this wait times out
       page.locator("#grouperMainContentDivId", new Page.LocatorOptions().setHasText(EMAIL)).waitFor();
       assertNoInjection(page, dialogs, "editMembership");
-      Locator editSubjectLink = page.locator("[onclick*='UiV2Subject.viewSubject'][onclick*='subjectId=secPatch124']");
+      Locator editSubjectLink = page.locator("[onclick*='UiV2Subject.viewSubject'][onclick*='subjectId=subjectPagesEscape']");
       if (editSubjectLink.count() > 0) {
         assertEquals("edit membership subject link id", SUBJECT_ID, param(editSubjectLink.first().getAttribute("onclick"), "subjectId"));
       }
@@ -382,7 +382,7 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
       // only then does it render the subject breadcrumb and the "back to subject" link
       page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=UiV2Membership.traceMembership&groupId="
           + groupId + subjectParams + "&field=members&backTo=subject");
-      Locator traceSubjectLink = page.locator("[onclick*='UiV2Subject.viewSubject'][onclick*='subjectId=secPatch124']");
+      Locator traceSubjectLink = page.locator("[onclick*='UiV2Subject.viewSubject'][onclick*='subjectId=subjectPagesEscape']");
       traceSubjectLink.first().waitFor(new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED));
       assertNoInjection(page, dialogs, "traceMembership");
       assertEquals("trace subject link id", SUBJECT_ID, param(traceSubjectLink.first().getAttribute("onclick"), "subjectId"));
@@ -393,7 +393,7 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
       }
 
       browser.close();
-      System.out.println("^secPatch124 subject pages checked: viewSubject, editMembership, traceMembership");
+      System.out.println("^subjectPagesEscape subject pages checked: viewSubject, editMembership, traceMembership");
     } finally {
       deleteData();
     }
@@ -422,9 +422,9 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
   private static void assertVisNoInjection(Page page, List<String> dialogs, String screen) throws Exception {
     // give a late onerror a moment to fire before checking
     Thread.sleep(1000);
-    assertEquals(screen + ": subject id payload must not add an element", 0, page.locator("#secPatch124visxss").count());
+    assertEquals(screen + ": subject id payload must not add an element", 0, page.locator("#subjectPagesEscapeVisxss").count());
     assertTrue(screen + ": no dialog may open: " + dialogs, dialogs.isEmpty());
-    assertFalse(screen + ": subject id payload statement must not run", "secPatch124VIS".equals(page.title()));
+    assertFalse(screen + ": subject id payload statement must not run", "subjectPagesEscapeVIS".equals(page.title()));
     // no link may be a javascript: url (the old code built them from the node id)
     Number javascriptLinks = (Number) page.evaluate("() => Array.prototype.slice.call("
         + "document.querySelectorAll('#vis-graph-text [href], #vis-graph-svg-pane svg a')).filter(function(a) {"
@@ -442,7 +442,7 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
    */
   private static void assertVisFollowed(Page page, String screen) {
     @SuppressWarnings("unchecked")
-    List<Object> followed = (List<Object>) page.evaluate("() => window.secPatch124Followed");
+    List<Object> followed = (List<Object>) page.evaluate("() => window.subjectPagesEscapeFollowed");
     boolean subjectFollowed = false;
     for (Object one : GrouperUtil.nonNull(followed)) {
       String entry = String.valueOf(one);
@@ -452,7 +452,7 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
       }
     }
     assertTrue(screen + ": clicking the links followed the subject: " + followed, subjectFollowed);
-    assertFalse(screen + ": subject id payload statement must not run on click", "secPatch124VIS".equals(page.title()));
+    assertFalse(screen + ": subject id payload statement must not run on click", "subjectPagesEscapeVIS".equals(page.title()));
   }
 
   /**
@@ -497,8 +497,8 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
       boolean wasD3 = Boolean.TRUE.equals(page.evaluate("() => document.getElementById('vis-settings-module-d3').checked"));
       try {
         // record what a click follows instead of submitting the form and leaving the page
-        page.evaluate("() => { window.secPatch124Followed = []; "
-            + "window.followObject = function(objectType, objectId) { window.secPatch124Followed.push(objectType + '|' + objectId); }; }");
+        page.evaluate("() => { window.subjectPagesEscapeFollowed = []; "
+            + "window.followObject = function(objectType, objectId) { window.subjectPagesEscapeFollowed.push(objectType + '|' + objectId); }; }");
 
         // 1. text view: the subject and group links
         drawVisualization(page, "text");
@@ -528,14 +528,14 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
         }
 
         // 2. graph view: the svg nodes, and the DOT source the page keeps for "copy .dot"
-        page.evaluate("() => { window.secPatch124Followed = []; }");
+        page.evaluate("() => { window.subjectPagesEscapeFollowed = []; }");
         drawVisualization(page, "d3");
         page.locator("#vis-graph-svg-pane svg .node").first().waitFor(
             new Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED).setTimeout(30000));
         assertVisNoInjection(page, dialogs, "visualization graph");
         String dot = String.valueOf(page.evaluate("() => visualizationDotOutput"));
         assertFalse("visualization graph: the DOT source must not contain the subject id: " + dot,
-            dot.contains("secPatch124vis'"));
+            dot.contains("subjectPagesEscapeVis'"));
         Locator svgLinks = page.locator("#vis-graph-svg-pane svg a");
         assertTrue("visualization graph: the nodes are links", svgLinks.count() > 0);
         for (int i = 0; i < svgLinks.count(); i++) {
@@ -553,7 +553,7 @@ public class SubjectPagesSubjectIdBrowserTest extends TestCase {
       }
 
       browser.close();
-      System.out.println("^secPatch124 visualization checked: text and graph views");
+      System.out.println("^subjectPagesEscape visualization checked: text and graph views");
     } finally {
       deleteVisData();
     }

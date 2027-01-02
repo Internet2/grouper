@@ -111,7 +111,7 @@ public class UiV2ProvisioningMembershipAuthorizationTest extends GrouperTest {
   protected void setUp() {
     super.setUp();
 
-    this.targetName = "junitProv16_" + (System.currentTimeMillis() % 1000000);
+    this.targetName = "junitProvMshipAuth_" + (System.currentTimeMillis() % 1000000);
 
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("provisioningInUi.enable", "true");
 
@@ -301,7 +301,7 @@ public class UiV2ProvisioningMembershipAuthorizationTest extends GrouperTest {
    * @param groupScreen true for the group membership edit form
    */
   private void editFormCreatesNoSyncRow(boolean groupScreen) {
-    String junkTarget = "junk16_" + (System.currentTimeMillis() % 1000000) + (groupScreen ? "g" : "s");
+    String junkTarget = "junkTarget_" + (System.currentTimeMillis() % 1000000) + (groupScreen ? "g" : "s");
     assertNull(GcGrouperSyncDao.retrieveByProvisionerName(null, junkTarget));
 
     RuntimeException re = openEditForm(groupScreen, SubjectTestHelper.SUBJ0, this.attackerOwned, junkTarget);

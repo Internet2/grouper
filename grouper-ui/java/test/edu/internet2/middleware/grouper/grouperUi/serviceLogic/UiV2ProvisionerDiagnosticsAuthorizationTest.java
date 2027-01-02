@@ -94,8 +94,8 @@ public class UiV2ProvisionerDiagnosticsAuthorizationTest extends GrouperTest {
     super.setUp();
 
     long suffix = System.currentTimeMillis() % 1000000;
-    this.viewableProvisioner = "junitProv17view_" + suffix;
-    this.otherProvisioner = "junitProv17other_" + suffix;
+    this.viewableProvisioner = "junitProvDiagView_" + suffix;
+    this.otherProvisioner = "junitProvDiagOther_" + suffix;
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {

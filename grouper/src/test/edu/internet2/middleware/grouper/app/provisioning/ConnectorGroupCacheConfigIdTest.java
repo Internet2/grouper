@@ -114,8 +114,8 @@ public class ConnectorGroupCacheConfigIdTest extends GrouperTest {
   @SuppressWarnings({ "rawtypes", "unchecked" })
   public void testDuoGroupCacheKeyedByExternalSystem() throws Exception {
 
-    GrouperDuoTargetDao daoA = duoDao("duoProvA162", "duoSysA162");
-    GrouperDuoTargetDao daoB = duoDao("duoProvB162", "duoSysB162");
+    GrouperDuoTargetDao daoA = duoDao("duoProvA", "duoSysA");
+    GrouperDuoTargetDao daoB = duoDao("duoProvB", "duoSysB");
 
     ExpirableCache cache = (ExpirableCache) staticField(GrouperDuoTargetDao.class, "cacheGroupNameToGroup");
     assertNotNull(cache);
@@ -128,18 +128,18 @@ public class ConnectorGroupCacheConfigIdTest extends GrouperTest {
       assertFalse("keys must differ by external system: " + keyA, keyA.equals(keyB));
 
       GrouperDuoGroup groupA = new GrouperDuoGroup();
-      groupA.setGroup_id("groupIdTenantA162");
-      groupA.setName("vpnUsers162");
+      groupA.setGroup_id("groupIdTenantA");
+      groupA.setName("vpnUsers");
       Map<String, GrouperDuoGroup> nameToGroup = new HashMap<String, GrouperDuoGroup>();
-      nameToGroup.put("vpnUsers162", groupA);
+      nameToGroup.put("vpnUsers", groupA);
       cache.put(keyA, nameToGroup);
 
       // A reads its own cache
-      assertEquals("groupIdTenantA162", retrieveGroupIdByName(daoA, "vpnUsers162"));
+      assertEquals("groupIdTenantA", retrieveGroupIdByName(daoA, "vpnUsers"));
 
       // B must not get tenant A's group
       assertFalse("Duo provisioner B got tenant A's group from the cache",
-          "groupIdTenantA162".equals(retrieveGroupIdByName(daoB, "vpnUsers162")));
+          "groupIdTenantA".equals(retrieveGroupIdByName(daoB, "vpnUsers")));
     } finally {
       cache.clear();
     }
@@ -176,9 +176,9 @@ public class ConnectorGroupCacheConfigIdTest extends GrouperTest {
       return;
     }
 
-    GrouperProvisionerTargetDaoBase daoA = adobeDao("adobeProvA162", "adobeSysA162", "orgA162");
-    GrouperProvisionerTargetDaoBase daoOtherOrg = adobeDao("adobeProvB162", "adobeSysA162", "orgB162");
-    GrouperProvisionerTargetDaoBase daoOtherSystem = adobeDao("adobeProvC162", "adobeSysC162", "orgA162");
+    GrouperProvisionerTargetDaoBase daoA = adobeDao("adobeProvA", "adobeSysA", "orgA");
+    GrouperProvisionerTargetDaoBase daoOtherOrg = adobeDao("adobeProvB", "adobeSysA", "orgB");
+    GrouperProvisionerTargetDaoBase daoOtherSystem = adobeDao("adobeProvC", "adobeSysC", "orgA");
 
     ExpirableCache nameCache = (ExpirableCache) staticField(daoClass, "cacheGroupNameToGroup");
     ExpirableCache idCache = (ExpirableCache) staticField(daoClass, "cacheGroupIdToGroup");
@@ -195,20 +195,20 @@ public class ConnectorGroupCacheConfigIdTest extends GrouperTest {
 
       Class<?> groupClass = Class.forName("edu.internet2.middleware.grouper.app.adobe.GrouperAdobeGroup");
       Object groupA = groupClass.getConstructor().newInstance();
-      groupClass.getMethod("setId", Long.class).invoke(groupA, Long.valueOf(162162L));
-      groupClass.getMethod("setName", String.class).invoke(groupA, "vpnUsers162");
+      groupClass.getMethod("setId", Long.class).invoke(groupA, Long.valueOf(4242L));
+      groupClass.getMethod("setName", String.class).invoke(groupA, "vpnUsers");
       Map nameToGroup = new HashMap();
-      nameToGroup.put("vpnUsers162", groupA);
+      nameToGroup.put("vpnUsers", groupA);
       Map idToGroup = new HashMap();
-      idToGroup.put(Long.valueOf(162162L), groupA);
+      idToGroup.put(Long.valueOf(4242L), groupA);
       nameCache.put(keyA, nameToGroup);
       idCache.put(keyA, idToGroup);
 
-      assertEquals("162162", retrieveGroupIdByName(daoA, "vpnUsers162"));
+      assertEquals("4242", retrieveGroupIdByName(daoA, "vpnUsers"));
       assertFalse("Adobe provisioner on another org got org A's group from the cache",
-          "162162".equals(retrieveGroupIdByName(daoOtherOrg, "vpnUsers162")));
+          "4242".equals(retrieveGroupIdByName(daoOtherOrg, "vpnUsers")));
       assertFalse("Adobe provisioner on another external system got system A's group from the cache",
-          "162162".equals(retrieveGroupIdByName(daoOtherSystem, "vpnUsers162")));
+          "4242".equals(retrieveGroupIdByName(daoOtherSystem, "vpnUsers")));
     } finally {
       nameCache.clear();
       idCache.clear();
@@ -251,23 +251,23 @@ public class ConnectorGroupCacheConfigIdTest extends GrouperTest {
       return;
     }
 
-    GrouperProvisionerTargetDaoBase daoA = azureDao("azureProvA162", "azureSysA162");
-    GrouperProvisionerTargetDaoBase daoOtherSystem = azureDao("azureProvB162", "azureSysB162");
-    GrouperProvisionerTargetDaoBase daoOtherProvisioner = azureDao("azureProvC162", "azureSysA162");
+    GrouperProvisionerTargetDaoBase daoA = azureDao("azureProvA", "azureSysA");
+    GrouperProvisionerTargetDaoBase daoOtherSystem = azureDao("azureProvB", "azureSysB");
+    GrouperProvisionerTargetDaoBase daoOtherProvisioner = azureDao("azureProvC", "azureSysA");
 
     try {
       cache.clear();
-      Object keyA = callPrivate(daoA, "ownerUrlCacheKey", "jsmith162");
-      cache.put(keyA, "https://graph.microsoft.com/v1.0/users/tenantAUserId162");
+      Object keyA = callPrivate(daoA, "ownerUrlCacheKey", "jsmith");
+      cache.put(keyA, "https://graph.microsoft.com/v1.0/users/tenantAUserId");
 
-      assertEquals("https://graph.microsoft.com/v1.0/users/tenantAUserId162",
-          cache.get(callPrivate(daoA, "ownerUrlCacheKey", "jsmith162")));
+      assertEquals("https://graph.microsoft.com/v1.0/users/tenantAUserId",
+          cache.get(callPrivate(daoA, "ownerUrlCacheKey", "jsmith")));
       assertNull("Azure provisioner on another tenant got tenant A's owner url",
-          cache.get(callPrivate(daoOtherSystem, "ownerUrlCacheKey", "jsmith162")));
+          cache.get(callPrivate(daoOtherSystem, "ownerUrlCacheKey", "jsmith")));
       assertNull("another Azure provisioner got provisioner A's owner url",
-          cache.get(callPrivate(daoOtherProvisioner, "ownerUrlCacheKey", "jsmith162")));
+          cache.get(callPrivate(daoOtherProvisioner, "ownerUrlCacheKey", "jsmith")));
       // the old key (the bare owner identifier) must not be what the code reads
-      assertNull(cache.get("jsmith162"));
+      assertNull(cache.get("jsmith"));
     } finally {
       cache.clear();
     }
@@ -313,19 +313,19 @@ public class ConnectorGroupCacheConfigIdTest extends GrouperTest {
       Object keyMethod = GrouperZoomCommands.class.getDeclaredMethod("bearerTokenCacheKey", String.class);
       assertNotNull(keyMethod);
       // the fix keys the cache by the config id itself
-      cache.put("zoomSysA162", "tokenTenantA162");
+      cache.put("zoomSysA", "tokenTenantA");
 
       // A reads its own cached token
-      assertEquals("tokenTenantA162", GrouperZoomCommands.retrieveBearerTokenFromCacheOrFresh("zoomSysA162"));
+      assertEquals("tokenTenantA", GrouperZoomCommands.retrieveBearerTokenFromCacheOrFresh("zoomSysA"));
 
       // B must not get A's token (a miss builds a fresh token, which fails on the unconfigured system)
       String tokenB = null;
       try {
-        tokenB = GrouperZoomCommands.retrieveBearerTokenFromCacheOrFresh("zoomSysB162");
+        tokenB = GrouperZoomCommands.retrieveBearerTokenFromCacheOrFresh("zoomSysB");
       } catch (RuntimeException re) {
         // not configured: not A's token
       }
-      assertFalse("Zoom config B got config A's bearer token from the cache", "tokenTenantA162".equals(tokenB));
+      assertFalse("Zoom config B got config A's bearer token from the cache", "tokenTenantA".equals(tokenB));
     } catch (NoSuchMethodException nsme) {
       fail("GrouperZoomCommands.bearerTokenCacheKey not found: the bearer token cache is not keyed by config id");
     } finally {

@@ -78,14 +78,14 @@ public class GrouperLoaderExpressionAuthorizationTest extends GrouperTest {
     super.setUp();
     this.rootSession = GrouperSession.startRootSession();
 
-    Group wheel = new GroupSave(this.rootSession).assignName("test:secPatch123wheel")
+    Group wheel = new GroupSave(this.rootSession).assignName("test:loaderElCheckWheel")
         .assignCreateParentStemsIfNotExist(true).save();
     wheel.addMember(SubjectTestHelper.SUBJ3, false);
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("groups.wheel.use", "true");
     GrouperConfig.retrieveConfig().propertiesOverrideMap().put("groups.wheel.group", wheel.getName());
     PrivilegeHelper.wheelMemberCacheClear();
 
-    this.plainGroup = new GroupSave(this.rootSession).assignName("test:secPatch123plain")
+    this.plainGroup = new GroupSave(this.rootSession).assignName("test:loaderElCheckPlain")
         .assignCreateParentStemsIfNotExist(true).save();
   }
 
@@ -182,7 +182,7 @@ public class GrouperLoaderExpressionAuthorizationTest extends GrouperTest {
     String prefix = GrouperConfig.retrieveConfig().propertyValueString("grouper.rootStemForBuiltinObjects", "etc") + ":legacy:attribute:";
     return "{\"loaderType\":\"SQL\",\"attributes\":["
         + "{\"attributeName\":\"" + prefix + "legacyAttribute_grouperLoaderType\",\"attributeValue\":\"SQL_SIMPLE\"},"
-        + "{\"attributeName\":\"" + prefix + "legacyAttribute_grouperLoaderDbName\",\"attributeValue\":\"secPatch123otherDb\"},"
+        + "{\"attributeName\":\"" + prefix + "legacyAttribute_grouperLoaderDbName\",\"attributeValue\":\"loaderElCheckOtherDb\"},"
         + "{\"attributeName\":\"" + prefix + "legacyAttribute_grouperLoaderQuery\",\"attributeValue\":\"" + query + "\"}]}";
   }
 
@@ -240,10 +240,10 @@ public class GrouperLoaderExpressionAuthorizationTest extends GrouperTest {
 
   /**
    * non-wheel edit of a SQL loader whose query already has ${ is refused, even with a plain new
-   * query; wheel may.  Removing it is allowed for everyone (decision 2026-11-11)
+   * query; wheel may.  Removing it is allowed for everyone
    */
   public void testNonWheelEditOfExistingSqlExpressionRefused() {
-    Group group = sqlLoaderGroup("test:secPatch123sqlExisting", SQL_EXPRESSION);
+    Group group = sqlLoaderGroup("test:loaderElCheckSqlExisting", SQL_EXPRESSION);
     assertEquals(GrouperLoaderExpressionAuthorization.MESSAGE_EXISTING,
         uiSave(SubjectTestHelper.SUBJ0, group, "SQL", new String[] {SQL_PLAIN, null}, null));
     assertNull("removing a loader is allowed",
@@ -251,7 +251,7 @@ public class GrouperLoaderExpressionAuthorizationTest extends GrouperTest {
     assertNull(uiSave(SubjectTestHelper.SUBJ3, group, "SQL", new String[] {SQL_PLAIN, null}, null));
 
     // control: an existing plain loader can be edited
-    Group plainLoader = sqlLoaderGroup("test:secPatch123sqlPlain", SQL_PLAIN);
+    Group plainLoader = sqlLoaderGroup("test:loaderElCheckSqlPlain", SQL_PLAIN);
     assertNull(uiSave(SubjectTestHelper.SUBJ0, plainLoader, "SQL", new String[] {SQL_PLAIN + " where 1=1", null}, null));
   }
 
@@ -259,7 +259,7 @@ public class GrouperLoaderExpressionAuthorizationTest extends GrouperTest {
    * non-wheel edit of an LDAP loader whose subject expression already has ${ is refused
    */
   public void testNonWheelEditOfExistingLdapExpressionRefused() {
-    Group group = ldapLoaderGroup("test:secPatch123ldapExisting", "${loaderLdapElUtils.convertDnToSpecificValue(subjectId)}");
+    Group group = ldapLoaderGroup("test:loaderElCheckLdapExisting", "${loaderLdapElUtils.convertDnToSpecificValue(subjectId)}");
     assertEquals(GrouperLoaderExpressionAuthorization.MESSAGE_EXISTING,
         uiSave(SubjectTestHelper.SUBJ0, group, "LDAP", null, ldapFields(0, "(uid=*)")));
     assertNull(uiSave(SubjectTestHelper.SUBJ3, group, "LDAP", null, ldapFields(0, "(uid=*)")));
@@ -297,11 +297,11 @@ public class GrouperLoaderExpressionAuthorizationTest extends GrouperTest {
     }
     // a second loader database with its own url, so the import is not refused as a SQL loader on
     // the Grouper database first (an unknown database counts as the Grouper one); never connected to
-    for (String[] keyValue : new String[][] {{"user", "secPatch123"}, {"pass", "secPatch123"},
-        {"url", "jdbc:postgresql://localhost:5432/secPatch123otherDb"}, {"driver", "org.postgresql.Driver"}}) {
-      GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put("db.secPatch123otherDb." + keyValue[0], keyValue[1]);
+    for (String[] keyValue : new String[][] {{"user", "loaderElCheck"}, {"pass", "loaderElCheck"},
+        {"url", "jdbc:postgresql://localhost:5432/loaderElCheckOtherDb"}, {"driver", "org.postgresql.Driver"}}) {
+      GrouperLoaderConfig.retrieveConfig().propertiesOverrideMap().put("db.loaderElCheckOtherDb." + keyValue[0], keyValue[1]);
     }
-    Group group = new GroupSave(this.rootSession).assignName("test:secPatch123import")
+    Group group = new GroupSave(this.rootSession).assignName("test:loaderElCheckImport")
         .assignCreateParentStemsIfNotExist(true).save();
 
     GrouperSession session = GrouperSession.start(SubjectTestHelper.SUBJ0);

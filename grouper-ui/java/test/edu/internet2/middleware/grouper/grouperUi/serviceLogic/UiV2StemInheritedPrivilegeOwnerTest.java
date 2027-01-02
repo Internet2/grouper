@@ -58,9 +58,9 @@ import junit.textui.TestRunner;
  * rules whose marker is assigned to that exact folder, and a UI request that mixes an owned rule
  * id with any other id removes nothing.</p>
  *
- * <p>Setup as root: test:anc45 (ancestor), test:anc45:child (SUBJ0 is STEM_ADMIN, not on the
- * ancestor), test:anc45:child:grand (SUBJ0 is STEM_ADMIN), group test:anc45:child:target.
- * test:anc45 has a SUB group rule (SUBJ1 ADMIN), a SUB folder rule (SUBJ1 CREATE) and a SUB
+ * <p>Setup as root: test:inheritAncestor (ancestor), test:inheritAncestor:child (SUBJ0 is STEM_ADMIN, not on the
+ * ancestor), test:inheritAncestor:child:grand (SUBJ0 is STEM_ADMIN), group test:inheritAncestor:child:target.
+ * test:inheritAncestor has a SUB group rule (SUBJ1 ADMIN), a SUB folder rule (SUBJ1 CREATE) and a SUB
  * attribute def rule (SUBJ1 ATTR_ADMIN); the rules daemon logic is run so SUBJ1 is ADMIN of
  * target.  The UI handler is called directly with an in-memory request (no servlet container).</p>
  *
@@ -125,11 +125,11 @@ public class UiV2StemInheritedPrivilegeOwnerTest extends GrouperTest {
     super.setUp();
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.ancestor = new StemSave().assignName("test:anc45").assignCreateParentStemsIfNotExist(true).save();
-      this.child = new StemSave().assignName("test:anc45:child").assignCreateParentStemsIfNotExist(true).save();
-      this.grandchild = new StemSave().assignName("test:anc45:child:grand").assignCreateParentStemsIfNotExist(true).save();
-      this.sibling = new StemSave().assignName("test:anc45:sibling").assignCreateParentStemsIfNotExist(true).save();
-      this.target = new GroupSave().assignName("test:anc45:child:target").assignCreateParentStemsIfNotExist(true).save();
+      this.ancestor = new StemSave().assignName("test:inheritAncestor").assignCreateParentStemsIfNotExist(true).save();
+      this.child = new StemSave().assignName("test:inheritAncestor:child").assignCreateParentStemsIfNotExist(true).save();
+      this.grandchild = new StemSave().assignName("test:inheritAncestor:child:grand").assignCreateParentStemsIfNotExist(true).save();
+      this.sibling = new StemSave().assignName("test:inheritAncestor:sibling").assignCreateParentStemsIfNotExist(true).save();
+      this.target = new GroupSave().assignName("test:inheritAncestor:child:target").assignCreateParentStemsIfNotExist(true).save();
 
       this.child.grantPriv(SubjectTestHelper.SUBJ0, NamingPrivilege.STEM_ADMIN, false);
       this.grandchild.grantPriv(SubjectTestHelper.SUBJ0, NamingPrivilege.STEM_ADMIN, false);
@@ -207,7 +207,7 @@ public class UiV2StemInheritedPrivilegeOwnerTest extends GrouperTest {
    */
   public void testUnknownRuleIdRemovesNothing() {
     String childRuleId = childGroupRuleAsRoot(Scope.SUB);
-    removeInheritedPrivileges(SubjectTestHelper.SUBJ0, this.child, childRuleId, "notARealId45");
+    removeInheritedPrivileges(SubjectTestHelper.SUBJ0, this.child, childRuleId, "notARealId");
     assertTrue(ruleExists(childRuleId));
   }
 

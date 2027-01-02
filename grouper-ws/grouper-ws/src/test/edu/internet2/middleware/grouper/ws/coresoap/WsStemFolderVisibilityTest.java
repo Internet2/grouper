@@ -32,10 +32,10 @@ import edu.internet2.middleware.subject.Subject;
 public class WsStemFolderVisibilityTest extends GrouperTest {
 
   /** hidden folder */
-  private static final String HIDDEN = "test191:hidden191";
+  private static final String HIDDEN = "wsFolderVis:hiddenFolder";
 
   /** folder SUBJ0 has a naming privilege on */
-  private static final String VISIBLE = "test191:visible191";
+  private static final String VISIBLE = "wsFolderVis:visibleFolder";
 
   /**
    * @param args
@@ -84,8 +84,8 @@ public class WsStemFolderVisibilityTest extends GrouperTest {
     super.setUp();
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
-      Stem hidden = new StemSave(rootSession).assignName(HIDDEN).assignDisplayExtension("SECRET_WS_FOLDER_191")
-          .assignDescription("CONFIDENTIAL_FOLDER_DESC_191").assignCreateParentStemsIfNotExist(true).save();
+      Stem hidden = new StemSave(rootSession).assignName(HIDDEN).assignDisplayExtension("SECRET_WS_FOLDER_NAME")
+          .assignDescription("CONFIDENTIAL_FOLDER_DESC").assignCreateParentStemsIfNotExist(true).save();
       Stem visible = new StemSave(rootSession).assignName(VISIBLE).assignCreateParentStemsIfNotExist(true).save();
       // make sure nothing is visible to everyone, whatever the create-grant-all config says
       for (Stem stem : new Stem[] {hidden, visible}) {
@@ -109,7 +109,7 @@ public class WsStemFolderVisibilityTest extends GrouperTest {
     try {
       Stem root = StemFinder.findRootStem(grouperSession);
       Set<String> names = new HashSet<String>();
-      for (Stem stem : GrouperQuery.createQuery(grouperSession, new StemNameAnyFilter("191", root)).getStems()) {
+      for (Stem stem : GrouperQuery.createQuery(grouperSession, new StemNameAnyFilter("wsFolderVis", root)).getStems()) {
         names.add(stem.getName());
       }
       return names;

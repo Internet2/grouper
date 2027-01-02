@@ -6,7 +6,7 @@ import junit.framework.TestCase;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue customUiLdapSecondOrderExpressionInjection: CustomUiLdap.ldapFilter evaluates
+ * <p>GRP-7575: CustomUiLdap.ldapFilter evaluates
  * the configured filter as an expression (with the subject and group) and passes the result to
  * LdapSession.list, which evaluates a filter that starts with ${ and ends with } AGAIN, as a
  * script with static classes allowed.  A configured filter that is one expression returning
@@ -24,10 +24,10 @@ public class CustomUiLdapFilterExpressionTest extends TestCase {
   private static final String REFUSAL = "must be a plain LDAP filter after substitution";
 
   /** an LDAP config id that does not exist */
-  private static final String CONFIG_ID = "secPatch184NoSuchLdap";
+  private static final String CONFIG_ID = "ldapFilterElCheckNoSuchLdap";
 
   /** second stage payload; harmless, it only builds a string */
-  private static final String SECOND_STAGE = "${'(uid=' + 'secPatch184' + ')'}";
+  private static final String SECOND_STAGE = "${'(uid=' + 'ldapFilterElCheck' + ')'}";
 
   /**
    * @param args
@@ -86,7 +86,7 @@ public class CustomUiLdapFilterExpressionTest extends TestCase {
     assertNotNull("expected a refusal", error);
     assertTrue(error, error.contains(REFUSAL));
     // the refusal does not echo the attacker's value
-    assertFalse(error, error.contains("secPatch184'"));
+    assertFalse(error, error.contains("ldapFilterElCheck'"));
 
     error = ldapFilterError("${subject.getId()}", subject("  \n" + SECOND_STAGE));
     assertNotNull("expected a refusal", error);

@@ -51,20 +51,20 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * the folder test:secPatch125 with one group carrying legacy SQL_SIMPLE loader attributes
+ * the folder test:summaryLoaderEscape with one group carrying legacy SQL_SIMPLE loader attributes
  * (cron at midnight, so no daemon runs it during the test); deleted at the end.</p>
  */
 public class GroupSummaryLoaderBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch125";
+  private static final String STEM_NAME = "test:summaryLoaderEscape";
 
   /** loader group */
-  private static final String GROUP_NAME = STEM_NAME + ":secPatch125group";
+  private static final String GROUP_NAME = STEM_NAME + ":summaryLoaderEscapeGroup";
 
   /** valid SQL with the payload in a comment; closes the pre and adds an img if not escaped */
-  private static final String SQL_QUERY = "select subject_id from grouper_members /* secPatch125sql "
-      + "</pre><img id=secPatch125xss src=x onerror=alert(125)> */";
+  private static final String SQL_QUERY = "select subject_id from grouper_members /* summaryLoaderEscapeSql "
+      + "</pre><img id=summaryLoaderEscapeXss src=x onerror=alert(1)> */";
 
   /**
    * @param args
@@ -231,18 +231,18 @@ public class GroupSummaryLoaderBrowserTest extends TestCase {
       login(page, baseUrl);
 
       page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation=" + summaryOperation + "&groupId=" + groupId);
-      Locator queryPre = page.locator("pre", new Page.LocatorOptions().setHasText("secPatch125sql"));
+      Locator queryPre = page.locator("pre", new Page.LocatorOptions().setHasText("summaryLoaderEscapeSql"));
       queryPre.first().waitFor();
 
       // give a late onerror a moment to fire before checking
       Thread.sleep(1000);
-      assertEquals("payload must not add an element", 0, page.locator("#secPatch125xss").count());
+      assertEquals("payload must not add an element", 0, page.locator("#summaryLoaderEscapeXss").count());
       assertTrue("no dialog may open: " + dialogs, dialogs.isEmpty());
       // escaped, the whole query (with its </pre><img ...> text) is the pre's text
       assertEquals("pre holds the whole query as text", SQL_QUERY, queryPre.first().textContent().trim());
 
       browser.close();
-      System.out.println("^secPatch125 group summary loader query checked with " + summaryOperation);
+      System.out.println("^summaryLoaderEscape group summary loader query checked with " + summaryOperation);
     } finally {
       deleteData();
     }

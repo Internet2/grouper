@@ -22,13 +22,13 @@ import edu.internet2.middleware.subject.Subject;
 import junit.textui.TestRunner;
 
 /**
- * <p>Security issue uiHiddenFolderFavoriteRecentActivityAuthorization: My favorites, Recently used
+ * <p>GRP-7579: My favorites, Recently used
  * and My activity kept showing a folder's live name, description and uuid after the user lost all
  * visibility of it.  GrouperUserDataApi.stemList used the unsecured stem DAO lookup (so revoked
  * folders were never dropped from the stored lists), and GuiAuditEntry.setupStem used
  * StemFinder.findByUuid (a lookup, not an authorization check).</p>
  *
- * <p>Setup: folder test:revoke97 (display ORIGINAL_97); GrouperAll has no naming privilege on it.
+ * <p>Setup: folder test:revokeVisibility (display ORIGINAL_NAME); GrouperAll has no naming privilege on it.
  * Each test grants the privileges it needs, adds the folder to the subject's favorites / recently
  * used as that subject would, then revokes and renames the folder as root.</p>
  *
@@ -60,7 +60,7 @@ public class GuiHiddenFolderFavoriteRecentActivityTest extends GrouperTest {
   }
 
   /** user data group for the test */
-  private static final String USER_DATA_GROUP_NAME = "test:testUserData97";
+  private static final String USER_DATA_GROUP_NAME = "test:testUserDataHidden";
 
   /** the folder */
   private Stem stem;
@@ -73,7 +73,7 @@ public class GuiHiddenFolderFavoriteRecentActivityTest extends GrouperTest {
     super.setUp();
     GrouperSession grouperSession = GrouperSession.startRootSession();
     try {
-      this.stem = new StemSave(grouperSession).assignName("test:revoke97").assignDisplayExtension("ORIGINAL_97")
+      this.stem = new StemSave(grouperSession).assignName("test:revokeVisibility").assignDisplayExtension("ORIGINAL_NAME")
           .assignCreateParentStemsIfNotExist(true).save();
       // nothing visible to everyone, whatever the create-grant-all config says
       this.stem.revokePriv(SubjectFinder.findAllSubject(), NamingPrivilege.STEM_VIEW, false);
@@ -111,7 +111,7 @@ public class GuiHiddenFolderFavoriteRecentActivityTest extends GrouperTest {
     // then: gone from both
     Set<Stem> favorites = favoriteStems(SubjectTestHelper.SUBJ0);
     assertFalse(containsStem(favorites));
-    assertFalse(String.valueOf(favorites), String.valueOf(favorites).contains("POST_REVOKE_97"));
+    assertFalse(String.valueOf(favorites), String.valueOf(favorites).contains("POST_REVOKE_NAME"));
     Set<Stem> recent = recentlyUsedStems(SubjectTestHelper.SUBJ0);
     assertFalse(containsStem(recent));
 
@@ -132,7 +132,7 @@ public class GuiHiddenFolderFavoriteRecentActivityTest extends GrouperTest {
   public void testObjectInsideKeepsFavorite() {
     asRoot(new Runnable() {
       public void run() {
-        Group inside = new GroupSave(GrouperSession.staticGrouperSession()).assignName("test:revoke97:inside").save();
+        Group inside = new GroupSave(GrouperSession.staticGrouperSession()).assignName("test:revokeVisibility:inside").save();
         inside.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.VIEW, false);
         inside.revokePriv(SubjectFinder.findAllSubject(), AccessPrivilege.READ, false);
         inside.grantPriv(SubjectTestHelper.SUBJ1, AccessPrivilege.VIEW, false);
@@ -181,13 +181,13 @@ public class GuiHiddenFolderFavoriteRecentActivityTest extends GrouperTest {
     revokeAndRename(SubjectTestHelper.SUBJ3);
 
     AuditEntry auditEntry = new AuditEntry(AuditTypeBuiltin.STEM_UPDATE,
-        "id", this.stem.getUuid(), "name", "test:revoke97", "displayName", "test:ORIGINAL_97");
+        "id", this.stem.getUuid(), "name", "test:revokeVisibility", "displayName", "test:ORIGINAL_NAME");
 
     assertNull("revoked user sees no live folder", guiStemAs(SubjectTestHelper.SUBJ3, auditEntry));
 
     Stem stillAllowed = guiStemAs(SubjectTestHelper.SUBJ4, auditEntry);
     assertNotNull(stillAllowed);
-    assertEquals("POST_REVOKE_97", stillAllowed.getDisplayExtension());
+    assertEquals("POST_REVOKE_NAME", stillAllowed.getDisplayExtension());
 
     assertNotNull("root", guiStemAs(SubjectFinder.findRootSubject(), auditEntry));
   }
@@ -211,8 +211,8 @@ public class GuiHiddenFolderFavoriteRecentActivityTest extends GrouperTest {
         theStem.revokePriv(subject, NamingPrivilege.STEM_VIEW, false);
         theStem.revokePriv(subject, NamingPrivilege.STEM_ATTR_READ, false);
         theStem.revokePriv(subject, NamingPrivilege.STEM_ATTR_UPDATE, false);
-        theStem.setDisplayExtension("POST_REVOKE_97");
-        theStem.setDescription("POST_REVOKE_DESCRIPTION_97");
+        theStem.setDisplayExtension("POST_REVOKE_NAME");
+        theStem.setDescription("POST_REVOKE_DESCRIPTION");
         theStem.store();
       }
     });

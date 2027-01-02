@@ -31,7 +31,7 @@ import junit.textui.TestRunner;
 public class GshTemplateFileUploadTest extends GrouperTest {
 
   /** template config id */
-  private static final String CONFIG_ID = "gshTest05upload";
+  private static final String CONFIG_ID = "uploadAuthTemplate";
 
   /**
    * @param args
@@ -190,9 +190,9 @@ public class GshTemplateFileUploadTest extends GrouperTest {
   public void testAllowedToRunTemplate() {
 
     GrouperSession grouperSession = GrouperSession.startRootSession();
-    Stem ownerStem = new StemSave(grouperSession).assignName("test:gshTest05folder").assignCreateParentStemsIfNotExist(true).save();
-    Stem otherStem = new StemSave(grouperSession).assignName("test:gshTest05other").assignCreateParentStemsIfNotExist(true).save();
-    Group ownerGroup = new GroupSave(grouperSession).assignName("test:gshTest05group").assignCreateParentStemsIfNotExist(true).save();
+    Stem ownerStem = new StemSave(grouperSession).assignName("test:uploadAuthFolder").assignCreateParentStemsIfNotExist(true).save();
+    Stem otherStem = new StemSave(grouperSession).assignName("test:uploadAuthOther").assignCreateParentStemsIfNotExist(true).save();
+    Group ownerGroup = new GroupSave(grouperSession).assignName("test:uploadAuthGroup").assignCreateParentStemsIfNotExist(true).save();
     assertFalse("precondition", PrivilegeHelper.isWheelOrRoot(SubjectTestHelper.SUBJ0));
 
     // everyone, enabled, allowed on all folders and groups

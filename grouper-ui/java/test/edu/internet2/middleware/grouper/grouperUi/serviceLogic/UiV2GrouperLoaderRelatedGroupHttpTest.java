@@ -51,8 +51,8 @@ import junit.textui.TestRunner;
  * leaves the combobox empty, unless the user can VIEW (tab) or READ (edit form) the source, or
  * edits loaders.
  *
- * <p>Setup (as root, through the API from this JVM): folder secPatch138 with group
- * recentLoader; folder secPatch138private with group privateSource (every EveryEntity access
+ * <p>Setup (as root, through the API from this JVM): folder loaderRelatedCheck with group
+ * recentLoader; folder loaderRelatedCheckPrivate with group privateSource (every EveryEntity access
  * privilege revoked, a distinctive description).  recentLoader is a recent-memberships loader
  * from privateSource (the attributes editGrouperLoaderSave writes; no loader job is run).
  * test.subject.0 has ADMIN on recentLoader; test.subject.4 has ADMIN on recentLoader and VIEW
@@ -71,10 +71,10 @@ import junit.textui.TestRunner;
 public class UiV2GrouperLoaderRelatedGroupHttpTest extends TestCase {
 
   /** folder with the loader group */
-  private static final String STEM_NAME = "secPatch138";
+  private static final String STEM_NAME = "loaderRelatedCheck";
 
   /** private folder with the source group */
-  private static final String PRIVATE_STEM_NAME = "secPatch138private";
+  private static final String PRIVATE_STEM_NAME = "loaderRelatedCheckPrivate";
 
   /** loader group */
   private static final String LOADER_NAME = STEM_NAME + ":recentLoader";
@@ -83,7 +83,7 @@ public class UiV2GrouperLoaderRelatedGroupHttpTest extends TestCase {
   private static final String SOURCE_NAME = PRIVATE_STEM_NAME + ":privateSource";
 
   /** description of the private source */
-  private static final String SOURCE_DESCRIPTION = "SECPATCH138_PRIVATE_SOURCE_DESCRIPTION";
+  private static final String SOURCE_DESCRIPTION = "LOADERRELATEDCHECK_PRIVATE_SOURCE_DESCRIPTION";
 
   /** ADMIN on the loader group, nothing on the source */
   private static final String ATTACKER = "test.subject.0";
@@ -287,7 +287,7 @@ public class UiV2GrouperLoaderRelatedGroupHttpTest extends TestCase {
   /**
    * delete both folders and everything in them
    */
-  private static void cleanUp138() {
+  private static void cleanUp() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       for (String stemName : new String[] {STEM_NAME, PRIVATE_STEM_NAME}) {
@@ -306,7 +306,7 @@ public class UiV2GrouperLoaderRelatedGroupHttpTest extends TestCase {
    * the privileges
    * @return ids: loader group, source group
    */
-  private static String[] setUp138() {
+  private static String[] setUpData() {
     GrouperSession rootSession = GrouperSession.startRootSession();
     try {
       Subject attacker = SubjectFinder.findById(ATTACKER, true);
@@ -356,9 +356,9 @@ public class UiV2GrouperLoaderRelatedGroupHttpTest extends TestCase {
       return;
     }
     String baseUrl = uiBaseUrl();
-    cleanUp138();
+    cleanUp();
     try {
-      String[] ids = setUp138();
+      String[] ids = setUpData();
       String loaderId = ids[0];
       String sourceId = ids[1];
       String body = "groupId=" + enc(loaderId);
@@ -391,9 +391,9 @@ public class UiV2GrouperLoaderRelatedGroupHttpTest extends TestCase {
         }
       }
 
-      System.out.println("secPatch138: group admin got the placeholder, source viewer and root got the source");
+      System.out.println("loaderRelatedCheck: group admin got the placeholder, source viewer and root got the source");
     } finally {
-      cleanUp138();
+      cleanUp();
     }
   }
 

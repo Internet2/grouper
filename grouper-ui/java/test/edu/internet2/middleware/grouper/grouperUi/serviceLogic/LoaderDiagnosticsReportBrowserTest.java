@@ -47,7 +47,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the database,
  * and the running UI uses the same database.  It creates and deletes its own folder
- * test:secPatch159 with one loader group.  The diagnostics only read the loader settings; the
+ * test:loaderDiagReport with one loader group.  The diagnostics only read the loader settings; the
  * loader itself is not run.</p>
  *
  * <p>Login is the UI's form login (or basic auth) as GrouperSystem/pass (local dev).  Raw
@@ -56,16 +56,16 @@ import junit.textui.TestRunner;
 public class LoaderDiagnosticsReportBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String FOLDER = "test:secPatch159";
+  private static final String FOLDER = "test:loaderDiagReport";
 
   /** the loader group */
   private static final String LOADER_GROUP = FOLDER + ":loaderGroup";
 
   /** markup that adds a tagged element (and runs script) if the report is not escaped */
-  private static final String PAYLOAD = "<img id=secPatch159xss src=x onerror=alert(159)>";
+  private static final String PAYLOAD = "<img id=loaderDiagReportXss src=x onerror=alert(1)>";
 
   /** group query with the payload inside an SQL comment (valid SQL, never run by diagnostics' checks of it) */
-  private static final String GROUP_QUERY = "select 'test:secPatch159:a' as group_name /* " + PAYLOAD
+  private static final String GROUP_QUERY = "select 'test:loaderDiagReport:a' as group_name /* " + PAYLOAD
       + " */ from grouper_members where 1=0";
 
   /**
@@ -127,7 +127,7 @@ public class LoaderDiagnosticsReportBrowserTest extends TestCase {
       loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_TYPE, "SQL_GROUP_LIST");
       loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_DB_NAME, "grouper");
       loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_QUERY,
-          "select 'test:secPatch159:a' as group_name, subject_id from grouper_members where 1=0");
+          "select 'test:loaderDiagReport:a' as group_name, subject_id from grouper_members where 1=0");
       loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_GROUP_QUERY, GROUP_QUERY);
       loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_GROUPS_LIKE, FOLDER + ":%");
       loaderGroup.setAttribute(GrouperLoader.GROUPER_LOADER_SCHEDULE_TYPE, "CRON");
@@ -197,7 +197,7 @@ public class LoaderDiagnosticsReportBrowserTest extends TestCase {
     run.click();
     // escaped, the payload shows up as text; unescaped it becomes an element and this times out
     Locator results = page.locator("#grouperLoaderDiagnosticsResults",
-        new Page.LocatorOptions().setHasText("secPatch159xss"));
+        new Page.LocatorOptions().setHasText("loaderDiagReportXss"));
     results.waitFor();
     return results;
   }
@@ -245,12 +245,12 @@ public class LoaderDiagnosticsReportBrowserTest extends TestCase {
         }
         if (results == null) {
           throw new RuntimeException("diagnostics report with the payload as text never showed (unescaped,"
-              + " or the screen did not load); tagged elements: " + page.locator("#secPatch159xss").count(), last);
+              + " or the screen did not load); tagged elements: " + page.locator("#loaderDiagReportXss").count(), last);
         }
 
         String text = results.textContent();
         assertTrue("group query must be shown literally: " + text, text.contains(PAYLOAD));
-        assertEquals("payload must not add an element", 0, page.locator("#secPatch159xss").count());
+        assertEquals("payload must not add an element", 0, page.locator("#loaderDiagReportXss").count());
         assertTrue("the report's colored labels still render",
             page.locator("#grouperLoaderDiagnosticsResults pre font").count() > 0);
 
@@ -260,7 +260,7 @@ public class LoaderDiagnosticsReportBrowserTest extends TestCase {
 
         browser.close();
       }
-      System.out.println("secPatch159 testGroupQueryMarkupShownAsText done");
+      System.out.println("loaderDiagReport testGroupQueryMarkupShownAsText done");
     } finally {
       deleteFixtures();
     }

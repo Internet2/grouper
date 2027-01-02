@@ -58,7 +58,7 @@ import junit.textui.TestRunner;
  * <p>Runs against the running local UI (Tomcat), so it is skipped unless grouper.properties has
  * junit.test.tomcat=true.  It extends TestCase, not GrouperTest: GrouperTest resets the
  * database, and the running UI uses the same database.  Setup and cleanup are this test's own:
- * folder test:secPatch83 with a role (test.subject.0 a member), a permission definition and name,
+ * folder test:permLimitValueEscape with a role (test.subject.0 a member), a permission definition and name,
  * a role permission and a role/subject permission, each with an expression limit whose value is
  * the payload; all deleted at the end.</p>
  *
@@ -68,13 +68,13 @@ import junit.textui.TestRunner;
 public class PermissionLimitValueEditBrowserTest extends TestCase {
 
   /** folder this test creates and deletes */
-  private static final String STEM_NAME = "test:secPatch83";
+  private static final String STEM_NAME = "test:permLimitValueEscape";
 
   /** role this test creates */
-  private static final String ROLE_NAME = STEM_NAME + ":secPatch83role";
+  private static final String ROLE_NAME = STEM_NAME + ":permLimitValueEscapeRole";
 
   /** permission definition this test creates */
-  private static final String PERM_DEF_NAME = STEM_NAME + ":secPatch83permDef";
+  private static final String PERM_DEF_NAME = STEM_NAME + ":permLimitValueEscapePermDef";
 
   /** subject added to the role, for the subject permission screen */
   private static final String SUBJECT_ID = "test.subject.0";
@@ -83,7 +83,7 @@ public class PermissionLimitValueEditBrowserTest extends TestCase {
   private static final String SOURCE_ID = "jdbc";
 
   /** payload stored as the limit value; if it is not escaped it closes the value and adds an img */
-  private static final String PAYLOAD = "true\"><img id=secPatch83xss src=x onerror=alert(83)>";
+  private static final String PAYLOAD = "true\"><img id=permLimitValueEscapeXss src=x onerror=alert(1)>";
 
   /**
    * @param args
@@ -152,11 +152,11 @@ public class PermissionLimitValueEditBrowserTest extends TestCase {
       role.addMember(subject, false);
 
       Stem stem = StemFinder.findByName(rootSession, STEM_NAME, true);
-      AttributeDef permDef = stem.addChildAttributeDef("secPatch83permDef", AttributeDefType.perm);
+      AttributeDef permDef = stem.addChildAttributeDef("permLimitValueEscapePermDef", AttributeDefType.perm);
       permDef.setAssignToGroup(true);
       permDef.setAssignToEffMembership(true);
       permDef.store();
-      AttributeDefName permName = stem.addChildAttributeDefName(permDef, "secPatch83perm", "secPatch83perm");
+      AttributeDefName permName = stem.addChildAttributeDefName(permDef, "permLimitValueEscapePerm", "permLimitValueEscapePerm");
 
       AttributeAssign rolePermissionAssign = role.getPermissionRoleDelegate()
           .assignRolePermission(permName, PermissionAllowed.ALLOWED).getAttributeAssign();
@@ -336,7 +336,7 @@ public class PermissionLimitValueEditBrowserTest extends TestCase {
       page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation="
           + "UiV2GroupPermission.groupPermission&groupId=" + fixture.roleId);
       String roleValue = openEditValue(page, fixture.roleLimitAssignId, "UiV2GroupPermission");
-      assertEquals("payload must not add an element (role)", 0, page.locator("#secPatch83xss").count());
+      assertEquals("payload must not add an element (role)", 0, page.locator("#permLimitValueEscapeXss").count());
       assertEquals("role edit box must hold the stored value exactly", PAYLOAD, roleValue);
       saveUnchanged(page);
       assertEquals("unchanged save must keep the role limit value", PAYLOAD, limitValue(fixture.rolePermissionAssignId));
@@ -345,7 +345,7 @@ public class PermissionLimitValueEditBrowserTest extends TestCase {
       page.navigate(baseUrl + "/grouperUi/app/UiV2Main.index?operation="
           + "UiV2SubjectPermission.subjectPermission&subjectId=" + SUBJECT_ID + "&sourceId=" + SOURCE_ID);
       String subjectValue = openEditValue(page, fixture.subjectLimitAssignId, "UiV2SubjectPermission");
-      assertEquals("payload must not add an element (subject)", 0, page.locator("#secPatch83xss").count());
+      assertEquals("payload must not add an element (subject)", 0, page.locator("#permLimitValueEscapeXss").count());
       assertEquals("subject edit box must hold the stored value exactly", PAYLOAD, subjectValue);
       saveUnchanged(page);
       assertEquals("unchanged save must keep the subject limit value", PAYLOAD, limitValue(fixture.subjectPermissionAssignId));
