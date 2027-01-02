@@ -29,6 +29,7 @@ public class AllCheckTests {
   public static Test suite() {
     TestSuite suite = new TestSuite("Test for edu.internet2.middleware.grouper.app.config.check");
     //$JUnit-BEGIN$
+    suite.addTestSuite(ContainerFilesWritableConfigurationCheckTest.class);
     suite.addTestSuite(GrouperConfigurationCheckAreasTest.class);
     suite.addTestSuite(GrouperConfigurationCheckTest.class);
     suite.addTestSuite(MorphStringEncryptionConfigurationCheckTest.class);

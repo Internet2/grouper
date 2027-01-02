@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.apache.commons.logging.Log;
 
+import edu.internet2.middleware.grouper.app.config.check.container.ContainerFilesWritableConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.data.ObjectIdNotAllowedConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.esb.EsbHttpListenerAuthFileConfigurationCheck;
 import edu.internet2.middleware.grouper.app.config.check.esb.EsbXmppListenerRemovedConfigurationCheck;
@@ -104,6 +105,9 @@ public class GrouperConfigurationCheckEngine {
 
     // morphString.properties: weak or example secret, original encryption format
     checks.add(new MorphStringEncryptionConfigurationCheck());
+
+    // container: Grouper can write to its own webapp, config, Tomcat files or container scripts
+    checks.add(new ContainerFilesWritableConfigurationCheck());
 
     return checks;
   }

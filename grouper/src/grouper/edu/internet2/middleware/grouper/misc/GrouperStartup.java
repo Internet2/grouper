@@ -36,7 +36,9 @@ import edu.internet2.middleware.grouper.FieldFinder;
 import edu.internet2.middleware.grouper.GroupType;
 import edu.internet2.middleware.grouper.GrouperSession;
 import edu.internet2.middleware.grouper.StemFinder;
+import edu.internet2.middleware.grouper.app.config.check.container.ContainerFilesWritableConfigurationCheck;
 import edu.internet2.middleware.grouper.app.externalSystem.GrouperExternalSystemConnectionRefresher;
+import edu.internet2.middleware.grouper.app.gsh.GrouperShell;
 import edu.internet2.middleware.grouper.app.loader.db.Hib3GrouperDdl;
 import edu.internet2.middleware.grouper.app.morphString.MorphStringStartup;
 import edu.internet2.middleware.grouper.cache.GrouperCacheDatabase;
@@ -393,6 +395,12 @@ public class GrouperStartup {
             GrouperConfig.retrieveConfig().clearCachedCalculatedValues();
 
             printConfigFollowupOnce();
+
+            // the configuration review only runs in the UI, so log this for all servers.  Not for GSH, since a
+            // container startup hook can run GSH before the container is done setting the file permissions
+            if (!GrouperShell.runFromGsh) {
+              ContainerFilesWritableConfigurationCheck.logAtStartup();
+            }
 
             GrouperCacheDatabase.startThreadIfNotStarted();
             GrouperExternalSystemConnectionRefresher.startThreadIfNotStarted();
